@@ -7,7 +7,7 @@
 - DSH 源代码 checkout `/Users/ryohai/Code/deepseek-harness`，commit `9e7a0955611d0ce6ad198b8b750cbb90ee1d120b`，`apps/cli/package.json` 版本 `0.3.0-rc.4`。当前运行的 Desktop 安装包也是 `0.3.0-rc.4`。
 - `dsh-plugins` 中的 `dsh-always-auto` 0.2.0、`dsh-review-relay` 0.3.1、`dsh-bark-reminder` 0.2.0。
 
-本轮是只读的源代码静态检查；没有运行插件、测试或 DSH，也没有修改这三个插件的源码和版本声明。`dsh-search-workspace` 与 `dsh-cua-switch` 已从市场源列表移除，本文不再记录它们。
+本轮是只读的源代码静态检查；没有运行插件、测试或 DSH，也没有修改这三个插件的源码和版本声明。`dsh-search-workspace` 与 `dsh-cua-switch` 已从市场源列表和父仓库子模块注册中移除（它们的远程仓库与 tag 仍保留），本文不再记录它们。
 
 ## 版本门槛结论
 
