@@ -94,19 +94,23 @@ git fetch origin
 git merge origin/main
 ```
 
-冲突要逐处判断，同时保留 `origin/main` 上其他会话已合并的功能和本功能的改动；不要整文件选择 ours/theirs，不要 reset 或丢弃别人的提交。解决后重跑相关检查并提交。然后只做 fast-forward 合并：
+冲突要逐处判断，同时保留 `origin/main` 上其他会话已合并的功能和本功能的改动；不要整文件选择 ours/theirs，不要 reset 或丢弃别人的提交。解决后重跑相关检查并提交。
+
+**每完成一个功能并合并进 main，就发布一个新版本。** 在解决完冲突后的树上读取最新 `package.json` 的 `x.y.z`：默认只把 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。版本号以先成功推送 `main` 的会话为准，后来者要重新读取 main 上的版本，再取下一个 `z`。按「发布一个插件」更新版本和 CHANGELOG、提交 `[release] Bump ...`、创建附注 tag，然后把 main 和 tag 一起原子推送：
 
 ```sh
-git push origin HEAD:main
+git push --atomic origin HEAD:main v<x.y.z>
 ```
 
-`push` 被拒绝（non-fast-forward）说明 main 又前进了：重新 `fetch`、`merge origin/main`、跑检查、再推。不要对 main force push，也不要 rebase 已推送的分支。
+`push` 被拒绝（non-fast-forward 或版本/tag 已被抢先）说明 main 又前进了：重新 `fetch`、`merge origin/main`、跑检查，按最新 main 的版本重新取号并重做本地的发布提交和 tag，再推。还没成功推送的本地 tag 可以删除重打；已推送的 tag 永不移动。不要对 main force push，也不要 rebase 已推送的分支。
 
-合并成功后，在插件的主 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main` 同步 main。只有 worktree 干净且已确认合并后才删除：先 `git worktree remove <worktree 路径>`（不加 `--force`），再 `git branch -d <branch>`。跨仓库的功能要把各仓库都合并成功后再清理；未合并或未提交的 worktree 不删。
+发布成功后，把该插件的 gitlink 和重新生成的 `index.json` 更新到父仓库 `main`：先在插件的主 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main` 同步 main，再运行 `./scripts/check-submodules.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`，把该插件的 gitlink 和 `index.json` 放进父仓库 `[meta]` 提交并推送。父仓库推送被拒绝就 fetch、合并最新 `origin/main`、重新生成索引再推；如果插件的 main 已经前进，gitlink 跟随它最新的 main，不能回退。
 
-并行开发期间不要 bump 版本、打 tag 或改 `dsh-plugins` 的 gitlink / `index.json`；这些按「发布一个插件」在所有功能合并后集中做。如果用户要求每个功能立即发布，也用同样的 fetch、merge、检查和失败重试流程更新 parent main。
+只有 worktree 干净且已确认合并、发布并更新父仓库后才删除：先 `git worktree remove <worktree 路径>`（不加 `--force`），再 `git branch -d <branch>`。跨仓库的功能要把各仓库都发布成功并更新父仓库后再清理；未合并或未提交的 worktree 不删。
 
 ## 发布一个插件
+
+每完成一个功能并合并到 main 就发一版。版本号默认只把最后一位 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
 1. 在子模块里修改 `package.json` 的 `version`；有 CHANGELOG 的仓库同步更新。
 2. 提交版本变更，主题用 `[release] Bump <name> to <version>`。
