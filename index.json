@@ -53,6 +53,15 @@
       },
       "versions": [
         {
+          "version": "0.6.0",
+          "publishTimestamp": 1797784493,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-bark",
+            "commit": "4570f36de21ec43ca9d1f7640650ad58b6d85372"
+          }
+        },
+        {
           "version": "0.5.0",
           "publishTimestamp": 1797781599,
           "source": {
@@ -90,6 +99,18 @@
         ]
       },
       "versions": [
+        {
+          "version": "0.5.0",
+          "publishTimestamp": 1797784490,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
+            "commit": "ee2c2fef059c2506a342fed5aa90eb2f4b860e84"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0"
+          }
+        },
         {
           "version": "0.4.0",
           "publishTimestamp": 1797781791,
