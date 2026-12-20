@@ -54,6 +54,15 @@
       },
       "versions": [
         {
+          "version": "0.3.2",
+          "publishTimestamp": 1797768851,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
+            "commit": "32a27cc6b531fe451dcf131e23170ce0e7c00f09"
+          }
+        },
+        {
           "version": "0.3.1",
           "publishTimestamp": 1797764420,
           "source": {
