@@ -38,6 +38,8 @@ git submodule update --init --recursive
 
 ## 日常开发一个插件
 
+以下为默认流程。用户明确说正在「多线程」「并行开发」或有多个会话同时开发时，改用下一节的 worktree 规则。
+
 ```sh
 cd plugins/dsh-bark
 git switch main
@@ -66,6 +68,43 @@ git push
 ```
 
 父仓库的提交只记录子模块的 gitlink 和生成的索引。插件代码始终在子模块仓库里提交。
+
+## 多线程开发（worktree 模式）
+
+每个功能在它涉及的每个独立仓库中各建一个 linked worktree。不要给 `dsh-plugins` 这个 superproject 建 worktree：Git 对 superproject 的 multiple checkout 与 submodule 的支持不完整。
+
+Worktree 放在与本仓库同级的 `Code/` 目录下，目录名为 `<插件仓库目录名>-<feature>`，例如 `dsh-bark-blocker-focus`、`dsh-auto-review-feedback-approval-card-layout`、`dsh-bark-reminder-relay-blocker-focus`。`<feature>` 用小写 kebab-case；同一需求跨仓库时使用相同的 feature 名。分支名沿用仓库习惯（如 `feat/<feature>`），同一分支只能出现在一个 worktree。
+
+从远端最新的 `main` 创建：
+
+```sh
+git -C ~/Code/dsh-plugins/plugins/dsh-bark fetch origin
+git -C ~/Code/dsh-plugins/plugins/dsh-bark worktree add \
+  ~/Code/dsh-bark-<feature> -b feat/<feature> origin/main
+```
+
+relay 等独立仓库在对应仓库执行同样的操作。创建后必须检查 `rev-parse --is-inside-work-tree` 为 `true`，且 `rev-parse --show-toplevel` 等于新 worktree 目录；不对就停止，不写任何文件。Submodule 的 gitdir 在 superproject 的 `.git/modules/` 下，配置变化可能让顶层路径解析错误。不要启用 `extensions.worktreeConfig`。`git worktree list` 对 submodule 主 worktree 的路径显示可能不准确，路径校验以 `rev-parse --show-toplevel` 为准。
+
+只在新建的 worktree 里工作。不要在 `plugins/<name>` 的共享 checkout 切换分支、pull、merge 或编辑；不要动其他会话的 worktree 及其分支。`node_modules` 等未跟踪依赖不会随 worktree 共享，在 worktree 里按项目所需重新安装。
+
+完成后在该 worktree 内先同步最新 `main` 并解决冲突：
+
+```sh
+git fetch origin
+git merge origin/main
+```
+
+冲突要逐处判断，同时保留 `origin/main` 上其他会话已合并的功能和本功能的改动；不要整文件选择 ours/theirs，不要 reset 或丢弃别人的提交。解决后重跑相关检查并提交。然后只做 fast-forward 合并：
+
+```sh
+git push origin HEAD:main
+```
+
+`push` 被拒绝（non-fast-forward）说明 main 又前进了：重新 `fetch`、`merge origin/main`、跑检查、再推。不要对 main force push，也不要 rebase 已推送的分支。
+
+合并成功后，在插件的主 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main` 同步 main。只有 worktree 干净且已确认合并后才删除：先 `git worktree remove <worktree 路径>`（不加 `--force`），再 `git branch -d <branch>`。跨仓库的功能要把各仓库都合并成功后再清理；未合并或未提交的 worktree 不删。
+
+并行开发期间不要 bump 版本、打 tag 或改 `dsh-plugins` 的 gitlink / `index.json`；这些按「发布一个插件」在所有功能合并后集中做。如果用户要求每个功能立即发布，也用同样的 fetch、merge、检查和失败重试流程更新 parent main。
 
 ## 发布一个插件
 
