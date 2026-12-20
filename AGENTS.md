@@ -39,7 +39,7 @@ git submodule update --init --recursive
 ## 日常开发一个插件
 
 ```sh
-cd plugins/dsh-bark-reminder
+cd plugins/dsh-bark
 git switch main
 
 # 修改代码，运行该插件自己的检查
@@ -59,9 +59,9 @@ cd ../..
 ./scripts/check-submodules.sh
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 
-git add plugins/dsh-bark-reminder index.json
+git add plugins/dsh-bark index.json
 git diff --staged
-git commit -m "[meta] Refresh the dsh-bark-reminder pin and the index"
+git commit -m "[meta] Refresh the dsh-bark pin and the index"
 git push
 ```
 
@@ -83,8 +83,8 @@ git push
 6. 把子模块 gitlink 和 `index.json` 放在同一个父仓库提交里：
 
    ```sh
-   git add plugins/dsh-bark-reminder index.json
-   git commit -m "[meta] Pin dsh-bark-reminder 0.1.6 and refresh the index"
+   git add plugins/dsh-bark index.json
+   git commit -m "[meta] Pin dsh-bark 0.1.6 and refresh the index"
    git push
    ```
 

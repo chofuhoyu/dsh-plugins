@@ -30,9 +30,9 @@ dsh-plugins/
 │   ├── build-index.sh          重新生成 index.json
 │   └── check-submodules.sh     重新生成索引前的检查
 ├── plugins/
-│   ├── dsh-always-auto/        submodule
-│   ├── dsh-bark-reminder/      submodule
-│   └── dsh-review-relay/       submodule
+│   ├── dsh-always-auto/             submodule
+│   ├── dsh-auto-review-feedback/    submodule
+│   └── dsh-bark/                    submodule
 └── AGENTS.md                   开发与发布规则
 ```
 
@@ -57,7 +57,7 @@ git submodule update --init --recursive
 在某个插件仓库里开发：
 
 ```sh
-cd plugins/dsh-bark-reminder
+cd plugins/dsh-bark
 git switch main
 # 修改代码，运行该插件自己的检查
 git add <改动的文件>
@@ -72,8 +72,8 @@ git push origin main
 cd ../..
 ./scripts/check-submodules.sh
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
-git add plugins/dsh-bark-reminder index.json
-git commit -m "[meta] Refresh the dsh-bark-reminder pin and the index"
+git add plugins/dsh-bark index.json
+git commit -m "[meta] Refresh the dsh-bark pin and the index"
 git push
 ```
 
@@ -86,7 +86,7 @@ git push
 
 ```sh
 git add package.json
-git commit -m "[release] Bump dsh-bark-reminder to 0.1.6"
+git commit -m "[release] Bump dsh-bark to 0.1.6"
 git tag -a v0.1.6 -m v0.1.6
 git push origin main v0.1.6
 ```
