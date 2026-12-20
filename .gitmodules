@@ -2,11 +2,11 @@
 	path = plugins/dsh-always-auto
 	url = ../dsh-always-auto.git
 	branch = main
-[submodule "plugins/dsh-bark-reminder"]
-	path = plugins/dsh-bark-reminder
-	url = ../dsh-bark-reminder.git
+[submodule "plugins/dsh-bark"]
+	path = plugins/dsh-bark
+	url = ../dsh-bark.git
 	branch = main
-[submodule "plugins/dsh-review-relay"]
-	path = plugins/dsh-review-relay
-	url = ../dsh-review-relay.git
+[submodule "plugins/dsh-auto-review-feedback"]
+	path = plugins/dsh-auto-review-feedback
+	url = ../dsh-auto-review-feedback.git
 	branch = main

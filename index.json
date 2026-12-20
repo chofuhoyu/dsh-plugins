@@ -31,16 +31,16 @@
       ]
     },
     {
-      "name": "dsh-bark-reminder",
+      "name": "dsh-bark",
       "title": {
-        "en": "Bark reminders",
-        "zh": "Bark 提醒"
+        "en": "Bark notifications",
+        "zh": "Bark 通知"
       },
       "description": {
         "en": "Push a Bark notification to your iPhone when DSH requires your attention: approvals, auto-review feedback, sandbox escalation, questions, and finished turns.",
         "zh": "当 DSH 需要你处理时，通过 Bark 向 iPhone 推送通知：审批、自动审查意见、沙盒权限提升、提问，以及一轮结束。"
       },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCYXJrIHJlbWluZGVyIGJlbGwiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYXJrLWJnIiB4MT0iOCIgeTE9IjYiIHgyPSI1NiIgeTI9IjU4IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzNCNkRGMCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxRjNGQjAiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjIiIHk9IjIiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcng9IjE2IiBmaWxsPSJ1cmwoI2JhcmstYmcpIi8+CiAgPHBhdGggZD0iTTMyIDE0Yy03LjE4IDAtMTMgNS44Mi0xMyAxM3Y5LjJsLTMuNiA1LjRjLS43MiAxLjA4LjA1IDIuNTMgMS4zNCAyLjUzaDMwLjUyYzEuMjkgMCAyLjA2LTEuNDUgMS4zNC0yLjUzTDQ1IDM2LjJWMjdjMC03LjE4LTUuODItMTMtMTMtMTNaIiBmaWxsPSIjRjdGOUZGIiBvcGFjaXR5PSIwLjk2Ii8+CiAgPHBhdGggZD0iTTI2LjQgNDYuNmE1LjYgNS42IDAgMCAwIDExLjIgMGgtMTEuMloiIGZpbGw9IiNGN0Y5RkYiIG9wYWNpdHk9IjAuOTYiLz4KICA8Y2lyY2xlIGN4PSI0NiIgY3k9IjE5IiByPSI3IiBmaWxsPSIjRkZCMDIwIi8+CiAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxOSIgcj0iNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUYzRkIwIiBzdHJva2Utd2lkdGg9IjIuNCIvPgo8L3N2Zz4K",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCYXJrIG5vdGlmaWNhdGlvbiBiZWxsIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYmFyay1iZyIgeDE9IjgiIHkxPSI2IiB4Mj0iNTYiIHkyPSI1OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzQjZERjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUYzRkIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0idXJsKCNiYXJrLWJnKSIvPgogIDxwYXRoIGQ9Ik0zMiAxNGMtNy4xOCAwLTEzIDUuODItMTMgMTN2OS4ybC0zLjYgNS40Yy0uNzIgMS4wOC4wNSAyLjUzIDEuMzQgMi41M2gzMC41MmMxLjI5IDAgMi4wNi0xLjQ1IDEuMzQtMi41M0w0NSAzNi4yVjI3YzAtNy4xOC01LjgyLTEzLTEzLTEzWiIgZmlsbD0iI0Y3RjlGRiIgb3BhY2l0eT0iMC45NiIvPgogIDxwYXRoIGQ9Ik0yNi40IDQ2LjZhNS42IDUuNiAwIDAgMCAxMS4yIDBoLTExLjJaIiBmaWxsPSIjRjdGOUZGIiBvcGFjaXR5PSIwLjk2Ii8+CiAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxOSIgcj0iNyIgZmlsbD0iI0ZGQjAyMCIvPgogIDxjaXJjbGUgY3g9IjQ2IiBjeT0iMTkiIHI9IjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFGM0ZCMCIgc3Ryb2tlLXdpZHRoPSIyLjQiLz4KPC9zdmc+Cg==",
       "metadata": {
         "keywords": [
           "dsh",
@@ -48,109 +48,36 @@
           "plugin",
           "bundle",
           "bark",
-          "notification",
-          "reminder"
+          "notification"
         ]
       },
       "versions": [
         {
-          "version": "0.4.3",
-          "publishTimestamp": 1797777222,
+          "version": "0.5.0",
+          "publishTimestamp": 1797781599,
           "source": {
             "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "196c96527ad7baa8402ada99f156dfb1084b6688"
-          }
-        },
-        {
-          "version": "0.4.2",
-          "publishTimestamp": 1797776706,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "2333196db8e82a8fa80287e7099e3278ee95bd4b"
-          }
-        },
-        {
-          "version": "0.4.1",
-          "publishTimestamp": 1797775929,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "eb71d035cb03148f18a507731d3bbef2a556e68b"
-          }
-        },
-        {
-          "version": "0.4.0",
-          "publishTimestamp": 1797769725,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "14f68a6751a7a9ff70adcc8a91eefa6bec823d86"
-          }
-        },
-        {
-          "version": "0.3.3",
-          "publishTimestamp": 1797769266,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "3cea9e3dba7fdfee1fe1896b56364e9c4640e140"
-          }
-        },
-        {
-          "version": "0.3.2",
-          "publishTimestamp": 1797768851,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "32a27cc6b531fe451dcf131e23170ce0e7c00f09"
-          }
-        },
-        {
-          "version": "0.3.1",
-          "publishTimestamp": 1797764420,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "37938eeb2b31a1c4748536e2f330e5435793fe6a"
-          }
-        },
-        {
-          "version": "0.3.0",
-          "publishTimestamp": 1797764119,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "62f28bed3edfa275f14d941e8d5f6bb8a9f01ee2"
-          }
-        },
-        {
-          "version": "0.2.0",
-          "publishTimestamp": 1794584297,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark-reminder",
-            "commit": "aadfa74fc7c4e8b807051e27080f7fe01c40a229"
+            "url": "https://github.com/chofuhoyu/dsh-bark",
+            "commit": "f2ba91cc353c160d2840ee106bd43b0c4eb6eb73"
           }
         }
       ]
     },
     {
-      "name": "dsh-review-relay",
+      "name": "dsh-auto-review-feedback",
       "title": {
-        "en": "Review Relay",
-        "zh": "审查回传"
+        "en": "Auto review feedback",
+        "zh": "自动审查反馈"
       },
       "description": {
-        "en": "Relay Auto review rejection reasons and your note back into the working agent.",
-        "zh": "把 Auto review 的拒绝意见和你在拒绝时写的说明，回传给正在工作的 agent。"
+        "en": "Return Auto review rejection reasons and your note to the working agent.",
+        "zh": "把 Auto review 的拒绝意见和你在拒绝时写的说明，反馈给正在工作的 agent。"
       },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlJldmlldyBSZWxheSI+CiAgPHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMxYjJhNDEiLz4KICA8cGF0aCBkPSJNMTMgMTdoMjVhNiA2IDAgMCAxIDYgNnYxMGE2IDYgMCAwIDEtNiA2SDI1bC05IDh2LThoLTNhNiA2IDAgMCAxLTYtNlYyM2E2IDYgMCAwIDEgNi02eiIgZmlsbD0iIzdjYzRmZiIvPgogIDxwYXRoIGQ9Ik0yMiAyNmgxN00yMiAzMmgxMSIgc3Ryb2tlPSIjMWIyYTQxIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik00NyAzMGg0YTYgNiAwIDAgMSA2IDZ2OWE2IDYgMCAwIDEtNiA2aC0ydjZsLTgtNmgtOSIgZmlsbD0iI2ZmZDQ3OSIvPgogIDxwYXRoIGQ9Ik00NiAzOWg1bS01IDVoMyIgc3Ryb2tlPSIjMWIyYTQxIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkF1dG8gcmV2aWV3IGZlZWRiYWNrIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFiMmE0MSIvPgogIDxwYXRoIGQ9Ik0xMyAxN2gyNWE2IDYgMCAwIDEgNiA2djEwYTYgNiAwIDAgMS02IDZIMjVsLTkgOHYtOGgtM2E2IDYgMCAwIDEtNi02VjIzYTYgNiAwIDAgMSA2LTZ6IiBmaWxsPSIjN2NjNGZmIi8+CiAgPHBhdGggZD0iTTIyIDI2aDE3TTIyIDMyaDExIiBzdHJva2U9IiMxYjJhNDEiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTQ3IDMwaDRhNiA2IDAgMCAxIDYgNnY5YTYgNiAwIDAgMS02IDZoLTJ2NmwtOC02aC05IiBmaWxsPSIjZmZkNDc5Ii8+CiAgPHBhdGggZD0iTTQ2IDM5aDVtLTUgNWgzIiBzdHJva2U9IiMxYjJhNDEiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=",
       "author": "chofu",
-      "homepage": "https://github.com/chofuhoyu/dsh-review-relay#readme",
+      "homepage": "https://github.com/chofuhoyu/dsh-auto-review-feedback#readme",
       "repository": {
-        "url": "https://github.com/chofuhoyu/dsh-review-relay"
+        "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback"
       },
       "metadata": {
         "keywords": [
@@ -164,60 +91,12 @@
       },
       "versions": [
         {
-          "version": "0.3.1",
-          "publishTimestamp": 1794585058,
+          "version": "0.4.0",
+          "publishTimestamp": 1797781791,
           "source": {
             "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-review-relay",
-            "commit": "1872b154ddaec82e979e5c93eb07ca15ee605fbe"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.3.0",
-          "publishTimestamp": 1794584346,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-review-relay",
-            "commit": "5c8dc3dba6248550070a66fb0ee88be84d8dbf3e"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.2.1",
-          "publishTimestamp": 1794551412,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-review-relay",
-            "commit": "6191c89a3098342a35083deff8c319430778f03e"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.2.0",
-          "publishTimestamp": 1793708779,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-review-relay",
-            "commit": "9552b3990c40937fa3e0298acbc94a3b63b7859b"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.1.0",
-          "publishTimestamp": 1793110912,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-review-relay",
-            "commit": "f89c2b99630de2e7c9d68ad5d3d60e01dbd12468"
+            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
+            "commit": "0a40cffe0d646ed44ba1148ae46a829906280508"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.2 <0.3.0"
