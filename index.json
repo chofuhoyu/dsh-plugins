@@ -53,6 +53,15 @@
       },
       "versions": [
         {
+          "version": "0.6.4",
+          "publishTimestamp": 1797835653,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-bark",
+            "commit": "33e10a065aec1d4ad9d63f149356996b30c06222"
+          }
+        },
+        {
           "version": "0.6.3",
           "publishTimestamp": 1797789063,
           "source": {
