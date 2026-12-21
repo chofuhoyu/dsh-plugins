@@ -1,7 +1,8 @@
 # Source list for the plugin market index: one npm package name or https Git URL per line.
-# Each URL is a plugin's own repository. Never list this monorepo: the generator
+# Each Git URL is a plugin's own repository. Never list this monorepo: the generator
 # reads Git trees and cannot see code inside a submodule.
 # https://github.com/deepseek-ai/deepseek-harness/blob/master/apps/plugin-market-generator/README.md
 https://github.com/chofuhoyu/dsh-always-auto
 https://github.com/chofuhoyu/dsh-bark
 https://github.com/chofuhoyu/dsh-auto-review-feedback
+dsh-volcengine-plugin

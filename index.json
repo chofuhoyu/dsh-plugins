@@ -1,7 +1,18 @@
 {
   "format": 1,
   "title": "chofuhoyu DSH Plugins",
-  "description": "Personal DeepSeek Harness plugin bundles by chofu, distributed through GitHub.",
+  "description": "DeepSeek Harness plugin bundles curated by chofu, installed from npm and GitHub.",
+  "metadata": {
+    "sortKeys": {
+      "npm_weekly_downloads": {
+        "title": {
+          "en": "npm weekly downloads",
+          "zh": "npm 周下载量"
+        },
+        "order": "desc"
+      }
+    }
+  },
   "plugins": [
     {
       "name": "dsh-always-auto",
@@ -181,6 +192,94 @@
           },
           "engines": {
             "dsh": ">=0.2.1-rc.2 <0.3.0"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-volcengine-plugin",
+      "title": {
+        "en": "Volcengine Ark",
+        "zh": "火山方舟"
+      },
+      "description": {
+        "en": "Official Volcengine Ark provider plugin for DeepSeek Harness",
+        "zh": "火山方舟官方 DeepSeek Harness 插件"
+      },
+      "metadata": {
+        "keywords": [
+          "dsh-plugin",
+          "deepseek-harness",
+          "volcengine",
+          "ark"
+        ],
+        "sortKeys": {
+          "npm_weekly_downloads": 4544
+        }
+      },
+      "versions": [
+        {
+          "version": "0.8.6",
+          "publishTimestamp": 1797217865,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "0.8.5",
+          "publishTimestamp": 1793851448,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "0.8.4",
+          "publishTimestamp": 1792668764,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "0.2.1-rc.2"
+          }
+        },
+        {
+          "version": "0.8.3",
+          "publishTimestamp": 1792599993,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "0.2.1-rc.2"
+          }
+        },
+        {
+          "version": "0.8.2",
+          "publishTimestamp": 1792593035,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "0.2.1-rc.2"
+          }
+        },
+        {
+          "version": "0.8.1",
+          "publishTimestamp": 1792589712,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "0.2.1-rc.2"
+          }
+        },
+        {
+          "version": "0.8.0",
+          "publishTimestamp": 1792586382,
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": "0.2.1-rc.2"
           }
         }
       ]

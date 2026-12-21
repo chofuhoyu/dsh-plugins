@@ -23,4 +23,4 @@ exec pnpm --dir "$dsh" --filter @deepseek-ai/dsh-plugin-market-generator start \
   --input "$root/plugins.txt" \
   --output "$root/index.json" \
   --title "chofuhoyu DSH Plugins" \
-  --description "Personal DeepSeek Harness plugin bundles by chofu, distributed through GitHub."
+  --description "DeepSeek Harness plugin bundles curated by chofu, installed from npm and GitHub."

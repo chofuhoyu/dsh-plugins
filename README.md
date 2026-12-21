@@ -1,12 +1,13 @@
 # dsh-plugins
 
 这是一个[插件市场索引](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/implemented/feature/2026-10-02-plugin-market-index-format.md)，
-收录我的 DeepSeek Harness 插件 bundle；同时它也是一个 monorepo（Git submodule
-父项目），把这些插件仓库放在一起开发。
+收录我维护的 DeepSeek Harness 插件 bundle；同时它也是一个 monorepo（Git submodule
+父项目），把参与开发的插件仓库放在一起。
 
-每个插件仍然是独立的 GitHub 仓库。本仓库以 Git submodule 的形式把这些仓库挂到
-`plugins/` 下，所以克隆一次就能同时拿到索引和全部插件代码。市场从各个插件仓库安装，
-从不安装这个父项目。
+参与开发的插件仍然是独立的 GitHub 仓库。本仓库以 Git submodule 的形式把这些仓库挂到
+`plugins/` 下，所以克隆一次就能同时拿到索引和这些插件的代码。索引也可以收录只由 npm
+registry 提供的包（例如 `dsh-volcengine-plugin`），这类条目不需要 submodule。市场安装
+的是各个插件包或插件仓库，从不安装这个父项目。
 
 ## 使用索引
 
@@ -24,7 +25,7 @@ https://raw.githubusercontent.com/chofuhoyu/dsh-plugins/main/index.json
 ```text
 dsh-plugins/
 ├── index.json                  生成的市场索引
-├── plugins.txt                 每行一个插件仓库的 HTTPS URL
+├── plugins.txt                 每行一个 npm 包名或插件仓库的 HTTPS URL
 ├── scripts/
 │   ├── add-plugin.sh           把新插件仓库添加为 submodule
 │   ├── build-index.sh          重新生成 index.json
@@ -98,7 +99,7 @@ tag 即已发布的版本。不要移动或删除 tag；版本写错就发新版
 
 ## 新增插件
 
-新插件始终是独立仓库，绝不建成这个仓库里的普通目录。
+参与本仓库 submodule 开发的插件始终是独立仓库，绝不建成这个仓库里的普通目录。
 
 ```sh
 ./scripts/add-plugin.sh ../dsh-new-plugin.git
@@ -115,6 +116,17 @@ git add .gitmodules plugins/dsh-new-plugin plugins.txt index.json
 git commit -m "[meta] Add dsh-new-plugin to the market"
 git push
 ```
+
+### 添加仅从 npm 安装的插件
+
+如果插件只需要从 npm registry 安装、不参与本仓库的 submodule 开发，在
+[`plugins.txt`](plugins.txt) 追加它的 npm 包名并重新生成索引即可，不需要修改
+`.gitmodules` 或添加 `plugins/<name>`。包必须已发布、不是 private 或 deprecated，并在
+`package.json` 声明 `dsh.bundle.patch`；生成器会列出所有符合条件且未弃用的版本。
+
+生成器默认读取 `https://registry.npmjs.org/`，其他 registry 需要用 `--registry <url>`
+指定并重新生成索引。当前 [`scripts/build-index.sh`](scripts/build-index.sh) 使用默认
+registry；要长期维护另一个 registry 的包，需要让脚本透传该参数。
 
 ## 重新生成索引
 

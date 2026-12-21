@@ -1,22 +1,24 @@
 # AGENTS.md — dsh-plugins
 
 本仓库（下称 monorepo）是 DSH 插件市场的索引仓库，同时是各插件仓库的开发 Git submodule superproject。
-每个插件仍然是独立的 Git 仓库，以 git submodule 的形式挂在 `plugins/<name>`。
-本仓库不存放插件源码；新插件也不允许直接建成 `plugins/<name>` 的普通目录。
+参与开发的插件仍然是独立的 Git 仓库，以 git submodule 的形式挂在 `plugins/<name>`。
+本仓库不存放插件源码；新插件也不允许直接建成 `plugins/<name>` 的普通目录。只从 npm
+registry 安装的市场条目不需要 submodule。
 
 ## 目录与职责
 
 | 路径 | 作用 |
 |---|---|
 | `index.json` | 插件市场索引，由脚本生成，不手工编辑。 |
-| `plugins.txt` | 索引的源列表，每行一个插件仓库的 HTTPS URL；永远不写本仓库的 URL。 |
+| `plugins.txt` | 索引的源列表，每行一个 npm 包名或插件仓库的 HTTPS URL；永远不写本仓库的 URL。 |
 | `scripts/build-index.sh` | 用 DSH 的参考生成器重新生成 `index.json`。 |
 | `scripts/check-submodules.sh` | 生成索引前的检查：子模块是否干净、是否已推送、是否都列在 `plugins.txt`。 |
 | `scripts/add-plugin.sh` | 把一个新的独立插件仓库加入为 submodule，并写入 `plugins.txt`。 |
 | `plugins/<name>/` | 插件仓库，代码、测试、tag、README 都在这里。 |
 
-索引安装的是每个插件仓库，不是本 monorepo；`index.json` 里的 `source.url` 指向
-`plugins.txt` 中的插件仓库，`source.path` 为空。本仓库的 submodule 只服务于开发工作区。
+索引安装的是每个插件包或插件仓库，不是本 monorepo。Git 源的 `source.url` 指向
+`plugins.txt` 中的插件仓库，`source.path` 为空；npm 源的 `source.type` 为 `npm`。
+本仓库的 submodule 只服务于开发工作区。
 
 ## 准备开发环境
 
@@ -139,7 +141,7 @@ git push --atomic origin HEAD:main v<x.y.z>
 
 ## 新增一个插件
 
-新插件必须是独立仓库，而不是本仓库里的普通目录。
+参与本仓库 submodule 开发的新插件必须是独立仓库，而不是本仓库里的普通目录。
 
 1. 在 GitHub 新建一个独立仓库，放 `package.json`、`cordis.patch.yml`、README、图标、
    locale 和测试；`package.json` 必须声明 `dsh.bundle`。
@@ -175,6 +177,16 @@ git push --atomic origin HEAD:main v<x.y.z>
 如果新仓库不在同一个 GitHub owner 下，不要用相对地址（它会按本仓库的 owner 解析）；
 直接传 HTTPS 或 GitHub SSH URL 即可，或者手工确认 `plugins.txt` 里的 URL。
 
+### 仅从 npm 安装的插件
+
+只从 npm registry 安装、不参与本仓库开发的插件，直接在 `plugins.txt` 追加 npm 包名并
+重新生成 `index.json`，不需要 submodule 或 `.gitmodules` 条目。包必须已发布、不是
+private 或 deprecated，并在 `package.json` 声明 `dsh.bundle.patch`。
+
+生成器默认读取 `https://registry.npmjs.org/`；其他 registry 需要用 `--registry <url>`
+指定。当前 `scripts/build-index.sh` 使用默认 registry，要长期维护其他 registry 的包，
+需要先让脚本透传该参数。
+
 ## 脚本
 
 ### `scripts/check-submodules.sh`
@@ -207,7 +219,7 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 
 `name` 省略时取仓库名的最后一段（去掉 `.git`）。支持 HTTPS、GitHub SSH 和相对地址；
 相对地址按本仓库 origin 的 owner 解析，GitHub SSH 地址保留它自己的 owner，两者都会转换成
-HTTPS 写入 `plugins.txt`，因为索引生成器只接受 HTTPS Git URL。
+HTTPS 写入 `plugins.txt`，因为 Git 源在索引中必须使用 HTTPS URL。
 
 ## 提交规则
 
