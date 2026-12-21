@@ -6,3 +6,4 @@ https://github.com/chofuhoyu/dsh-always-auto
 https://github.com/chofuhoyu/dsh-bark
 https://github.com/chofuhoyu/dsh-auto-review-feedback
 dsh-volcengine-plugin
+https://github.com/chofuhoyu/dsh-model-shift
