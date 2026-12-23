@@ -1,3 +1,5 @@
 .plugin-market-cache/
 .DS_Store
 node_modules/
+/config/*.local.json
+/config/*.secret.json
