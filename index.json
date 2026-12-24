@@ -156,6 +156,18 @@
       },
       "versions": [
         {
+          "version": "0.5.4",
+          "publishTimestamp": 1798118196,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
+            "commit": "c7bad6d946e6d5389dbe3837d6d010a51f611969"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0"
+          }
+        },
+        {
           "version": "0.5.3",
           "publishTimestamp": 1797861630,
           "source": {
@@ -235,7 +247,7 @@
           "ark"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 2963
+          "npm_weekly_downloads": 2608
         }
       },
       "versions": [
@@ -404,10 +416,24 @@
           "language"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 63797
+          "npm_weekly_downloads": 59172
         }
       },
       "versions": [
+        {
+          "version": "1.9.124",
+          "publishTimestamp": 1798114973,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.9.123",
+          "publishTimestamp": 1798038099,
+          "source": {
+            "type": "npm"
+          }
+        },
         {
           "version": "1.9.122",
           "publishTimestamp": 1798021045,
