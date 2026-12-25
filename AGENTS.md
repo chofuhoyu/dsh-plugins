@@ -46,6 +46,10 @@ git submodule update --init --recursive
 
 三个词各自独立；只说“合并”不表示同时推送或清理，反之亦然。
 
+## 任务范围
+
+如果此次要求只涉及外部仓库（例如附加项目）的修改，与本仓库内的内容无关，要先向用户说明实际需要修改的仓库，不要默认在 `dsh-plugins` 创建 worktree 或改动本仓库。需要修改附加项目时，按「附加项目」一节处理。
+
 ## 日常开发一个插件
 
 以下为默认流程。用户明确说正在「多线程」「并行开发」或有多个会话同时开发时，改用下一节的 worktree 规则。
@@ -83,6 +87,8 @@ git push
 
 并行开发时，一个任务使用一个独立会话和它自己的 worktree。通过 DSH 的“新建工作树”从 `dsh-plugins` 工作区创建；DSH 默认把 superproject worktree 放在 `.agents/worktrees/<name>`，并为它新建一个分支。一个并行任务必须有自己独立的 worktree；fork 会话默认继承父会话的工作目录，不能当作独立任务的开头。不要在 `plugins/<name>` 里再建 linked worktree。
 
+worktree 的创建与退出都是需要向用户汇报的重要事项。无论 worktree 是用户已经通过 DSH 的“新建工作树”功能创建，还是用户要求你在当前会话中创建，创建、进入、退出或清理时都要向用户说明仓库、worktree 路径、分支，以及是否还有未提交或未合并的改动。
+
 进入 worktree 后先初始化 submodule：
 
 ```sh
@@ -110,6 +116,8 @@ git -C plugins/dsh-bark switch -c feat/<feature> origin/main
 git -C /path/to/dsh-bark-relay fetch origin
 git -C /path/to/dsh-bark-relay worktree add .agents/worktrees/feat/<feature> -b feat/<feature> origin/main
 ```
+
+附加项目的 worktree 同样按「并行开发（DSH worktree 模式）」的汇报要求，在创建、进入、退出和清理时告知用户仓库、路径、分支与未合并改动。
 
 只在附加项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除附加项目的 worktree 及其分支；清理前先按它自己仓库的流程把改动合并并推送到 `main`。
 
