@@ -35,7 +35,8 @@ dsh-plugins/
 ├── plugins/
 │   ├── dsh-always-auto/        插件源码
 │   ├── dsh-auto-review-feedback/
-│   ├── dsh-bark/
+│   ├── dsh-notify/             通知中心（含 Bark 渠道组件）
+│   ├── dsh-relay/              DSH 中继连接插件
 │   └── dsh-model-shift/
 └── AGENTS.md                   开发与发布规则
 ```
@@ -53,10 +54,12 @@ cd dsh-plugins
 在 `plugins/<name>` 里修改代码，运行该插件自己的检查，然后在本仓库提交：
 
 ```sh
-node plugins/dsh-bark/scripts/check-client.mjs
-node plugins/dsh-bark/scripts/smoke.mjs
+node plugins/dsh-notify/scripts/check-client.mjs
+node plugins/dsh-notify/scripts/smoke.mjs
+node plugins/dsh-relay/scripts/check-client.mjs
+node plugins/dsh-relay/scripts/relay-smoke.mjs
 
-git add plugins/dsh-bark
+git add plugins/dsh-notify plugins/dsh-relay
 git diff --staged
 git commit -m "[fix] ..."
 ```

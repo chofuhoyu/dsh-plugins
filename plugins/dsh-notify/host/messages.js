@@ -1,13 +1,17 @@
 /**
- * Push copy: the fixed part of each notification (kind label and detail line)
- * and template rendering. Templates are user-owned; the detail is generated so
- * a notification still reads correctly when a template is replaced.
+ * Semantic notification copy: the fixed part of each notification (kind label
+ * and detail line). The hub composes this once per occurrence so every channel
+ * starts from the same meaning; channels may still apply their own view
+ * templates over the resulting variables.
  *
  * The default copy omits the timestamp: iOS already displays the delivery time,
  * so the body is reserved for the event and its context.
  */
 
-import { truncate } from './config.js'
+import { truncate } from './util.js'
+
+/** Default generic title used when a channel does not override it. */
+export const DEFAULT_TITLE_TEMPLATE = '[DSH] {sessionTitle}'
 
 /** Per-kind fixed copy, one detail builder per event family. */
 const KIND_TEXT = {
@@ -50,7 +54,7 @@ const KIND_TEXT = {
     },
     test: {
       label: '测试通知',
-      detail: () => '推送链路正常。当 DSH 需要你时，将以相同方式通知。',
+      detail: () => '通知链路正常。当 DSH 需要你时，将以相同方式通知。',
     },
   },
   en: {
@@ -92,12 +96,12 @@ const KIND_TEXT = {
     },
     test: {
       label: 'Test notification',
-      detail: () => 'Push delivery is working. DSH will notify you in the same way when it needs you.',
+      detail: () => 'Notification delivery is working. DSH will notify you in the same way when it needs you.',
     },
   },
 }
 
-/** Template placeholders offered by the settings page, in reading order. */
+/** Template placeholders offered by the Bark channel settings page, in reading order. */
 export const TEMPLATE_VARIABLES = [
   'kindLabel', 'detail', 'sessionTitle', 'project', 'cwd',
   'tool', 'reason', 'question', 'mode', 'error',
@@ -120,19 +124,19 @@ export function renderTemplate(template, vars) {
 }
 
 /**
- * Render one notification from a kind and its event variables.
+ * Describe one event occurrence in semantic terms. Every declared variable is
+ * present (empty when it does not apply), so one channel template can serve
+ * every event family and unknown placeholder names remain visible.
  * @param {string} kind - event family.
  * @param {Record<string, unknown>} vars - event and session values.
- * @param {{ titleTemplate: string, bodyTemplate: string, messageLocale: 'zh' | 'en' }} config - effective settings.
- * @returns {{ title: string, body: string, kindLabel: string, detail: string }} push payload text.
+ * @param {'zh' | 'en'} locale - copy language.
+ * @returns {{ kind: string, kindLabel: string, detail: string, vars: Record<string, unknown> }} semantic notification content.
  */
-export function renderNotification(kind, vars, config) {
-  const text = KIND_TEXT[config.messageLocale] ?? KIND_TEXT.zh
+export function describeNotification(kind, vars, locale = 'zh') {
+  const text = KIND_TEXT[locale] ?? KIND_TEXT.zh
   const entry = text[kind] ?? text.approval
   const kindLabel = entry.label
   const detail = truncate(entry.detail(vars), 900)
-  // Declared variables resolve to empty text for kinds that do not set them,
-  // so one template can serve every notification family. Unknown names stay.
   const all = {
     tool: '', reason: '', question: '', mode: '', error: '', goal: '', turn: '',
     ...vars,
@@ -140,15 +144,26 @@ export function renderNotification(kind, vars, config) {
     kindLabel,
     detail,
   }
-  const title = truncate(renderTemplate(config.titleTemplate, all), 200) || kindLabel
-  const body = truncate(renderTemplate(config.bodyTemplate, all), 1800) || detail
-  return { title, body, kindLabel, detail }
+  return { kind, kindLabel, detail, vars: all }
 }
 
 /**
- * Sample values for the page preview, so the preview exercises the real
+ * Render the Bark view over an already composed notification. Bark's title and
+ * body templates are channel presentation; the event meaning comes from the hub.
+ * @param {{ kindLabel: string, detail: string, vars: Record<string, unknown> }} notification - composed notification.
+ * @param {{ titleTemplate: string, bodyTemplate: string }} config - Bark channel settings.
+ * @returns {{ title: string, body: string, kindLabel: string, detail: string }} push payload text.
+ */
+export function renderBarkText(notification, config) {
+  const title = truncate(renderTemplate(config.titleTemplate, notification.vars), 200) || notification.kindLabel
+  const body = truncate(renderTemplate(config.bodyTemplate, notification.vars), 1800) || notification.detail
+  return { title, body, kindLabel: notification.kindLabel, detail: notification.detail }
+}
+
+/**
+ * Sample values for previews and tests, so a preview exercises the real
  * renderer without inventing a session.
- * @param {'zh' | 'en'} locale - push copy language.
+ * @param {'zh' | 'en'} locale - copy language.
  * @param {string} time - formatted sample time.
  * @param {string} host - machine name.
  * @returns {Record<string, unknown>} sample variables.
@@ -157,8 +172,8 @@ export function sampleVars(locale, time, host) {
   if (locale === 'en') {
     return {
       sessionTitle: 'Refactor the login flow',
-      project: 'dsh-bark',
-      cwd: '/Users/you/Code/dsh-bark',
+      project: 'dsh-notify',
+      cwd: '/Users/you/Code/dsh-notify',
       tool: 'bash',
       reason: 'Drops stale rows from the production database',
       question: 'Which database should the migration use?',
@@ -168,13 +183,13 @@ export function sampleVars(locale, time, host) {
       time,
       host,
       turn: 4,
-      goal: 'Ship the notification plugin',
+      goal: 'Ship the notification hub',
     }
   }
   return {
     sessionTitle: '重构登录流程',
-    project: 'dsh-bark',
-    cwd: '/Users/you/Code/dsh-bark',
+    project: 'dsh-notify',
+    cwd: '/Users/you/Code/dsh-notify',
     tool: 'bash',
     reason: '删除生产库里的旧数据',
     question: '迁移要使用哪个数据库？',
@@ -184,6 +199,6 @@ export function sampleVars(locale, time, host) {
     time,
     host,
     turn: 4,
-    goal: '完成通知插件',
+    goal: '完成通知中心',
   }
 }

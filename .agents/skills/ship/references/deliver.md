@@ -8,7 +8,7 @@
 
 - 只交付当前任务涉及的仓库。先确认当前分支、工作区和本任务的改动；关联仓库只有在本任务确实改动了它、或使用了它的任务 worktree 时才算在内，不要顺带发布所有关联项目。
 - 生产镜像只为受本任务影响且确有生产部署的组件构建。当前对应关系是：
-  - `dsh-bark-relay`：有生产镜像 `ccr.ccs.tencentyun.com/ryohai/dsh-bark-reminder-relay`，从它已合并进 `main` 的提交构建。
+- `dsh-relay-server`：有生产镜像 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server`，从它已合并进 `main` 的提交构建。
   - `chofuhoyu/server`：声明式部署仓库。本任务若改了它，按普通仓库合并并推送；不要运行其中的 `deploy.ps1`、SSH/SCP 或任何远程部署操作。
   - `dsh-plugins`：通过索引发布插件，没有生产镜像。
 - 只为实际改动且进入生产镜像的组件构建镜像。只有文档、测试或根仓库说明改动时不重建生产镜像；无法判断是否影响镜像时停下询问。
@@ -84,8 +84,8 @@
 
 当前 relay 的流程：
 
-1. 确认 `dsh-bark-relay` 任务分支已经合入本地 `main` 并推送到 `origin/main`，镜像要构建的提交在 `origin/main` 的历史中，且相关检出干净。若本任务没有改变进入该镜像的源码或运行时配置，跳过本节。
-2. 使用该仓库 `README.md` 约定的镜像名和不可变提交标签（当前为短提交号，对应 `ccr.ccs.tencentyun.com/ryohai/dsh-bark-reminder-relay:<短提交号>`），在合并提交的构建上下文构建镜像。构建前确认同名标签不会覆盖不同提交的镜像；无法确认时停下询问。
+1. 确认 `dsh-relay-server` 任务分支已经合入本地 `main` 并推送到 `origin/main`，镜像要构建的提交在 `origin/main` 的历史中，且相关检出干净。若本任务没有改变进入该镜像的源码或运行时配置，跳过本节。
+2. 使用该仓库 `README.md` 约定的镜像名和不可变提交标签（当前为短提交号，对应 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<短提交号>`），在合并提交的构建上下文构建镜像。构建前确认同名标签不会覆盖不同提交的镜像；无法确认时停下询问。
 3. 本机是 Windows 或 WSL 时使用 `docker`，macOS 使用 `container` CLI，按该 CLI 的方式构建并推送同一镜像引用。不要因为本机 CLI 不同而修改服务器侧命令或凭据配置。若缺少本地 registry 登录，请用户自行登录；不要读取、打印或提交凭据、`.env` 或其它机密。
 4. 只有 `push` 成功才算完成。记录实际推送的镜像名、不可变标签，以及可获得的 digest；失败时停下并报告，不要清理 worktree。
 

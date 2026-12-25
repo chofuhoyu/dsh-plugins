@@ -1,20 +1,22 @@
 {
-  "name": "dsh-bark",
-  "version": "0.6.8",
-  "description": "Push Bark notifications with interactive relay links when DeepSeek Harness requires attention: follow conversations, answer approvals and questions, and send messages, images, and files from your phone.",
+  "name": "dsh-notify",
+  "version": "0.1.0",
+  "description": "Notification hub for DeepSeek Harness: compose one semantic notification, route it per event and channel, and inspect how each channel's message was assembled. Includes the Bark (iPhone) channel component.",
   "keywords": [
     "dsh",
     "deepseek-harness",
     "plugin",
     "bundle",
-    "bark",
-    "notification"
+    "notification",
+    "notify",
+    "bark"
   ],
   "license": "MIT",
   "type": "module",
   "main": "index.js",
   "exports": {
     ".": "./index.js",
+    "./bark": "./bark.js",
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
@@ -24,6 +26,7 @@
   },
   "files": [
     "index.js",
+    "bark.js",
     "host/**/*.js",
     "client.js",
     "cordis.patch.yml",
@@ -50,6 +53,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/chofuhoyu/dsh-plugins.git",
-    "directory": "plugins/dsh-bark"
+    "directory": "plugins/dsh-notify"
   }
 }

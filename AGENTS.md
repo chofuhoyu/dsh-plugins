@@ -24,8 +24,8 @@
 
 | 关联项目 | 关系 | 仓库 |
 |---|---|---|
-| `dsh-bark-relay` | `dsh-bark` 的配套后端，有生产镜像 | <https://github.com/chofuhoyu/dsh-bark-relay> |
-| `chofuhoyu/server` | `dsh-bark-relay` 的声明式部署仓库 | <https://github.com/chofuhoyu/server> |
+| `dsh-relay-server` | `dsh-relay` 的配套中继后端，有生产镜像 | <https://github.com/chofuhoyu/dsh-relay-server> |
+| `chofuhoyu/server` | `dsh-relay-server` 的声明式部署仓库 | <https://github.com/chofuhoyu/server> |
 
 关联项目是独立仓库，不在本仓库中。
 

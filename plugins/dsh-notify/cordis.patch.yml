@@ -1,0 +1,5 @@
+- insert:
+    - id: notify
+      name: dsh-notify
+    - id: notify-bark
+      name: dsh-notify/bark

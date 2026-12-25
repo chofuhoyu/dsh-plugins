@@ -1,4 +1,4 @@
-/** Versioned host service consumed by sibling plugins such as dsh-bark. */
+/** Versioned host service consumed directly by sibling plugins such as dsh-notify and dsh-relay. */
 import type { DeliveryState, FeedbackSubmitRequest, FeedbackSubmitResult, ReviewAnnotationView, ReviewCardAsset, ReviewServiceEvent, ReviewSnapshot, TranslationView } from '../shared/types.js';
 /** Service name registered on the Cordis context. */
 export declare const AUTO_REVIEW_FEEDBACK_SERVICE = "autoReviewFeedback";

@@ -185,16 +185,16 @@ Default recognition pattern for the shipped ask text:
 
 ## Host integration
 
-The plugin registers an `autoReviewFeedback` Host service (`protocol: 1`) so sibling plugins in the same profile (currently `dsh-bark`) can read the pending review without re-parsing approval text or reimplementing translation:
+The plugin registers an `autoReviewFeedback` Host service (`protocol: 1`) so sibling plugins in the same profile (`dsh-notify` for notification copy and `dsh-relay` for the remote approval view) can each read the pending review without re-parsing approval text or reimplementing translation:
 
 - `describe(sessionId, callId)` returns the current snapshot: raw approval text, `displayReason`, the parsed reviewer reason, the pending shell command, translation and annotation results, and the complete public configuration. Annotations report `skipped` until requested, then `loading` or the final result.
 - `annotations(sessionId, callId, locale?)` starts or awaits the annotation view on demand; remote renderers can call it when they need it instead of paying for an annotation call as soon as the approval appears.
-- `translation(sessionId, callId, locale?)` starts or awaits the pending review's translation and returns the same `TranslationView` as the card; `dsh-bark` uses it before sending a review push so the push carries the translation in the push language, and omitting `locale` follows the current UI language.
+- `translation(sessionId, callId, locale?)` starts or awaits the pending review's translation and returns the same `TranslationView` as the card; `dsh-notify` uses it before composing a review notification so the notification carries the translation in the notification language, and omitting `locale` follows the current UI language.
 - `submit({ sessionId, callId, note, forward, locale })` applies the same validation as `POST /api/auto-review-feedback/note` and stages the note and forward choice before the approval settles.
 - `delivery(sessionId, callId)` reports the post-rejection delivery state; `subscribe(listener)` publishes updates when a snapshot is created, translation or annotations become ready, or the pending approval disappears.
 - `cardAsset()` returns this plugin's built `lib/client.js` and its SHA-256 for compatible remote renderers that request it; the relay does not use it and renders its own web approval card from the snapshot.
 
-`dsh-bark` uses this service so Bark pushes carry the same translation and forwards the snapshot to its relay; the relay renders it with its own web approval card instead of executing this plugin's client code. When this plugin is absent, older, translation fails, or no snapshot is available, Bark pushes fall back to the reviewer's original text and the relay keeps its plain approval card; the approval itself is unaffected.
+`dsh-notify` and `dsh-relay` each consume `autoReviewFeedback` directly as an optional Host service and do not hand it to each other. `dsh-notify` lets every notification channel use the same translation; `dsh-relay` sends the snapshot to the relay, which renders it with its own web approval card instead of executing this plugin's client code. When this plugin is absent, older, translation fails, or no snapshot is available, notifications fall back to the reviewer's original text and the relay keeps its plain approval card; the approval itself is unaffected.
 
 ## Degradation
 
