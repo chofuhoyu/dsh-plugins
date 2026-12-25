@@ -76,6 +76,9 @@ test('client module registers its id, locale dictionaries, and both slots', () =
   assert.match(dictionaries.en.manualOverrideNote, /one-off override/)
   assert.equal(dictionaries.zh.badgeManual, '排班 · 手动临时')
   assert.equal(dictionaries.en.badgePinned, 'Shift · pinned')
+  assert.equal(dictionaries.zh.officialFallback, '套餐不可用时改用官方 DeepSeek')
+  assert.match(dictionaries.zh.officialFallbackDesc, /新建会话/)
+  assert.match(dictionaries.en.officialFallbackDesc, /new sessions/)
   assert.deepEqual(registered.map(({ options }) => [options.name, options.id]), [
     ['settings.section', 'model-shift'],
     ['settings.section.icon', 'model-shift'],
@@ -154,4 +157,20 @@ test('quick-panel state colors are red for pause, yellow for overrides, green fo
   assert.match(rule('.ms-badge[data-state="paused"] '), /state-error-primary/)
   assert.match(rule('.ms-badge[data-state="manual"], .ms-badge[data-state="pinned"] '), /state-warn-primary/)
   assert.match(source, /ms-tag-active' : savedState === 'paused' \? 'ms-tag-danger'/)
+})
+
+test('the quick panel exposes the plan fallback switch and stays inside the viewport', () => {
+  const source = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  const rule = (selector) => {
+    const line = source.split('\n').find((row) => row.startsWith(selector) && row.includes('{'))
+    assert.ok(line, `missing CSS rule: ${selector}`)
+    return line
+  }
+  assert.match(rule('.ms-pop '), /box-sizing:border-box/)
+  assert.match(rule('.ms-pop '), /max-height:calc\(100vh - 16px\)/)
+  assert.match(source, /officialFallback: checked === true/)
+  assert.match(source, /checked: fallbackEnabled/)
+  assert.match(source, /const openAbove = spaceAbove >= 260 \|\| spaceAbove >= spaceBelow/)
+  assert.match(source, /pos\.top !== undefined \? \{ top:/)
+  assert.doesNotMatch(source, /sessionPinFollowNote/)
 })
