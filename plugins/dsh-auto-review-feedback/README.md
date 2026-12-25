@@ -6,17 +6,15 @@
 
 要求 DSH `0.2.1-rc.2` 或兼容的 `0.2.x`，并启用 Auto review 与 Web UI。
 
-在 DeepSeek Harness 的「插件」页点击「添加插件」，填入：
+在 DeepSeek Harness 的「插件」页打开 **Discover**（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到本插件后安装。
 
-```text
-github:chofuhoyu/dsh-auto-review-feedback
-```
-
-也可以直接用 CLI 安装到 `web` profile（`github:` 简写走 SSH，没有 GitHub SSH key 时改用 `git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git`）：
+也可以直接从本仓库安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add github:chofuhoyu/dsh-auto-review-feedback
+dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-auto-review-feedback'
 ```
+
+直接安装跟随本仓库的 `main` 分支，升级时需要重新执行该命令；从 Discover 安装的版本由市场索引管理。
 
 安装后刷新 Web 页面。插件会：
 
@@ -26,7 +24,7 @@ dsh plugin --profile web add github:chofuhoyu/dsh-auto-review-feedback
 
 依赖 `@deepseek-ai/dsh-experimental-auto-review` bundle 必须已经安装并启用；否则没有 Auto review 拒绝可接管，本插件仍会加载，但普通审批完全不受影响。
 
-本地开发时可以把 `github:chofuhoyu/dsh-auto-review-feedback` 换成仓库目录的绝对路径。
+本地开发时，在本仓库的 `plugins/dsh-auto-review-feedback` 目录修改后，用该目录的绝对路径安装到 profile。
 
 把 DeepSeek Harness **Auto review** 的拒绝意见，连同你在拒绝时写下的说明，可靠地送进正在工作的 agent 上下文；对于 shell 命令，检查器会先把原命令无损地排版，再由一次独立的批注调用把评审理由落到具体命令片段上。审查意见以中文展示，原文逐字保留。
 
@@ -248,7 +246,7 @@ npm run check   # typecheck + unit/integration tests + build + client bundle ver
 
 ```sh
 # 1. 临时 profile 安装本地包
-dsh plugin --profile feedback-test add /path/to/dsh-auto-review-feedback
+dsh plugin --profile feedback-test add /path/to/dsh-plugins/plugins/dsh-auto-review-feedback
 # 2. 组合树里出现 auto-review-feedback 行
 dsh --profile feedback-test --dump-config | grep -A2 auto-review-feedback
 # 3. 启动 Web，index 的 boot graph 里有 dsh-auto-review-feedback/client.js

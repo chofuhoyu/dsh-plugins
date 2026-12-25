@@ -8,7 +8,7 @@ log for failures.
 
 1. Install:
    ```sh
-   dsh plugin --profile web add git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git
+   dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-auto-review-feedback'
    ```
 2. Restart the Web UI and confirm the row:
    ```sh

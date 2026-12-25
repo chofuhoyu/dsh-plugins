@@ -2,7 +2,7 @@
 
 这是一个为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供**按时间自动切换模型**的插件。
 
-本仓库基于 [jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift) 的 MIT 版本 fork，当前 `0.2.3` 已适配 DSH `0.3.0-rc.4`，并新增 **DeepSeek 官方 API 忙时 / 闲时** 规则。
+本插件基于 [jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift) 的 MIT 版本 fork，当前 `0.2.3` 已适配 DSH `0.3.0-rc.4`，并新增 **DeepSeek 官方 API 忙时 / 闲时** 规则。
 
 ## 功能
 
@@ -35,19 +35,19 @@
 
 ## 安装
 
+在 DeepSeek Harness 的「插件」页打开 **Discover**（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到本插件后安装。
+
+也可以直接从本仓库安装到对应 profile：
+
 ```sh
 # Desktop
-dsh plugin --profile desktop add github:chofuhoyu/dsh-model-shift
+dsh plugin --profile desktop add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-model-shift'
 
 # Web profile
-dsh plugin --profile web add github:chofuhoyu/dsh-model-shift
+dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-model-shift'
 ```
 
-也可以在 DSH 的插件页面添加下面的安装源：
-
-```text
-github:chofuhoyu/dsh-model-shift
-```
+直接安装跟随本仓库的 `main` 分支，升级时需要重新执行该命令；从 Discover 安装的版本由市场索引管理。
 
 安装或更新后重载对应端，打开 **设置 → 模型排班**（英文界面为 **Settings → Model shift**）。
 
@@ -118,6 +118,6 @@ node --check lib/client.js
 ## 归属与许可
 
 - 上游：[jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift)（MIT），原设计与实现版权归原作者所有。
-- Fork 维护：[chofuhoyu/dsh-model-shift](https://github.com/chofuhoyu/dsh-model-shift)。
+- Fork 维护：[chofuhoyu/dsh-plugins/plugins/dsh-model-shift](https://github.com/chofuhoyu/dsh-plugins/tree/main/plugins/dsh-model-shift)。
 - 节假日结构化数据参考 [NateScarlet/holiday-cn](https://github.com/NateScarlet/holiday-cn)（MIT）；官方依据为中国政府网 2026、2027 年节假日安排通知。
 - 本项目使用 [MIT License](LICENSE)。

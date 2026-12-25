@@ -4,17 +4,15 @@
 
 ## 安装
 
-在 DeepSeek Harness 的「插件」页点击「添加插件」，填入：
+在 DeepSeek Harness 的「插件」页打开 **Discover**（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到本插件后安装。
 
-```text
-github:chofuhoyu/dsh-always-auto
-```
-
-也可以直接用 CLI 安装到 `web` profile：
+也可以直接从本仓库安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add github:chofuhoyu/dsh-always-auto
+dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-always-auto'
 ```
+
+直接安装跟随本仓库的 `main` 分支，升级时需要重新执行该命令；从 Discover 安装的版本由市场索引管理。
 
 安装后刷新 Web 页面。插件会：
 
@@ -24,7 +22,7 @@ dsh plugin --profile web add github:chofuhoyu/dsh-always-auto
 
 依赖 `@deepseek-ai/dsh-experimental-auto-review` bundle 必须已经安装；否则权限目录里不会出现「自动审查」，本插件也会自动退回到普通默认权限。
 
-本地开发时可以把 `github:chofuhoyu/dsh-always-auto` 换成仓库目录的绝对路径。
+本地开发时，在本仓库的 `plugins/dsh-always-auto` 目录修改后，用该目录的绝对路径安装到 profile。
 
 ## 它解决什么
 

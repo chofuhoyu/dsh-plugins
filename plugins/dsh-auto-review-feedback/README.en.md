@@ -6,17 +6,15 @@ English | [简体中文](README.md)
 
 Requires DSH `0.2.1-rc.2` (or a compatible `0.2.x`), with Auto review and the Web UI enabled.
 
-In DeepSeek Harness, open the Plugins page, click "Add plugin", and enter:
+In DeepSeek Harness, open **Discover** on the Plugins page (the index source is linked from [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)) and install this plugin.
 
-```text
-github:chofuhoyu/dsh-auto-review-feedback
-```
-
-You can also install it into the `web` profile from the CLI (the `github:` shorthand resolves over SSH; without a GitHub SSH key use `git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git`):
+You can also install it directly from this repository into the `web` profile:
 
 ```sh
-dsh plugin --profile web add github:chofuhoyu/dsh-auto-review-feedback
+dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-auto-review-feedback'
 ```
+
+A direct install follows this repository's `main` branch and must be reinstalled to upgrade; versions installed through Discover are managed by the market index.
 
 Refresh the Web page after installing. The plugin:
 
@@ -26,7 +24,7 @@ Refresh the Web page after installing. The plugin:
 
 The `@deepseek-ai/dsh-experimental-auto-review` bundle must be installed and enabled; otherwise there is no Auto review denial to take over, and while the plugin still loads, ordinary approvals are untouched.
 
-For local development, replace `github:chofuhoyu/dsh-auto-review-feedback` with the absolute path to your checkout.
+For local development, edit `plugins/dsh-auto-review-feedback` in this repository and install that directory by its absolute path.
 
 Return DeepSeek Harness **Auto review** rejection reasons — and the note you write when rejecting — to the working agent. For shell commands the inspector first lays out the original command losslessly, then a separate plugin-side annotation call anchors the reviewer's concerns to exact command fragments. The card shows a Chinese translation; the forwarded reason stays verbatim.
 
@@ -248,7 +246,7 @@ Real composition check (run locally):
 
 ```sh
 # 1. install the local package into a throwaway profile
-dsh plugin --profile feedback-test add /path/to/dsh-auto-review-feedback
+dsh plugin --profile feedback-test add /path/to/dsh-plugins/plugins/dsh-auto-review-feedback
 # 2. the composed tree contains the auto-review-feedback row
 dsh --profile feedback-test --dump-config | grep -A2 auto-review-feedback
 # 3. boot Web; the index boot graph contains dsh-auto-review-feedback/client.js

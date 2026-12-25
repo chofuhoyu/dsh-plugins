@@ -5,17 +5,15 @@
 
 ## 安装
 
-在 DeepSeek Harness 的「插件」页点击「添加插件」，填入：
+在 DeepSeek Harness 的「插件」页打开 **Discover**（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到本插件后安装。
 
-```text
-github:chofuhoyu/dsh-bark
-```
-
-也可以直接用 CLI 安装到 `web` profile：
+也可以直接从本仓库安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add github:chofuhoyu/dsh-bark
+dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-bark'
 ```
+
+直接安装跟随本仓库的 `main` 分支，升级时需要重新执行该命令；从 Discover 安装的版本由市场索引管理。
 
 安装后刷新 Web 页面。插件会：
 
@@ -49,7 +47,7 @@ https://bark.ryohai.fun/relay/<会话令牌>
 
 配对信息与链接元数据随 profile 重启保留；缺少 DSH 凭据服务时无法配对，私钥不会退回明文配置。中继不可用不会阻止 Bark 通知发送。中继请求超时会放弃当前连接并自动重连，会话面板随之显示「重连中」，不会同时保留「已连接」和请求错误。
 
-本地开发时可以把 `github:chofuhoyu/dsh-bark` 换成仓库目录的绝对路径。
+本地开发时，在本仓库的 `plugins/dsh-bark` 目录修改后，用该目录的绝对路径安装到 profile。
 
 ### 自动审查反馈
 
@@ -219,7 +217,7 @@ Host 通过 Connection 注册认证路由（仅本机 owner peer 可访问）：
 ## 开发与检查
 
 本项目没有构建步骤：Host 为 ESM，浏览器端为手写的 `client.js`，通过 `window.__ModuleLoader__.load` 注册。
-插件不导出 Loader `Config` schema：本仓库以链接目录安装，Host 端因此不依赖任何 DSH 包，
+插件不导出 Loader `Config` schema：本插件以链接目录安装时，Host 端因此不依赖任何 DSH 包，
 仅导入 Node 内置模块和相对文件；配置的默认值、校验和页面保存共用 `host/config.js`。
 
 ```sh
