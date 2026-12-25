@@ -26,131 +26,22 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0ibm9uZSI+CiAgPHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNiIgZmlsbD0iIzJGNkJGRiIvPgogIDxwYXRoIGQ9Ik0xMiA0LjVsNiAyLjJ2NS4xYzAgMy42LTIuNCA2LjUtNiA3LjctMy42LTEuMi02LTQuMS02LTcuN1Y2LjdsNi0yLjJ6IiBmaWxsPSIjRkZGRkZGIiBmaWxsLW9wYWNpdHk9Ii4xOCIgc3Ryb2tlPSIjRkZGRkZGIiBzdHJva2Utd2lkdGg9IjEuNCIvPgogIDxwYXRoIGQ9Ik05IDExLjhsMi4xIDIuMSA0LjItNC4yIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMS42IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPC9zdmc+Cg==",
       "author": "chofu",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-always-auto"
+      },
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1794584264,
+          "publishTimestamp": 1798179302,
           "source": {
             "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-always-auto",
-            "commit": "da80999fe24c64036b81095b4b42508b6b601014"
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "c27374acc63c3ec32fd661b0b6189fb5b39d5368",
+            "path": "plugins/dsh-always-auto"
           },
           "engines": {
             "dsh": ">=0.2.2-rc.1 <0.3.0"
-          }
-        }
-      ]
-    },
-    {
-      "name": "dsh-bark",
-      "title": {
-        "en": "Bark notifications",
-        "zh": "Bark 通知"
-      },
-      "description": {
-        "en": "Push a Bark notification to your iPhone when DSH requires your attention: approvals, auto-review feedback, sandbox escalation, questions, and finished turns.",
-        "zh": "当 DSH 需要你处理时，通过 Bark 向 iPhone 推送通知：审批、自动审查意见、沙盒权限提升、提问，以及一轮结束。"
-      },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCYXJrIG5vdGlmaWNhdGlvbiBiZWxsIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYmFyay1iZyIgeDE9IjgiIHkxPSI2IiB4Mj0iNTYiIHkyPSI1OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzQjZERjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUYzRkIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0idXJsKCNiYXJrLWJnKSIvPgogIDxwYXRoIGQ9Ik0zMiAxNGMtNy4xOCAwLTEzIDUuODItMTMgMTN2OS4ybC0zLjYgNS40Yy0uNzIgMS4wOC4wNSAyLjUzIDEuMzQgMi41M2gzMC41MmMxLjI5IDAgMi4wNi0xLjQ1IDEuMzQtMi41M0w0NSAzNi4yVjI3YzAtNy4xOC01LjgyLTEzLTEzLTEzWiIgZmlsbD0iI0Y3RjlGRiIgb3BhY2l0eT0iMC45NiIvPgogIDxwYXRoIGQ9Ik0yNi40IDQ2LjZhNS42IDUuNiAwIDAgMCAxMS4yIDBoLTExLjJaIiBmaWxsPSIjRjdGOUZGIiBvcGFjaXR5PSIwLjk2Ii8+CiAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxOSIgcj0iNyIgZmlsbD0iI0ZGQjAyMCIvPgogIDxjaXJjbGUgY3g9IjQ2IiBjeT0iMTkiIHI9IjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFGM0ZCMCIgc3Ryb2tlLXdpZHRoPSIyLjQiLz4KPC9zdmc+Cg==",
-      "metadata": {
-        "keywords": [
-          "dsh",
-          "deepseek-harness",
-          "plugin",
-          "bundle",
-          "bark",
-          "notification"
-        ]
-      },
-      "versions": [
-        {
-          "version": "0.6.8",
-          "publishTimestamp": 1798176618,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "d149de1602a456d9118300736e9da089fe66203c"
-          }
-        },
-        {
-          "version": "0.6.7",
-          "publishTimestamp": 1798176208,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "46fad7f770961f9fa8fe846db49af1291c941bf2"
-          }
-        },
-        {
-          "version": "0.6.6",
-          "publishTimestamp": 1798141995,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "771d1d3b3add105152f7867224af1c9c6d4f8959"
-          }
-        },
-        {
-          "version": "0.6.5",
-          "publishTimestamp": 1797861203,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "a68b8251bfaf9ddf937f251e1b3caeafe1f122b1"
-          }
-        },
-        {
-          "version": "0.6.4",
-          "publishTimestamp": 1797835653,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "33e10a065aec1d4ad9d63f149356996b30c06222"
-          }
-        },
-        {
-          "version": "0.6.3",
-          "publishTimestamp": 1797789063,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "c2d21f2fcd24ef62381bb14b557232080f1fea9f"
-          }
-        },
-        {
-          "version": "0.6.2",
-          "publishTimestamp": 1797787675,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "814504596df4793da3d34fb6ba8ccfbcf04af4c8"
-          }
-        },
-        {
-          "version": "0.6.1",
-          "publishTimestamp": 1797787286,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "2c71f4ebfafe6910e930431f2faa2a0bd9b5a866"
-          }
-        },
-        {
-          "version": "0.6.0",
-          "publishTimestamp": 1797784493,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "4570f36de21ec43ca9d1f7640650ad58b6d85372"
-          }
-        },
-        {
-          "version": "0.5.0",
-          "publishTimestamp": 1797781599,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-bark",
-            "commit": "f2ba91cc353c160d2840ee106bd43b0c4eb6eb73"
           }
         }
       ]
@@ -167,9 +58,10 @@
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkF1dG8gcmV2aWV3IGZlZWRiYWNrIj4KICA8cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxNCIgZmlsbD0iIzFiMmE0MSIvPgogIDxwYXRoIGQ9Ik0xMyAxN2gyNWE2IDYgMCAwIDEgNiA2djEwYTYgNiAwIDAgMS02IDZIMjVsLTkgOHYtOGgtM2E2IDYgMCAwIDEtNi02VjIzYTYgNiAwIDAgMSA2LTZ6IiBmaWxsPSIjN2NjNGZmIi8+CiAgPHBhdGggZD0iTTIyIDI2aDE3TTIyIDMyaDExIiBzdHJva2U9IiMxYjJhNDEiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTQ3IDMwaDRhNiA2IDAgMCAxIDYgNnY5YTYgNiAwIDAgMS02IDZoLTJ2NmwtOC02aC05IiBmaWxsPSIjZmZkNDc5Ii8+CiAgPHBhdGggZD0iTTQ2IDM5aDVtLTUgNWgzIiBzdHJva2U9IiMxYjJhNDEiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=",
       "author": "chofu",
-      "homepage": "https://github.com/chofuhoyu/dsh-auto-review-feedback#readme",
+      "homepage": "https://github.com/chofuhoyu/dsh-plugins/tree/main/plugins/dsh-auto-review-feedback#readme",
       "repository": {
-        "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback"
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-auto-review-feedback"
       },
       "metadata": {
         "keywords": [
@@ -184,146 +76,86 @@
       "versions": [
         {
           "version": "0.6.5",
-          "publishTimestamp": 1798176641,
+          "publishTimestamp": 1798179302,
           "source": {
             "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "a4cda76126c884fd07448720fdc0fcdb284a7645"
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "c27374acc63c3ec32fd661b0b6189fb5b39d5368",
+            "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.2 <0.3.0"
           }
-        },
+        }
+      ]
+    },
+    {
+      "name": "dsh-bark",
+      "title": {
+        "en": "Bark notifications",
+        "zh": "Bark 通知"
+      },
+      "description": {
+        "en": "Push a Bark notification to your iPhone when DSH requires your attention: approvals, auto-review feedback, sandbox escalation, questions, and finished turns.",
+        "zh": "当 DSH 需要你处理时，通过 Bark 向 iPhone 推送通知：审批、自动审查意见、沙盒权限提升、提问，以及一轮结束。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCYXJrIG5vdGlmaWNhdGlvbiBiZWxsIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYmFyay1iZyIgeDE9IjgiIHkxPSI2IiB4Mj0iNTYiIHkyPSI1OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzQjZERjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUYzRkIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0idXJsKCNiYXJrLWJnKSIvPgogIDxwYXRoIGQ9Ik0zMiAxNGMtNy4xOCAwLTEzIDUuODItMTMgMTN2OS4ybC0zLjYgNS40Yy0uNzIgMS4wOC4wNSAyLjUzIDEuMzQgMi41M2gzMC41MmMxLjI5IDAgMi4wNi0xLjQ1IDEuMzQtMi41M0w0NSAzNi4yVjI3YzAtNy4xOC01LjgyLTEzLTEzLTEzWiIgZmlsbD0iI0Y3RjlGRiIgb3BhY2l0eT0iMC45NiIvPgogIDxwYXRoIGQ9Ik0yNi40IDQ2LjZhNS42IDUuNiAwIDAgMCAxMS4yIDBoLTExLjJaIiBmaWxsPSIjRjdGOUZGIiBvcGFjaXR5PSIwLjk2Ii8+CiAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxOSIgcj0iNyIgZmlsbD0iI0ZGQjAyMCIvPgogIDxjaXJjbGUgY3g9IjQ2IiBjeT0iMTkiIHI9IjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFGM0ZCMCIgc3Ryb2tlLXdpZHRoPSIyLjQiLz4KPC9zdmc+Cg==",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-bark"
+      },
+      "metadata": {
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "plugin",
+          "bundle",
+          "bark",
+          "notification"
+        ]
+      },
+      "versions": [
         {
-          "version": "0.6.4",
-          "publishTimestamp": 1798176164,
+          "version": "0.6.8",
+          "publishTimestamp": 1798179302,
           "source": {
             "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "dbc3202309c738ece5067629c623986df7455801"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "c27374acc63c3ec32fd661b0b6189fb5b39d5368",
+            "path": "plugins/dsh-bark"
           }
-        },
+        }
+      ]
+    },
+    {
+      "name": "dsh-model-shift",
+      "title": {
+        "en": "Model shift",
+        "zh": "模型排班"
+      },
+      "description": {
+        "en": "Switch models on custom weekday windows or DeepSeek official API peak/off-peak hours, with live autosave, expandable rules, a temporary manual-override indicator, probing, an availability-filtered model selector, a context-window guard, and a composer quick panel.",
+        "zh": "按自定义星期时段或 DeepSeek 官方 API 忙/闲时自动切换模型：实时自动保存、可展开规则卡片、临时手动覆盖提示、切前探活、只列出可用模型的模型选择器、上下文守卫和输入框快捷面板。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik1vZGVsIHNoaWZ0Ij4KICA8cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iNTYiIGhlaWdodD0iNTYiIHJ4PSIxNCIgZmlsbD0iIzFGNkZCMiIvPgogIDxjaXJjbGUgY3g9IjI5IiBjeT0iMjkiIHI9IjE0LjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjQiLz4KICA8cGF0aCBkPSJNMjkgMjAuNVYyOWg4IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMzkuNSAzOS41IDQ1IDQ1IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cmVjdCB4PSI0MyIgeT0iNDMiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgcng9IjQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI0Ny41IiB5PSI0Ny41IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMS40IiBmaWxsPSIjMUY2RkIyIi8+Cjwvc3ZnPg==",
+      "author": "jackhoog and contributors; fork maintained by chofuhoyu",
+      "homepage": "https://github.com/chofuhoyu/dsh-plugins/tree/main/plugins/dsh-model-shift#readme",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-model-shift"
+      },
+      "versions": [
         {
-          "version": "0.6.3",
-          "publishTimestamp": 1798170317,
+          "version": "0.2.3",
+          "publishTimestamp": 1798179302,
           "source": {
             "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "64dac3922a840c0135ff505f27f63e789c93a157"
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "c27374acc63c3ec32fd661b0b6189fb5b39d5368",
+            "path": "plugins/dsh-model-shift"
           },
           "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.6.2",
-          "publishTimestamp": 1798141990,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "bf400ff329095e3cfae224bd4a597bced58fd331"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.6.1",
-          "publishTimestamp": 1798132263,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "e2baf2d15da7b230d14beb669036023fc9e548e5"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.6.0",
-          "publishTimestamp": 1798121970,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "9f320655903f211f0d26d0d3a19cdd45e5d53a4b"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.5.4",
-          "publishTimestamp": 1798118196,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "c7bad6d946e6d5389dbe3837d6d010a51f611969"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.5.3",
-          "publishTimestamp": 1797861630,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "22328df6094a59fe1c9911ce9b5883c30b28d6ed"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.5.2",
-          "publishTimestamp": 1797791902,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "6f42ee611f38113dfec07f4c0327fdda41dad4b2"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.5.1",
-          "publishTimestamp": 1797787283,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "fce98eb1842e5c41cfeea13b58a0d0422a8ef540"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.5.0",
-          "publishTimestamp": 1797784490,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "ee2c2fef059c2506a342fed5aa90eb2f4b860e84"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        },
-        {
-          "version": "0.4.0",
-          "publishTimestamp": 1797781791,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
-            "commit": "0a40cffe0d646ed44ba1148ae46a829906280508"
-          },
-          "engines": {
-            "dsh": ">=0.2.1-rc.2 <0.3.0"
+            "dsh": "^0.3.0-rc.4"
           }
         }
       ]
@@ -412,73 +244,6 @@
           },
           "engines": {
             "dsh": "0.2.1-rc.2"
-          }
-        }
-      ]
-    },
-    {
-      "name": "dsh-model-shift",
-      "title": {
-        "en": "Model shift",
-        "zh": "模型排班"
-      },
-      "description": {
-        "en": "Switch models on custom weekday windows or DeepSeek official API peak/off-peak hours, with live autosave, expandable rules, a temporary manual-override indicator, probing, an availability-filtered model selector, a context-window guard, and a composer quick panel.",
-        "zh": "按自定义星期时段或 DeepSeek 官方 API 忙/闲时自动切换模型：实时自动保存、可展开规则卡片、临时手动覆盖提示、切前探活、只列出可用模型的模型选择器、上下文守卫和输入框快捷面板。"
-      },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik1vZGVsIHNoaWZ0Ij4KICA8cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iNTYiIGhlaWdodD0iNTYiIHJ4PSIxNCIgZmlsbD0iIzFGNkZCMiIvPgogIDxjaXJjbGUgY3g9IjI5IiBjeT0iMjkiIHI9IjE0LjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjQiLz4KICA8cGF0aCBkPSJNMjkgMjAuNVYyOWg4IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMzkuNSAzOS41IDQ1IDQ1IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cmVjdCB4PSI0MyIgeT0iNDMiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgcng9IjQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI0Ny41IiB5PSI0Ny41IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMS40IiBmaWxsPSIjMUY2RkIyIi8+Cjwvc3ZnPg==",
-      "author": "jackhoog and contributors; fork maintained by chofuhoyu",
-      "homepage": "https://github.com/chofuhoyu/dsh-model-shift#readme",
-      "repository": {
-        "url": "https://github.com/chofuhoyu/dsh-model-shift"
-      },
-      "versions": [
-        {
-          "version": "0.2.3",
-          "publishTimestamp": 1797862753,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-model-shift",
-            "commit": "eceff4f75c46d79a6bf9f2ad0d915347773cd808"
-          },
-          "engines": {
-            "dsh": "^0.3.0-rc.4"
-          }
-        },
-        {
-          "version": "0.2.2",
-          "publishTimestamp": 1797859556,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-model-shift",
-            "commit": "2064da910abfee54c4e8259b2fabdc4baba50fe4"
-          },
-          "engines": {
-            "dsh": "^0.3.0-rc.4"
-          }
-        },
-        {
-          "version": "0.2.1",
-          "publishTimestamp": 1797857439,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-model-shift",
-            "commit": "af595adfa0579e5d80f3a3c4a540f6cc375b3248"
-          },
-          "engines": {
-            "dsh": "^0.3.0-rc.4"
-          }
-        },
-        {
-          "version": "0.2.0",
-          "publishTimestamp": 1797855212,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-model-shift",
-            "commit": "91323493ffc2084bc001469a7ea4316ab6426006"
-          },
-          "engines": {
-            "dsh": "^0.3.0-rc.4"
           }
         }
       ]
