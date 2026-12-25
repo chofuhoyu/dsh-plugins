@@ -1,0 +1,36 @@
+{
+  "id": "approval-notify",
+  "title": "通知中心：审批与运行错误",
+  "description": "只为本机预览注册一个 Preview 渠道，触发一条审批通知和一条运行错误通知。Bark 与本地系统通知的路由被关闭，不会产生外部通知。",
+  "expect": "打开 DSH 的「设置 → 通知」，最近通知里应出现一条审批和一条运行错误；渠道列表包含 Preview，记录显示 Preview 已发送。",
+  "steps": [
+    "打开 DSH，进入「设置 → 通知」",
+    "查看「最近通知」与「事件路由」",
+    "确认 Preview 渠道有两条记录，Bark 和本地通知没有收到本次事件"
+  ],
+  "patch": [
+    {
+      "id": "notify",
+      "config": {
+        "routes": {
+          "local": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          },
+          "bark": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          }
+        }
+      }
+    }
+  ]
+}

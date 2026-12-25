@@ -1,0 +1,36 @@
+{
+  "id": "question-notify",
+  "title": "通知中心：待回答问题",
+  "description": "只在本机预览注册一个 Preview 渠道，触发一条结构化提问通知。Bark 和本地系统通知的路由被关闭。",
+  "expect": "打开 DSH 的「设置 → 通知」，最近通知里应出现一条待回答问题；Preview 渠道显示已发送。",
+  "steps": [
+    "打开 DSH，进入「设置 → 通知」",
+    "查看「最近通知」",
+    "确认问题内容与 Preview 渠道记录"
+  ],
+  "patch": [
+    {
+      "id": "notify",
+      "config": {
+        "routes": {
+          "local": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          },
+          "bark": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          }
+        }
+      }
+    }
+  ]
+}

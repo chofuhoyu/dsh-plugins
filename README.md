@@ -80,6 +80,46 @@ git push
 
 生成器读取远端默认分支，所以必须在推送包含插件代码的 `main` 之后再生成索引。
 
+## 预览
+
+每个插件的分支专属预览由隔离的 mock DSH 提供。共享 runner、控制页和只在预览 profile 安装的
+`dsh-preview-kit` 位于 `scripts/preview/`；场景在插件目录里：
+
+```text
+plugins/<name>/preview/scenarios/<id>/
+  scenario.json       # 标题、说明、预期、步骤、可选 DSH patch
+  scenario.mjs        # prepare（runner 内）和/或 apply（DSH 内）入口
+  fixtures/           # 可提交的假数据
+```
+
+启动一个场景：
+
+```sh
+npm run preview -- dsh-notify --scenario approval-notify
+```
+
+命令会打印控制页 URL，例如
+`http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页列出当前分支的场景、
+目标 DSH 地址和预览 kit 状态；不带 `--scenario` 时只启动控制页。场景只有显式指定或从控制页
+点选后才会加载；旧场景留在库里，不会被自动激活。
+
+场景入口：
+
+- `prepare(context)` 在 DSH 启动前由 runner 调用，context 提供 `pluginDir`、`runtimeDir`、
+  `dshHome`、`readFixture`、`writeJson` 等；适合写插件数据文件。
+- `apply(preview)` 在隔离 DSH 内由 `dsh-preview-kit` 调用，适合触发 DSH 事件或注册本地假渠道；
+  preview API 提供 `waitFor`、`waterfall`、`emit`、`readFixture`、`cleanup` 和 `ctx`。
+- 场景 manifest 的 `patch` 数组会成为本次运行的 DSH `--patch` 覆盖层，用来设置预览专用配置。
+
+预览运行时使用 `.preview/<branch>-<hash>/<scenario>`，由 `.gitignore` 排除；插件的 `files`
+不包含 `preview/`，`scripts/preview/` 也不在市场索引里。提交前运行：
+
+```sh
+npm run preview:check
+```
+
+完整的交付规则见 [`AGENTS.md`](AGENTS.md)。
+
 ## 发布插件
 
 用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z`

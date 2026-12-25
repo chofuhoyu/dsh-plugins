@@ -1,0 +1,9 @@
+{
+  "name": "dsh-plugins-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "preview": "node scripts/preview/runner.mjs",
+    "preview:check": "node scripts/preview/check.mjs"
+  }
+}

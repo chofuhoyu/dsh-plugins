@@ -1,5 +1,6 @@
 .plugin-market-cache/
 .DS_Store
 node_modules/
+.preview/
 /config/*.local.json
 /config/*.token.json
