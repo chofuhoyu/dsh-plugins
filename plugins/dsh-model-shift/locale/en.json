@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Model shift",
+    "description": "Switch models on custom weekday windows or DeepSeek official API peak/off-peak hours, with live autosave, expandable rules, a temporary manual-override indicator, probing, an availability-filtered model selector, a context-window guard, and a composer quick panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}

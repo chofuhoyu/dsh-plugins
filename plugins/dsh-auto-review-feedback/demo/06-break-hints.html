@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo 06 · 断行语义与软换行</title>
+  <link rel="stylesheet" href="./shared.css">
+</head>
+<body class="theme-dark">
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">DS</span> DeepSeek Harness</div>
+      <div class="sidebar-section">会话</div>
+      <div class="session-list">
+        <div class="session-item"><strong>重构登录流程</strong><span>2 分钟前 · 运行中</span></div>
+        <div class="session-item"><strong>修复 iPhone 键盘高度</strong><span>18 分钟前</span></div>
+        <div class="session-item"><strong>同步插件市场索引</strong><span>1 小时前</span></div>
+        <div class="session-item is-active"><strong>发布 auto-review 0.6.1</strong><span>现在 · 等待审批</span></div>
+      </div>
+      <div class="sidebar-footer">
+        Demo 06 · 断行语义<br>全屏检查器内按运算符强制软换行；打开开关后悬停/点按运算符查看含义
+        <br><a class="demo-link" href="./index.html">← 所有 demo</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-title">发布 auto-review 0.6.1</div>
+        <div class="topbar-meta">本地会话 · 断行语义</div>
+      </header>
+
+      <section class="conversation" aria-label="会话">
+        <div class="message user">继续发布 0.6.1，并更新父仓库索引。</div>
+        <div class="message assistant"><span class="who">DeepSeek</span> 我先检查工作区和标签状态，再执行发布。</div>
+      </section>
+
+      <div class="overlay fullscreen" role="dialog" aria-modal="true" aria-labelledby="breakTitle">
+        <section class="float-window">
+          <header class="window-header">
+            <div>
+              <div class="kicker"><span class="dot"></span> 等待你的决定</div>
+              <h2 id="breakTitle">检查命令</h2>
+              <p class="subtitle">按 ; / && / || / | 强制软换行；打开“解释分隔符”后悬停/点按运算符查看语义</p>
+            </div>
+            <div class="window-actions">
+              <a class="fullscreen-btn" href="./01-local-inline.html">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3 3 9M15 21l6-6M21 9l-6-6M3 15l6 6"/></svg>
+                退出全屏
+              </a>
+            </div>
+          </header>
+
+          <div class="window-body">
+            <section class="reason-card is-expanded" data-reason-card>
+              <div class="reason-head">
+                <span class="field-label">审查意见</span>
+                <button type="button" class="link-btn" data-reason-toggle>查看原文</button>
+              </div>
+              <div class="reason-body" data-reason-body>
+                <p class="reason-text" data-reason-text></p>
+              </div>
+              <div class="reason-foot">
+                <button type="button" class="reason-expand" data-reason-expand hidden>展开</button>
+              </div>
+            </section>
+
+            <div class="inspector-grid">
+              <section class="command-panel">
+                <div class="panel-head">
+                  <span class="panel-label">原始命令</span>
+                  <label class="explain-switch">
+                    <input type="checkbox" data-explain-toggle>
+                    <span class="switch-track" aria-hidden="true"></span>
+                    <span>解释分隔符</span>
+                  </label>
+                  <div class="panel-tools">
+                    <button type="button" class="tool-btn" data-demo-action="raw">原始视图</button>
+                    <button type="button" class="tool-btn" data-demo-action="copy">复制</button>
+                  </div>
+                </div>
+                <div class="code-view" data-code aria-label="原始命令"></div>
+              </section>
+              <aside class="annotation-rail" data-rail aria-label="评审批注"></aside>
+            </div>
+
+            <section class="detail-panel">
+              <div class="field-head">
+                <span class="field-label">补充说明（可选，会随被拒调用转交给 agent）</span>
+                <span class="field-meta">0 / 2000</span>
+              </div>
+              <textarea class="note-input" rows="2" placeholder="例如：先只创建标签，不要推送；确认后再单独发布。"></textarea>
+            </section>
+          </div>
+
+          <footer class="window-footer">
+            <label class="forward-check">
+              <input type="checkbox" checked>
+              <span>一并转交审查意见和 2 条批注</span>
+            </label>
+            <div class="action-buttons">
+              <button type="button" class="btn reject" data-demo-action="reject">拒绝并发送说明 <kbd>⌥ Enter</kbd></button>
+              <button type="button" class="btn primary" data-demo-action="allow">允许一次 <kbd>⌘ Enter</kbd></button>
+            </div>
+          </footer>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./demo.js"></script>
+  <script>
+    DEMO.hydrate();
+    DEMO.bind();
+    DEMO.mountInspector({
+      codeEl: document.querySelector('[data-code]'),
+      railEl: document.querySelector('[data-rail]'),
+      command: DEMO_DATA.reviewCommandLong,
+      annotations: DEMO_DATA.annotationsLong,
+      autoplay: false,
+    });
+  </script>
+</body>
+</html>

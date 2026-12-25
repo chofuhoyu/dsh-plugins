@@ -1,0 +1,11 @@
+node_modules
+node_modules/
+.npm-cache/
+.pnpm-store/
+.pnpm-home/
+.xdg-data/
+.dsh-test-home/
+dist/
+coverage/
+*.log
+.DS_Store

@@ -1,0 +1,292 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChatSnapshot, UseChat } from '@deepseek-ai/dsh-client-ui-chat/client'
+import type { PublicConfig } from '../../src/shared/types.js'
+import { AutoReviewFeedbackPanel, type AutoReviewFeedbackPanelProps } from '../../src/client/panel.js'
+import { FeedbackToastView, disposeFeedbackToast } from '../../src/client/toast.js'
+import { disposeDeliveryWatch } from '../../src/client/delivery-watch.js'
+import type { MatchedApproval } from '../../src/client/select.js'
+import { en, type AutoReviewFeedbackKey } from '../../src/client/locales.js'
+import { createShortcutHarness } from './shortcut-harness.js'
+
+const baseConfig: PublicConfig = {
+  protocol: 1,
+  enabled: true,
+  noteEnabled: true,
+  noteForNonReviewApprovals: false,
+  noteMaxChars: 2000,
+  forwardMode: 'ask',
+  defaultForward: true,
+  maxForwardChars: 8000,
+  targetLanguage: 'ui',
+  resolvedTargetLanguage: 'zh-CN',
+  showOriginal: true,
+  translate: true,
+  translateForForward: true,
+  annotate: true,
+  annotationTimeoutMs: 15000,
+  maxAnnotations: 8,
+  translationProvider: 'llm',
+  translationTimeoutMs: 10000,
+  reviewerReasonPattern: '^Auto review denied tool "(?<tool>[^"]+)"(?:: (?<reason>[\\s\\S]+))?$',
+}
+
+function t(key: AutoReviewFeedbackKey, params?: Record<string, unknown>): string {
+  let text: string = en[key]
+  for (const [name, value] of Object.entries(params ?? {})) text = text.replaceAll(`{${name}}`, String(value))
+  return text
+}
+
+function makeMatched(overrides: Partial<MatchedApproval['approval']> = {}): MatchedApproval {
+  return {
+    approval: {
+      kind: 'approval',
+      key: 'approval-command',
+      sessionId: 'session-1',
+      toolName: 'bash',
+      callId: 'call-1',
+      reason: 'Auto review denied tool "bash": deletes an existing build directory',
+      displayReason: {
+        en: 'Auto review denied this call: deletes an existing build directory',
+        zh: 'Auto review 拒绝了此调用：deletes an existing build directory',
+      },
+      answerable: true,
+      answer: vi.fn(async () => {}),
+      ...overrides,
+    },
+    review: { toolName: 'bash', reason: 'deletes an existing build directory' },
+  }
+}
+
+function useChatWithCommand(command: string): UseChat {
+  const snapshot = {
+    nodes: new Map([['tool-node', {
+      kind: 'tool-call',
+      data: { root: { callId: 'call-1', phase: 'start', argsRaw: JSON.stringify({ command }) } },
+    }]]),
+  } as unknown as ChatSnapshot
+  return ((selector: (value: ChatSnapshot) => unknown) => selector(snapshot)) as unknown as UseChat
+}
+
+interface FetchHandlers {
+  readonly annotations?: () => Response
+  readonly translation?: () => Response
+  readonly note?: () => Response
+}
+
+function routeFetch(handlers: FetchHandlers = {}) {
+  const mock = vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input)
+    if (url.includes('/annotations')) {
+      return handlers.annotations?.() ?? Response.json({ status: 'ok', annotations: [], targetLanguage: 'zh-CN' })
+    }
+    if (url.includes('/translation')) {
+      return handlers.translation?.() ?? Response.json({ status: 'skipped', targetLanguage: 'zh-CN' })
+    }
+    if (url.includes('/note')) return handlers.note?.() ?? Response.json({ ok: true })
+    if (url.includes('/delivery')) return Response.json({ state: 'delivered' })
+    return new Response('not found', { status: 404 })
+  })
+  vi.stubGlobal('fetch', mock)
+  return mock
+}
+
+function annotationsResponse(command: string, quotes: readonly string[]): Response {
+  return Response.json({
+    status: 'ok',
+    targetLanguage: 'zh-CN',
+    annotations: quotes.map((quote, index) => {
+      const start = command.indexOf(quote)
+      if (start < 0) throw new Error(`test quote not found: ${quote}`)
+      return {
+        start,
+        end: start + quote.length,
+        quote,
+        title: `问题 ${index + 1}`,
+        note: `这一段的第 ${index + 1} 个问题。`,
+      }
+    }),
+  })
+}
+
+function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matched = makeMatched()) {
+  const shortcutHarness = createShortcutHarness()
+  const props: AutoReviewFeedbackPanelProps = {
+    matched,
+    config: { ...baseConfig, translate: false },
+    getLocale: () => 'zh-CN',
+    resolveReason: reason => reason.en,
+    t,
+    shortcuts: shortcutHarness.shortcuts,
+    useChat: useChatWithCommand('echo one'),
+    ...overrides,
+  }
+  const view = render(
+    <div data-conversation-scroll="">
+      <AutoReviewFeedbackPanel {...props} />
+      <FeedbackToastView />
+    </div>,
+  )
+  return { ...view, shortcutHarness, matched }
+}
+
+beforeEach(() => {
+  document.documentElement.dataset.platform = 'Win32'
+})
+
+afterEach(() => {
+  delete document.documentElement.dataset.platform
+  cleanup()
+  disposeFeedbackToast()
+  disposeDeliveryWatch()
+  document.body.style.overflow = ''
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('command inspector card', () => {
+  it('renders lossless syntax rows, original line numbers, and anchored annotations', async () => {
+    const command = 'echo one && echo two\necho three'
+    routeFetch({ annotations: () => annotationsResponse(command, ['echo two']) })
+    renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelector('.arf-note-card')).not.toBeNull() })
+
+    expect(document.querySelector('.arf-command-code')).toBeNull()
+    const lines = [...document.querySelectorAll('.arf-code-line')]
+    expect(lines.map(line => line.querySelector('.arf-ln')?.textContent)).toEqual(['1', '2'])
+    const reconstructed = lines.map(line => [...line.querySelectorAll('.arf-tok')].map(token => token.textContent).join(''))
+    expect(reconstructed).toEqual(command.split('\n'))
+    expect(document.querySelector('.arf-note-card')?.textContent).toContain('问题 1')
+    expect(document.querySelector('.arf-note-card')?.textContent).toContain('L1')
+    expect(document.querySelector('[data-arf-pin="0"]')?.getAttribute('aria-label')).toBe('Locate annotation 1')
+    expect(document.querySelector('.arf-code-line--annotated .arf-hit')?.textContent).toBe('echo two1')
+  })
+
+  it('uses hover only as a preview; the pinned state changes on click', async () => {
+    const command = 'echo one && echo two'
+    routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
+    renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelectorAll('.arf-note-card')).toHaveLength(2) })
+    const notes = [...document.querySelectorAll<HTMLElement>('.arf-note-card')]
+    fireEvent.mouseEnter(notes[1]!)
+    expect(notes[1]!.classList.contains('arf-note-card--hovered')).toBe(true)
+    expect(notes[0]!.classList.contains('arf-note-card--pinned')).toBe(true)
+    expect(document.querySelector('.arf-inspector')?.getAttribute('data-arf-pinned')).toBe('0')
+
+    fireEvent.click(notes[1]!)
+    expect(document.querySelector('.arf-inspector')?.getAttribute('data-arf-pinned')).toBe('1')
+    expect(notes[1]!.classList.contains('arf-note-card--pinned')).toBe(true)
+    expect(notes[1]!.querySelector('.arf-note-quote')?.textContent).toBe('echo two')
+  })
+
+  it('folds non-annotated original lines, and the raw view keeps the exact command', async () => {
+    const command = 'echo one\necho two\necho three'
+    routeFetch({ annotations: () => annotationsResponse(command, ['echo two']) })
+    renderPanel({ config: baseConfig, useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelector('.arf-note-card')).not.toBeNull() })
+
+    const focusButton = screen.getByRole('button', { name: 'Focus issues' })
+    fireEvent.click(focusButton)
+    expect(document.querySelectorAll('.arf-code-line--collapsed')).toHaveLength(2)
+    expect(document.querySelectorAll('.arf-fold-row')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Show all' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Original view' }))
+    expect(document.querySelector('.arf-raw-code')?.textContent).toBe(command)
+    fireEvent.click(screen.getByRole('button', { name: 'Formatted view' }))
+    expect(document.querySelectorAll('.arf-code-line')).toHaveLength(3)
+  })
+
+  it('expands into a floating dialog covering the portrait and collapses with Escape', async () => {
+    routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    expect(document.querySelector('[data-arf-overlay]')).not.toBeNull()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(document.body.style.overflow).toBe('hidden')
+    expect(document.querySelector('.arf-card--window')).not.toBeNull()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(document.querySelector('[data-arf-overlay]')).toBeNull()
+    expect(document.body.style.overflow).toBe('')
+  })
+
+  it('keeps the fullscreen surface in its host and clears the shared window chrome', async () => {
+    routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') })
+    const host = document.querySelector('[data-conversation-scroll]') as HTMLElement
+    host.setAttribute('data-arf-overlay-host', '')
+    Object.defineProperty(host, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => ({
+        x: 0,
+        y: 0,
+        left: 0,
+        top: 0,
+        width: 1000,
+        height: 800,
+        right: 1000,
+        bottom: 800,
+        toJSON: () => ({}),
+      } as DOMRect),
+    })
+    const rootElement = document.querySelector('.arf-root') as HTMLElement
+    rootElement.style.setProperty('--dsh-frame-leading-clearance', '160px')
+    rootElement.style.setProperty('--dsh-frame-chrome-top', '36px')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.left).toBe('0px')
+      expect(overlay?.style.top).toBe('0px')
+      expect(overlay?.style.getPropertyValue('--arf-chrome-inset-left')).toBe('160px')
+      expect(overlay?.style.getPropertyValue('--arf-chrome-inset-top')).toBe('36px')
+    })
+  })
+
+  it('keeps the note and reject flow working from the inspector card', async () => {
+    const matched = makeMatched()
+    const fetchMock = routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') }, matched)
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelector('.arf-inspector')).not.toBeNull() })
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'use pnpm clean' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Reject and send note' }))
+
+    await waitFor(() => { expect(matched.approval.answer).toHaveBeenCalledWith('rejected') })
+    const noteCall = fetchMock.mock.calls.find(call => String(call[0]).includes('/note'))
+    expect(noteCall).toBeDefined()
+    const body = JSON.parse(String((noteCall?.[1] as RequestInit | undefined)?.body)) as Record<string, unknown>
+    expect(body).toMatchObject({ sessionId: 'session-1', callId: 'call-1', note: 'use pnpm clean', forward: true, locale: 'zh-CN' })
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/annotations'))).toBe(true)
+  })
+
+  it('keeps annotations lazy and keeps the rail stable while explaining separators', async () => {
+    const command = 'echo one && echo two'
+    const fetchMock = routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
+    renderPanel({ useChat: useChatWithCommand(command) })
+
+    expect(fetchMock.mock.calls.some(call => String(call[0]).includes('/annotations'))).toBe(false)
+    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy()
+    expect(screen.getByRole('textbox')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelectorAll('.arf-note-card')).toHaveLength(2) })
+    const notes = [...document.querySelectorAll('.arf-note-card')]
+    const callsAfterOpen = fetchMock.mock.calls.filter(call => String(call[0]).includes('/annotations')).length
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Explain separators' }))
+    const operator = document.querySelector<HTMLButtonElement>('.arf-opbtn')
+    expect(operator?.textContent).toBe('&&')
+    expect(document.querySelectorAll('.arf-note-card')[0]).toBe(notes[0])
+    expect(document.querySelectorAll('.arf-note-card')[1]).toBe(notes[1])
+    expect(fetchMock.mock.calls.filter(call => String(call[0]).includes('/annotations')).length).toBe(callsAfterOpen)
+
+    fireEvent.mouseEnter(operator!)
+    expect(screen.getByRole('tooltip').textContent).toContain('&&')
+  })
+})

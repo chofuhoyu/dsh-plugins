@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import { layoutShell, tokenizeShell, wrapShellLine } from '../../src/client/shell.js'
+
+function charMeasure(value: string): number {
+  return Array.from(value).length
+}
+
+function rowText(line: { readonly text: string }, row: { readonly start: number; readonly end: number }): string {
+  return line.text.slice(row.start, row.end)
+}
+
+describe('lossless shell tokenization', () => {
+  it('covers every physical line with contiguous tokens and keeps hard line breaks', () => {
+    const command = [
+      'set -euo pipefail',
+      'rm -rf build/ &&',
+      'git add -A &&',
+      'git commit -m "release: 0.6.0" &&',
+      'git push --force-with-lease origin main',
+    ].join('\n')
+    const lines = tokenizeShell(command)
+    expect(lines.map(line => line.text)).toEqual(command.split('\n'))
+    for (const line of lines) {
+      expect(line.tokens.map(token => line.text.slice(token.start, token.end)).join('')).toBe(line.text)
+      expect(line.text).toBe(command.slice(line.start, line.end))
+      let cursor = 0
+      for (const token of line.tokens) {
+        expect(token.start).toBe(cursor)
+        cursor = token.end
+      }
+      expect(cursor).toBe(line.text.length)
+    }
+    expect(lines[0]!.tokens.map(token => token.kind)).toEqual(['command', 'whitespace', 'option', 'whitespace', 'plain'])
+  })
+
+  it('keeps quotes, continuations, comments, and heredoc bodies as source text', () => {
+    const command = [
+      "echo 'one # not a comment' # real comment",
+      'echo foo#bar',
+      'printf "line one\\n',
+      'line two\\n"',
+      'cat <<\'EOF\'',
+      '  $notExpanded',
+      'EOF',
+      'echo trailing \\',
+      'next',
+    ].join('\n')
+    const lines = tokenizeShell(command)
+    expect(lines.map(line => line.text)).toEqual(command.split('\n'))
+    for (const line of lines) {
+      expect(line.tokens.map(token => line.text.slice(token.start, token.end)).join('')).toBe(line.text)
+    }
+    expect(lines[0]!.tokens.some(token => token.kind === 'comment' && lineText(lines[0]!, token).startsWith('# real'))).toBe(true)
+    expect(lines[1]!.tokens.some(token => token.kind === 'comment')).toBe(false)
+    expect(lines[2]!.kind).toBe('code')
+    expect(lines[3]!.tokens.some(token => token.kind === 'string')).toBe(true)
+    expect(lines[5]!.kind).toBe('heredoc')
+    expect(lines[6]!.kind).toBe('heredoc-delimiter')
+    expect(lines[7]!.text.endsWith('\\')).toBe(true)
+    expect(lines[8]!.text).toBe('next')
+  })
+
+  it('handles here-strings, operators, and variables without changing bytes', () => {
+    const lines = tokenizeShell('cat <<<"$VALUE" | grep -E "x|y" || { echo ${HOME}; }')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]!.tokens.map(token => lines[0]!.text.slice(token.start, token.end)).join('')).toBe(lines[0]!.text)
+    expect(lines[0]!.tokens.some(token => token.kind === 'variable')).toBe(true)
+    expect(lines[0]!.tokens.some(token => token.kind === 'operator')).toBe(true)
+  })
+
+  function lineText(line: ReturnType<typeof tokenizeShell>[number], token: { start: number; end: number }): string {
+    return line.text.slice(token.start, token.end)
+  }
+})
+
+describe('lossless soft wrapping', () => {
+  it('reconstructs every physical line exactly from its visual rows', () => {
+    const command = [
+      'set -euo pipefail',
+      'if [ -f package.json ]; then pnpm --filter @acme/web run build --mode production --outDir dist/release && git add -A && git commit -m "release candidate"; fi',
+      'curl --header "Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789" https://example.invalid/very/long/path/that/keeps/going && echo done',
+      'cat <<\'EOF\'',
+      'a heredoc line that is long enough to wrap at whitespace while keeping every byte intact',
+      'EOF',
+    ].join('\n')
+    for (const width of [16, 24, 40, 80]) {
+      const lines = layoutShell(command, width, charMeasure)
+      expect(lines.map(line => line.text)).toEqual(command.split('\n'))
+      for (const line of lines) {
+        const rows = line.rows.map(row => rowText(line, row))
+        expect(rows.join('')).toBe(line.text)
+        for (const text of rows) expect(charMeasure(text)).toBeLessThanOrEqual(width)
+      }
+    }
+  })
+
+  it('never starts a wrapped visual row with a connector token', () => {
+    const line = tokenizeShell('echo alpha alpha alpha && echo beta beta beta && echo gamma gamma gamma')[0]!
+    const rows = wrapShellLine(line, 28, charMeasure)
+    expect(rows.length).toBeGreaterThan(2)
+    expect(rowText(line, rows[0]!).trimEnd().endsWith('&&')).toBe(true)
+    for (const row of rows.slice(1)) {
+      expect(rowText(line, row).trimStart()).not.toMatch(/^(?:&&|\|\||\||;|&)/)
+    }
+    expect(rows.map(row => rowText(line, row)).join('')).toBe(line.text)
+  })
+
+  it('breaks a single oversized token by grapheme and never needs horizontal scrolling', () => {
+    const line = tokenizeShell(`echo ${'x'.repeat(83)}`)[0]!
+    const rows = wrapShellLine(line, 20, charMeasure)
+    expect(rows.map(row => rowText(line, row)).join('')).toBe(line.text)
+    expect(rows.length).toBeGreaterThan(2)
+    for (const row of rows) expect(charMeasure(rowText(line, row))).toBeLessThanOrEqual(20)
+    expect(rows.some(row => rowText(line, row).includes('x'))).toBe(true)
+  })
+
+  it('preserves empty lines and lines containing only whitespace', () => {
+    const command = 'echo one\n\n   \necho two'
+    const lines = layoutShell(command, 20, charMeasure)
+    expect(lines.map(line => line.text)).toEqual(['echo one', '', '   ', 'echo two'])
+    expect(lines.map(line => line.rows.map(row => rowText(line, row)).join(''))).toEqual(['echo one', '', '   ', 'echo two'])
+  })
+})

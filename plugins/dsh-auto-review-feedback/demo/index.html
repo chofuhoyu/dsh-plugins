@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto review 反馈卡 · 0.6.2 设计 Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0c0f;
+      --panel: #15171d;
+      --panel-2: #1b1e25;
+      --line: rgba(255, 255, 255, 0.09);
+      --text: #eceef2;
+      --text-2: #b8bec9;
+      --muted: #7d8491;
+      --amber: #f0a132;
+      --amber-soft: rgba(240, 161, 50, 0.12);
+      --sans: "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      --mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    .wrap { width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 48px 0 70px; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 0 0 14px;
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+    h1 { margin: 0; font-size: clamp(28px, 4vw, 46px); font-weight: 680; letter-spacing: -0.03em; line-height: 1.08; }
+    .lede { max-width: 800px; margin: 16px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.75; }
+    .lede code { padding: 1px 5px; border-radius: 5px; background: var(--panel-2); color: var(--amber); font-family: var(--mono); font-size: 0.92em; }
+    .principles {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin: 28px 0 10px;
+    }
+    .principle {
+      padding: 13px 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: linear-gradient(150deg, var(--panel), rgba(21, 23, 29, 0.6));
+    }
+    .principle b { display: block; margin-bottom: 5px; color: var(--text); font-size: 12px; font-weight: 650; }
+    .principle span { color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .principle code { padding: 1px 4px; border-radius: 4px; background: var(--panel-2); color: var(--amber); font-family: var(--mono); font-size: 0.9em; }
+    .section-title {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin: 34px 0 14px;
+      color: var(--text);
+      font-size: 18px;
+      font-weight: 650;
+    }
+    .section-title small { color: var(--muted); font-size: 11px; font-weight: 500; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--panel);
+      text-decoration: none;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover {
+      border-color: rgba(240, 161, 50, 0.45);
+      box-shadow: 0 24px 70px -42px rgba(0, 0, 0, 0.85);
+      transform: translateY(-2px);
+    }
+    .shot {
+      aspect-ratio: 1440 / 900;
+      overflow: hidden;
+      border-bottom: 1px solid var(--line);
+      background: #0a0b0e;
+    }
+    .shot.portrait { aspect-ratio: 4 / 5; background: #08090c; }
+    .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .shot.portrait img { object-fit: contain; }
+    .card-copy { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+    .card-copy .num { color: var(--amber); font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; }
+    .card-copy h2 { margin: 0; color: var(--text); font-size: 16px; font-weight: 650; }
+    .card-copy p { margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.65; }
+    .card-copy .open { margin-top: 6px; color: var(--amber); font-size: 11px; font-weight: 650; }
+    .notes {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 18px;
+      margin-top: 30px;
+    }
+    .note {
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(21, 23, 29, 0.72);
+    }
+    .note h3 { margin: 0 0 8px; font-size: 13px; font-weight: 650; }
+    .note ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 12px; line-height: 1.8; }
+    .note li::marker { color: var(--amber); }
+    .note code { padding: 1px 4px; border-radius: 4px; background: var(--panel-2); color: var(--amber); font-family: var(--mono); font-size: 0.92em; }
+    .foot { margin-top: 28px; color: var(--muted); font-size: 11px; line-height: 1.7; }
+    .foot a { color: var(--text-2); }
+    @media (max-width: 900px) {
+      .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid, .notes { grid-template-columns: minmax(0, 1fr); }
+      .shot.portrait { aspect-ratio: 16 / 10; }
+      .shot.portrait img { object-fit: cover; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .card { transition: none; }
+      .card:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <p class="eyebrow">0.6.2 preview · static design demos</p>
+    <h1>Auto review 反馈卡<br>两态展开与竖屏优先</h1>
+    <p class="lede">
+      这批 demo 只做视觉与交互验证，不执行真实审批或批注模型调用。已发布的 <code>0.6.1</code> 保持不变，后续实现归入 <code>0.6.2</code>。
+      手机竖屏是主场景，桌面端是补充；每个 demo 都是独立 HTML，可以直接打开。
+    </p>
+
+    <div class="principles" aria-label="设计原则">
+      <div class="principle"><b>两态展开 + 拖下摘要</b><span>50% bottom sheet ↔ 全屏检查器；远端小卡拖顶部抓手收成已阻塞摘要，顶栏不再放“收起”按钮；全屏只保留“退出全屏”。</span></div>
+      <div class="principle"><b>50% 小卡</b><span>顶栏与卡片同色；单行命令预览；未点“全屏检查”前不请求批注；阅读时小窗可突破 50% 高度。</span></div>
+      <div class="principle"><b>按需批注</b><span>点击全屏检查才调用批注模型；先显示 skeleton 与定位状态。</span></div>
+      <div class="principle"><b>审查意见卡片</b><span>审查意见是独立卡片，标题与文本不再割裂；“展开/收起”在文本末尾，只有真正溢出才渐隐；全屏默认展开，滚动发生在卡片内部。</span></div>
+      <div class="principle"><b>分隔符开关</b><span>默认关闭；打开后 <code>;</code> / <code>&&</code> / <code>||</code> / <code>|</code> 本身成为可悬停/点按的按钮；说明浮层固定在视口内，不会被裁掉。</span></div>
+      <div class="principle"><b>竖屏优先</b><span>审查意见卡片在前；命令全宽；批注在命令下方；操作栏固定底部；三个小窗方案对比高度与阅读聚焦。</span></div>
+    </div>
+
+    <h2 class="section-title">移动端竖屏 <small>小窗方案 A / B / C 与全屏</small></h2>
+    <div class="grid">
+      <a class="card" href="./07-mobile-inline.html?expanded=1">
+        <div class="shot portrait"><img src="./preview/07-mobile-expanded.png" alt="方案 A：理由卡内滚，小窗长高"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 07 · 方案 A</span>
+          <h2>理由卡内滚 · 小窗长高</h2>
+          <p>命令在前，审查意见是独立卡片；“展开”在文本末尾。展开后小窗按理由内容长高（最高 84%），理由卡内部滚动；顶部只留抓手，没有“收起”按钮，拖下抓手收成摘要。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./09-mobile-reason-first.html?expanded=1">
+        <div class="shot portrait"><img src="./preview/09-mobile-reason-first-expanded.png" alt="方案 B：审查意见优先"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 09 · 方案 B</span>
+          <h2>审查意见优先</h2>
+          <p>理由卡排到命令前面，展开后小窗最高 84%；长文本在理由卡内部滚动，命令与附言仍留在下方。用于比较“先读理由”的路径。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./10-mobile-reading-focus.html?expanded=1">
+        <div class="shot portrait"><img src="./preview/10-mobile-reading-focus-expanded.png" alt="方案 C：阅读聚焦"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 10 · 方案 C</span>
+          <h2>阅读聚焦</h2>
+          <p>点开理由后进入阅读聚焦：小窗直接到 84%，命令与附言让位，理由卡填满（长文可在卡片内滚动）；操作栏仍在底部。收起理由或拖下抓手退出。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./08-mobile-fullscreen.html">
+        <div class="shot portrait"><img src="./preview/08-mobile-fullscreen.png" alt="移动端竖屏全屏检查器"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 08 · 全屏</span>
+          <h2>竖屏全屏检查器</h2>
+          <p>审查意见卡片默认展开；命令、批注和附言依次向下；顶部只保留“退出全屏”。加载动画线放在窗口顶部，不再跑到代码区中间。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+    </div>
+
+    <h2 class="section-title">桌面端 <small>补充场景 · 本地 DSH 与远程 Relay</small></h2>
+    <div class="grid">
+      <a class="card" href="./01-local-inline.html">
+        <div class="shot"><img src="./preview/01-local-inline.png" alt="本地 50% 内联卡"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 01 · LOCAL</span>
+          <h2>本地 50% 内联卡</h2>
+          <p>停留在会话底部，最大占一半高度。审查意见是独立卡片；文本放得下时不再出现假性渐隐，真正溢出才在文本末尾出现“展开/收起”。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./02-local-inspector.html">
+        <div class="shot"><img src="./preview/02-local-inspector-loading.png" alt="本地全屏检查器加载态"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 02 · LOCAL</span>
+          <h2>全屏检查器 · 延迟批注</h2>
+          <p>点击“全屏检查”后直接进入全屏；审查意见卡片默认展开；打开瞬间显示 skeleton 与 rail 加载状态，加载动画线在窗口顶部；约 1.6 秒后批注与高亮淡入。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./03-local-fullscreen.html">
+        <div class="shot"><img src="./preview/03-local-fullscreen.png" alt="本地全屏检查器完成态"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 03 · LOCAL</span>
+          <h2>全屏检查器 · 完成态</h2>
+          <p>完成态：审查意见卡片默认展开，能放下时没有渐隐；左侧命令面板（含标题栏与分隔符开关）与批注列同高，批注覆盖整段命令。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./04-remote-inline.html">
+        <div class="shot"><img src="./preview/04-remote-inline.png" alt="远程 50% bottom sheet 与已阻塞摘要"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 04 · REMOTE</span>
+          <h2>远程 50% bottom sheet</h2>
+          <p>顶栏已去掉“收起”按钮，和卡片同色；拖顶部抓手收起为“已阻塞”摘要卡，页面恢复可读、输入区可写草稿。审查意见是卡片，展开控制在文本末尾。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./05-remote-expanded.html">
+        <div class="shot"><img src="./preview/05-remote-expanded.png" alt="远程全屏检查器"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 05 · REMOTE</span>
+          <h2>远程全屏检查器</h2>
+          <p>展开后铺满会话页面，保留侧边栏。审查意见卡片默认展开；没有四周模糊的遮罩边距；只保留一个“退出全屏”；“解释分隔符”默认关闭。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+
+      <a class="card" href="./06-break-hints.html">
+        <div class="shot"><img src="./preview/06-break-hints-tooltip.png" alt="运算符按钮与悬停说明"></div>
+        <div class="card-copy">
+          <span class="num">DEMO 06 · SHELL</span>
+          <h2>断行语义与运算符按钮</h2>
+          <p>真实发布命令与更长变体：仍按 <code>;</code>、<code>&&</code>、<code>||</code>、<code>|</code> 强制软换行。开关默认关闭；打开后运算符本身变成按钮，悬停/点按显示原因；说明浮层固定在视口内，不再被裁掉。预览为开关打开并悬停。</p>
+          <span class="open">打开 demo →</span>
+        </div>
+      </a>
+    </div>
+
+    <div class="notes">
+      <section class="note">
+        <h3>这次修正的具体问题</h3>
+        <ul>
+          <li>顶栏去掉“收起”按钮，保留抓手和标题条，颜色与卡片一致；拖下抓手收成“已阻塞”摘要卡，摘要卡可重新打开。</li>
+          <li>审查意见改成独立卡片，标题和文本不再割裂；“展开”放在文本末尾，只有真正溢出才渐隐；全屏默认展开，内部滚动。</li>
+          <li>阅读时小窗可以突破 50%：方案 A/B 最高 84%，方案 C 进入 84% 阅读聚焦；命令、附言和操作栏的安排各不相同。</li>
+          <li>加载动画线移到窗口顶部；本地/全屏放得下的审查意见不再出现假性渐隐或多余的“展开”。</li>
+          <li>分隔符说明改为视口内固定浮层，不再被裁掉；开关默认关闭，行下 chip 保持删除。</li>
+          <li>保留：无二级浮窗、无 X、全屏只留“退出全屏”；命令面板与批注列同高；批注仍是整段一个连续高亮；文本框与 footer 不再相碰。</li>
+        </ul>
+      </section>
+      <section class="note">
+        <h3>接下来 0.6.2 的实现要点</h3>
+        <ul>
+          <li>取消 Host 在待审批建立时的批注预计算；改为点击“全屏检查”时按需请求。</li>
+          <li>本地只渲染一个全屏检查器；全屏容器限制在会话页面容器内，去掉全视口固定定位与 <code>backdrop-filter</code>。</li>
+          <li>远程为全屏检查器增加按需批注 RPC；快照中的批注状态在打开前保持未生成；恢复摘要卡、抓手拖下收起和草稿输入区。</li>
+          <li>“解释分隔符”开关默认关闭；打开时把运算符渲染为可悬停/点按的按钮，本地与远程共用。</li>
+          <li>审查意见卡片、文本末尾展开、全屏默认展开、内部滚动和小窗阅读高度；命令高亮按整段 quote 合并为单个 <code>mark</code>。</li>
+          <li>加载线固定在窗口顶部，分隔符说明使用视口内浮层；移动端全屏单列布局。</li>
+        </ul>
+      </section>
+    </div>
+
+    <p class="foot">
+      这些 demo 是交互原型：允许/拒绝、复制、原始视图只显示提示，不会提交任何审批。可以先比较三个移动端小窗方案：A 命令在前、理由卡内滚；B 理由优先；C 阅读聚焦。
+      06 的预览图是“解释分隔符”打开并悬停后的状态；demo 本身默认关闭，打开后切换开关并悬停/点按运算符即可。
+      加载态截图见 <a href="./preview/02-local-inspector-loading.png">02-local-inspector-loading.png</a> 与 <a href="./preview/08-mobile-fullscreen-loading.png">08-mobile-fullscreen-loading.png</a>。
+      收起后的状态见 <a href="./preview/04-remote-collapsed.png">04-remote-collapsed.png</a> 与 <a href="./preview/07-mobile-collapsed.png">07-mobile-collapsed.png</a>；demo 里拖下抓手即可触发。
+      初始/展开对比见 <a href="./preview/07-mobile-inline.png">07-mobile-inline.png</a>、<a href="./preview/09-mobile-reason-first.png">09-mobile-reason-first.png</a>、<a href="./preview/10-mobile-reading-focus.png">10-mobile-reading-focus.png</a>；手机端分隔符浮层见 <a href="./preview/08-mobile-tooltip.png">08-mobile-tooltip.png</a>。
+    </p>
+  </div>
+</body>
+</html>

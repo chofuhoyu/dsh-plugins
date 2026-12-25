@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo 10 · 移动端竖屏 · 阅读聚焦</title>
+  <link rel="stylesheet" href="./shared.css">
+</head>
+<body class="theme-light demo-mobile" data-reason="long">
+  <div class="phone-stage">
+    <div class="stage-head">
+      <span class="stage-kicker">Mobile portrait · 390 × 844</span>
+      <a class="stage-back" href="./index.html">← 所有 demo</a>
+    </div>
+
+    <div class="phone">
+      <div class="phone-screen">
+        <div class="phone-status">
+          <span>9:41</span>
+          <span class="status-right">5G <span class="battery" aria-hidden="true"></span></span>
+        </div>
+
+        <div class="relay-app">
+          <main class="relay-main">
+            <header class="relay-topbar">
+              <span class="mobile-menu" aria-hidden="true">☰</span>
+              <div class="topbar-title">发布 auto-review 0.6.1</div>
+              <div class="topbar-meta">在线</div>
+            </header>
+
+            <section class="relay-conversation" aria-label="会话">
+              <div class="message user">继续发布 0.6.1，并更新父仓库索引。</div>
+              <div class="message assistant">
+                <span class="who">DeepSeek</span>
+                我先检查工作区和标签状态，再执行发布。自动审查拦下这条命令，等你决定是否继续。
+              </div>
+              <div class="tool-line">
+                <span class="tool-state">bash</span>
+                <code data-command-snippet></code>
+                <span class="tool-state">等待审批</span>
+              </div>
+              <button type="button" class="blocked-summary" data-sheet-open>
+                <span class="blocked-summary-head">
+                  <span class="blocked-badge">已阻塞</span>
+                  <span class="blocked-tool">bash</span>
+                  <span class="blocked-time">现在</span>
+                </span>
+                <span class="blocked-summary-title">Auto review 拒绝了此调用</span>
+                <span class="blocked-summary-reason">等待你决定是否执行；可以先在输入区写草稿。</span>
+                <span class="blocked-summary-action">查看请求 →</span>
+              </button>
+            </section>
+
+            <section class="relay-composer-dock" data-sheet-host aria-label="待审批请求">
+              <div class="blocked-composer" data-sheet-collapsed hidden>
+                <div class="blocked-composer-row">
+                  <textarea class="blocked-composer-input" rows="1" placeholder="处理审批后可继续发送… 可以先写草稿"></textarea>
+                  <button type="button" class="blocked-composer-send" disabled>发送</button>
+                </div>
+                <p class="blocked-composer-hint">审批处理前不能发送；草稿会保留在输入区。</p>
+              </div>
+              <section class="review-card compact sheet" data-sheet data-sheet-focus="true" aria-label="Auto review 审批卡">
+                <button type="button" class="sheet-grabber" data-sheet-handle aria-label="下拉收起评审窗口"><span></span></button>
+                <header class="card-strip">
+                  <span class="dot" aria-hidden="true"></span>
+                  <span>等待你的决定</span>
+                  <span class="strip-sep" aria-hidden="true">|</span>
+                  <span class="strip-title">Auto review 拒绝了此调用</span>
+                </header>
+
+                <div class="card-body">
+                  <div class="command-row focus-hide">
+                    <span class="command-caption">原始命令</span>
+                    <span class="command-snippet" data-command-snippet></span>
+                    <a class="inspect-btn" href="./08-mobile-fullscreen.html">
+                      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M21 16v5h-5"/></svg>
+                      全屏检查
+                    </a>
+                  </div>
+
+                  <section class="reason-card" data-reason-card>
+                    <div class="reason-head">
+                      <span class="field-label">审查意见</span>
+                      <button type="button" class="link-btn" data-reason-toggle>查看原文</button>
+                    </div>
+                    <div class="reason-body" data-reason-body>
+                      <p class="reason-text" data-reason-text></p>
+                    </div>
+                    <div class="reason-foot">
+                      <button type="button" class="reason-expand" data-reason-expand hidden>展开</button>
+                    </div>
+                  </section>
+                </div>
+
+                <div class="card-note focus-hide">
+                  <div class="field">
+                    <div class="field-head">
+                      <span class="field-label">补充说明（可选）</span>
+                      <span class="field-meta">0 / 2000</span>
+                    </div>
+                    <textarea class="note-input" rows="2" placeholder="例如：先只创建标签，不要推送；确认后再单独发布。"></textarea>
+                  </div>
+                </div>
+
+                <footer class="card-actions">
+                  <label class="forward-check">
+                    <input type="checkbox" checked>
+                    <span>一并转交审查意见与批注</span>
+                  </label>
+                  <div class="action-buttons">
+                    <button type="button" class="btn reject" data-demo-action="reject">拒绝并发送说明</button>
+                    <button type="button" class="btn primary" data-demo-action="allow">允许一次</button>
+                  </div>
+                </footer>
+              </section>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./demo.js"></script>
+  <script>
+    DEMO.hydrate();
+    DEMO.bind();
+  </script>
+</body>
+</html>
