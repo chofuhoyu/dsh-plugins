@@ -1,7 +1,8 @@
 # AGENTS.md — dsh-plugins
 
-本仓库（下称 monorepo）同时是 DSH 插件市场的索引仓库和插件源码仓库。
-参与开发的插件直接放在 `plugins/<name>`；只从 npm registry 安装的市场条目没有源码目录。
+本仓库（下称 monorepo）同时是 DSH 插件市场的索引仓库、插件源码仓库和中继服务源码仓库。
+参与开发的插件直接放在 `plugins/<name>`；中继服务在 `services/<name>`；只从 npm registry
+安装的市场条目没有源码目录。
 普通开发、测试和新增插件的说明见 [README.md](README.md)。
 
 本文件只保留仓库事实、授权边界和禁令。合并、推送、生产镜像与清理的操作步骤不在本文件中；
@@ -16,6 +17,7 @@
 | `scripts/build-index.sh` | 用 DSH 的参考生成器重新生成 `index.json`。 |
 | `scripts/check-repo.sh` | 生成索引前的仓库检查。 |
 | `plugins/<name>/` | 插件源码、测试、README 和 locale 等；每个目录是一个独立 npm 包。 |
+| `services/<name>/` | 独立部署的服务源码；中继服务在 `services/dsh-relay-server`，不是市场插件。 |
 
 索引安装的是每个插件包，不是本 monorepo。Git 源的 `source.url` 指向本仓库的 HTTPS URL，
 `source.path` 是 `plugins/<name>`；npm 源的 `source.type` 为 `npm`。
@@ -24,10 +26,19 @@
 
 | 关联项目 | 关系 | 仓库 |
 |---|---|---|
-| `dsh-relay-server` | `dsh-relay` 的配套中继后端，有生产镜像 | <https://github.com/chofuhoyu/dsh-relay-server> |
-| `chofuhoyu/server` | `dsh-relay-server` 的声明式部署仓库 | <https://github.com/chofuhoyu/server> |
+| `chofuhoyu/server` | `services/dsh-relay-server` 的声明式部署仓库 | <https://github.com/chofuhoyu/server> |
 
 关联项目是独立仓库，不在本仓库中。
+
+中继服务源码在本仓库的 `services/dsh-relay-server/`，不再作为独立仓库开发。它保持独立部署
+单元：有自己的 `package.json`、锁文件、测试、预览和 Dockerfile，不依赖 `plugins/` 或根目录
+的运行时代码。本仓库不引入 npm/pnpm workspace，服务包不得依赖或 import 插件包，插件包也不得
+引用服务目录。
+
+中继服务的生产镜像是 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server`，只在
+`services/dsh-relay-server/` 的运行时源码、生产依赖或 Dockerfile 变化时构建。镜像以
+`services/dsh-relay-server/` 为构建上下文，只包含服务自身运行时需要的文件；`preview/`、
+`test/`、`doc/` 和仓库其他内容不得进入镜像。
 
 ## 预览交付
 
@@ -48,6 +59,10 @@
   不得连接远程 DSH，不得产生模型调用费用。首次使用前在插件目录安装依赖。
 - 交付前启动并验证场景。最终回复给出命令、控制页 URL、场景 ID、操作步骤、预期结果和实际验证。
   如果改动没有用户可见变化，说明为什么没有场景。
+
+中继服务有独立的预览：在 `services/dsh-relay-server` 内运行
+`npm run preview -- --scenario <id>`，场景和规则见该目录的 `AGENTS.md`。根目录的
+`npm run preview` 只接受 `plugins/<name>`，不要用它启动中继预览。
 
 DSH 二进制按 `DSH_BIN` → macOS 的 DSH Desktop 自带 CLI → `dsh` 的顺序解析。插件声明了仅适用于
 较旧 DSH 的 `engines.dsh` 时，预览会在不兼容的 DSH 上跳过该插件；此时使用兼容的 DSH 或在
@@ -86,16 +101,19 @@ DSH 二进制按 `DSH_BIN` → macOS 的 DSH Desktop 自带 CLI → `dsh` 的顺
 ### 生产环境
 
 - 不得从任务分支、未合并进 `origin/main` 的提交或脏工作区构建、推送生产镜像。即使构建或测试已经在任务分支上通过，也不得提前推送；没有跳过合并的例外。
-- 只得为本次任务实际影响且有生产部署的组件构建镜像，不得顺带重建或推送无关服务。`dsh-plugins` 本身没有生产镜像。
+- 只得为本次任务实际影响且有生产部署的组件构建镜像，不得顺带重建或推送无关服务。本仓库唯一定义了生产镜像的组件是 `services/dsh-relay-server`；只有修改其运行时源码、生产依赖或 Dockerfile 才构建该镜像。
+- 中继镜像以 `services/dsh-relay-server/` 为构建上下文，不得把仓库根目录或插件目录作为构建上下文。
 - 生产操作只到构建并推送镜像。不得 SSH/SCP、运行部署脚本（包括 `chofuhoyu/server` 的 `deploy.ps1`）、远程执行 `docker compose`、重启服务、修改服务器文件、配置或 `.env`，也不得清理远端数据或 volume。
 - 不得删除、回滚、覆盖或重打已推送的镜像标签。不得在命令、日志或仓库中输出、提交任何凭据或机密。
 
 ### 索引、发布与提交
 
 - 不得手工编辑 `index.json`。不得绕过或忽略 `scripts/check-repo.sh` 的失败。
+- 只有 `plugins/`、`plugins.txt` 或插件版本变化时才刷新市场索引；只修改 `services/`、根文档或脚本时不生成索引。中继服务通过镜像发布。
 - 不得在代码和版本提交推送到 `origin/main` 之前生成索引。生成失败时不得提交不完整的索引，不得绕过生成器自行补写生成物。
 - 不得手工修改生成器写出的 `index.json` 内容；只提交生成结果和生成器写出的配套产物（如有）。不得提交缓存、`node_modules` 或构建产物。
 - 提交主题不得偏离 `[scope] English imperative sentence`；正文必须说明改了什么、为什么改。不得使用 `git commit -a`、`git add -f` 或跳过 hook。
-- 发布时默认不得升版本号的 `y` 或 `x`；只有用户明确要求才可升，升 `y` 时归零 `z`。版本号只升最后一位 `z`，存在 `CHANGELOG.md` 时不得漏更，不得给未改动的插件发版。
-- 本仓库不创建发布 tag。不得删除旧插件仓库和旧 tag，不得把插件拆成独立仓库，不得在插件目录里保留自己的 `.git`。
+- 插件发布时默认不得升版本号的 `y` 或 `x`；只有用户明确要求才可升，升 `y` 时归零 `z`。版本号只升最后一位 `z`，存在 `CHANGELOG.md` 时不得漏更，不得给未改动的插件发版。中继服务的版本在服务的发布提交中维护，生产镜像仍以提交号标识。
+- 本仓库不创建发布 tag；中继服务也不创建。旧中继仓库的历史 tag 留在归档仓库。不得删除旧插件仓库、旧中继仓库和旧 tag，不得把插件或中继拆成独立仓库，不得在插件或服务目录里保留自己的 `.git`。
 - 插件包不得是 private，不得缺少 `name`、非空 `version`、指向本仓库的 `repository`/`directory` 或 `dsh.bundle.patch`。不得引入 npm/pnpm workspace、迁移锁文件，或使用 `workspace:` 运行时依赖。
+- 服务包保持 private，不声明 `dsh.bundle`，不进入市场索引；不得让服务依赖或 import 插件、根目录的运行时代码，也不得把服务文件放进插件发布包。

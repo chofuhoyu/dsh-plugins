@@ -1,5 +1,9 @@
 # 开发环境迁移：dsh-bark 拆分、仓库改名与域名切换
 
+> 本文记录之前从 `dsh-bark` 拆分并改名为 `dsh-relay-server` 时的迁移。中继服务现在位于本仓库的
+> `services/dsh-relay-server/`，文中独立的 `dsh-relay-server` 仓库和检出路径仅作历史参考；当前
+> 开发与构建方式见 [`services/dsh-relay-server/README.md`](../services/dsh-relay-server/README.md)。
+
 这份文档面向持有本 monorepo 和关联项目检出、还安装了旧版 DSH 插件的其他开发机；不是给普通用户的迁移指南，普通用户按插件页和管理后台的新手流程重新安装、配对即可。所有改动都是 breaking change，**配置、凭据、登录态、会话链接都不自动迁移**。
 
 ## 名字对照

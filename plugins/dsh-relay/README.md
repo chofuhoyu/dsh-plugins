@@ -1,6 +1,6 @@
 # dsh-relay
 
-把本地 DeepSeek Harness 会话安全地接到独立部署的 [dsh-relay-server](https://github.com/chofuhoyu/dsh-relay-server) 上：在任意浏览器里查看实时会话历史、处理审批与带选项的提问、继续发送文字、图片和文件，也可以从会话首页发现工作区、进入已有会话或新建会话。
+把本地 DeepSeek Harness 会话安全地接到独立部署的 [dsh-relay-server](https://github.com/chofuhoyu/dsh-plugins/tree/main/services/dsh-relay-server) 上：在任意浏览器里查看实时会话历史、处理审批与带选项的提问、继续发送文字、图片和文件，也可以从会话首页发现工作区、进入已有会话或新建会话。
 
 `dsh-relay` 只是一个 DSH 中继客户端插件。它**不是通知插件**，也不依赖通知中心：不安装 `dsh-notify` 时，配对、远程会话、会话链接、设置页和会话面板都照常工作。安装了 `dsh-notify` 时，中继通过通知中心的可选“链接提供方”接口提供会话地址，让 Bark 等渠道的通知可以一键打开远程会话；中继本身不发送通知。
 
@@ -40,7 +40,7 @@ https://dsh.ryohai.fun/s/<26 位 Crockford Base32 令牌>
 
 ### 远程会话工作台
 
-中继服务端把收到的会话视图开放成统一网页工作台，具体页面能力（消息渲染、待审批卡、提问、文件上传、任务队列、统计面板等）由 `dsh-relay-server` 的 README 说明。插件这边负责：
+中继服务端把收到的会话视图开放成统一网页工作台，具体页面能力（消息渲染、待审批卡、提问、文件上传、任务队列、统计面板等）由 `services/dsh-relay-server` 的 README 说明。插件这边负责：
 
 - 通过 WebSocket 把当前实例的会话目录、历史、实时视图、审批与提问、统计投影、上传等协议发给中继，并把网页操作转成 DSH 服务调用；
 - 在连接成功时为新会话取得稳定链接，离线时使用缓存链接；
@@ -67,7 +67,7 @@ linkFor(notification) -> { url } | undefined
 
 ### 中继服务器
 
-服务器仓库是 [chofuhoyu/dsh-relay-server](https://github.com/chofuhoyu/dsh-relay-server)（原 `dsh-bark-relay`）。它包含中继服务、管理员通行密钥、实例与连接密钥管理、会话工作台和公开状态页。重新部署后首次需要运行服务端仓库的 `npm run cli -- bootstrap` 获取一次性初始化码，然后在 `https://dsh.ryohai.fun/` 完成新域名的管理员通行密钥注册；旧域名下的通行密钥和登录状态不能沿用。
+中继服务源码在本仓库的 [services/dsh-relay-server](https://github.com/chofuhoyu/dsh-plugins/tree/main/services/dsh-relay-server)（原 `chofuhoyu/dsh-relay-server`，旧仓库保留归档）。它包含中继服务、管理员通行密钥、实例与连接密钥管理、会话工作台和公开状态页。重新部署后首次需要在服务目录运行 `npm run cli -- bootstrap` 获取一次性初始化码，然后在 `https://dsh.ryohai.fun/` 完成新域名的管理员通行密钥注册；旧域名下的通行密钥和登录状态不能沿用。
 
 ## 配置项
 

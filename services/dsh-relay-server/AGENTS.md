@@ -1,5 +1,13 @@
 # AGENTS.md — dsh-relay-server
 
+## 仓库边界
+
+本服务位于 `dsh-plugins` monorepo 的 `services/dsh-relay-server/`，是独立部署的私有 npm 包，
+不是市场插件。保持自己的 `package.json`、锁文件、测试、预览和 Dockerfile；不引入 workspace，
+不依赖 `plugins/` 或仓库根目录的运行时代码。生产镜像以本目录为构建上下文，只包含 `src/`、
+`public/` 和运行时依赖；`preview/`、`test/`、`doc/` 不进入镜像。中继通过镜像提交号发布，
+不刷新插件市场索引。
+
 ## 预览交付
 
 用户可见的改动必须带一个可运行的 relay preview 场景，和改动一起提交。共享的网关、fake DSH、

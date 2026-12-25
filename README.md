@@ -1,7 +1,8 @@
 # dsh-plugins
 
 这是一个[插件市场索引](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/implemented/feature/2026-10-02-plugin-market-index-format.md)，
-同时也是这些插件源码的 monorepo：市场索引、索引源列表、维护脚本和参与开发的插件源码都在本仓库。
+同时也是这些插件和中继服务的源码 monorepo：市场索引、索引源列表、维护脚本、参与开发的插件源码
+和 `services/dsh-relay-server` 中继服务都在本仓库。
 
 `index.json` 由 DeepSeek Harness 的参考生成器从 [`plugins.txt`](plugins.txt) 生成。`plugins.txt` 只列
 本仓库的 HTTPS URL，以及只从 npm registry 安装的包名；生成器扫描本仓库的 `plugins/<name>`，
@@ -38,11 +39,17 @@ dsh-plugins/
 │   ├── dsh-notify/             通知中心（含 Bark 与本地通知渠道组件）
 │   ├── dsh-relay/              DSH 中继连接插件
 │   └── dsh-model-shift/
+├── services/
+│   └── dsh-relay-server/       独立部署的中继服务
 └── AGENTS.md                   开发与发布规则
 ```
 
 每个 `plugins/<name>` 是一个独立的 npm 包，保留自己的 `package.json`、`package-lock.json` 和
 npm 开发方式。本仓库不引入 npm/pnpm workspace。插件目录随仓库一起检出。
+
+`services/dsh-relay-server` 同样是独立的 npm 包，保留自己的 `package.json`、
+`package-lock.json`、测试、预览和 Dockerfile。它不是市场插件，不进入 `index.json`；生产镜像以
+该目录为构建上下文，只包含服务自身的运行时文件。它不依赖 `plugins/` 或仓库根目录的运行时代码。
 
 ## 开发
 
@@ -66,7 +73,17 @@ git diff --staged
 git commit -m "[fix] ..."
 ```
 
-提交后停下；只有用户明确要求推送时才继续。用户明确要求推送时，先推送代码，再生成并提交索引：
+中继服务在自己的目录中开发和检查：
+
+```sh
+cd services/dsh-relay-server
+npm ci
+npm test
+npm run preview:check
+```
+
+提交后停下；只有用户明确要求推送时才继续。用户明确要求推送时，先推送代码；只有本次改动了
+插件包、`plugins.txt` 或插件版本时，才再生成并提交索引：
 
 ```sh
 git push
@@ -119,6 +136,16 @@ npm run preview:check
 
 完整的交付规则见 [`AGENTS.md`](AGENTS.md)。
 
+中继服务有独立的预览流程，在 `services/dsh-relay-server` 中运行：
+
+```sh
+npm run preview -- --scenario pending-review
+```
+
+它使用自己的 fake DSH 和隔离数据库，规则见
+[`services/dsh-relay-server/AGENTS.md`](services/dsh-relay-server/AGENTS.md)。根目录的
+`npm run preview` 只用于插件，不接受中继服务。
+
 ## 发布插件
 
 用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z`
@@ -137,6 +164,13 @@ npm run preview:check
 
 同一个会话里发布多个插件时，分别提交每个插件的 `[release]` 版本变更，推送 `main` 后统一
 生成一次索引，把 `index.json` 提交并推送。
+
+## 发布中继服务
+
+中继服务通过生产镜像发布，不发布市场插件、不刷新索引、不升插件版本。修改
+`services/dsh-relay-server/` 的运行时源码、生产依赖或 Dockerfile 后，按 `/ship` 流程从已合入
+`main` 的提交构建镜像并推送到 TCR，部署仓库只更新镜像标签。服务的 `version` 在服务自己的发布
+提交中维护，生产镜像仍以提交号标识；服务不创建发布 tag。
 
 ## 新增插件
 
@@ -168,9 +202,11 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 ```
 
 之后提交重新生成的 `index.json`（如果生成器在它旁边写了 `icons/`，也一并提交）。本仓库不创建
-发布 tag，生成器会把默认分支 HEAD 当作每个包的当前发布提交：任何一次推送后重新生成索引，
-未改动的插件也会把 `source.commit` 和 `publishTimestamp` 更新到该 HEAD。这是不使用 tag 的
-预期结果。
+发布 tag，生成器会把默认分支 HEAD 当作每个包的当前发布提交：重新生成时，未改动的插件也会把
+`source.commit` 和 `publishTimestamp` 更新到该 HEAD。这是不使用 tag 的预期结果。
+
+只有 `plugins/`、`plugins.txt` 或插件版本变化时才需要重新生成索引；只修改
+`services/dsh-relay-server`、根文档或脚本时不刷新索引，中继服务通过镜像交付。
 
 生成器读的是远端默认分支和 tag，所以重新生成之前要先推送 `main`。`.plugin-market-cache/`
 是本地读取缓存，不会发布。
@@ -179,7 +215,7 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 
 | 脚本 | 用途 |
 |---|---|
-| `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件包清单和仓库结构。 |
+| `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件与服务包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
 | `scripts/config/merge-config.sh` | 合并 `dsh-cost-meter` 的用户设置和本地 token，输出完整配置。 |
 

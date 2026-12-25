@@ -2,6 +2,10 @@
 
 `dsh-relay-server` 是配套 DSH 插件 `dsh-relay` 的交互式中继后端。它让 DSH 通知携带一条属于 DSH 会话的固定链接：打开链接即可查看实时会话、处理审批与提问（包括 DSH 原生跳过），并继续向 AI 发送文字、图片和文件。通知可以经不同渠道送达，中继本身只负责从 DSH 通知中的会话链接进入工作台。
 
+源码位于 [`chofuhoyu/dsh-plugins`](https://github.com/chofuhoyu/dsh-plugins) 的
+`services/dsh-relay-server/`，是独立部署的私有 npm 包，不是插件市场条目；插件和协议可以在这个
+仓库中一起修改，生产镜像仍由本目录自己的 `Dockerfile` 构建。
+
 - 一个 DSH 会话对应一条固定链接：`https://dsh.ryohai.fun/s/<会话令牌>`
 - 全站只有一个统一管理员账号（默认名称 `chofu`，首次初始化时可自定义），登录只使用通行密钥（WebAuthn / Passkey）。会话深链、页面、API、WebSocket、附件上传下载与所有管理页面共享同一张登录 Cookie；未登录访问任何受保护地址都会跳到登录页，登录后回到原路径
 - 整个产品是一个统一的 Relay 应用：登录后落在「会话」首页，先显示在线的 DSH 实例；进入实例后可按名称或路径搜索工作区、打开已有会话，或进入 `/new` 会话创建页选择工作区、审查模式和模型，再创建一个不携带当前上下文的新会话
@@ -13,6 +17,7 @@
 ## 本地运行
 
 需要 Node.js 24 或更高版本（使用内置 `node:sqlite`）。
+以下命令都在 `services/dsh-relay-server` 目录执行。
 
 ```sh
 npm install
@@ -97,12 +102,16 @@ preview/scenarios/<id>/
 
 ## 容器与部署
 
+在 `services/dsh-relay-server` 目录执行，构建上下文只包含这个目录：
+
 ```sh
 docker build -t ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<tag> .
 docker push ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<tag>
 ```
 
-镜像名使用 `dsh-relay-server`。容器内以 `node` 用户运行，数据位于 `/data`。应把它挂载到持久卷。
+镜像名使用 `dsh-relay-server`，镜像标签使用已合入 `dsh-plugins` `main` 的提交号。容器内以
+`node` 用户运行，数据位于 `/data`。应把它挂载到持久卷。`preview/`、`test/`、`doc/` 和仓库
+其他内容不进入生产镜像。
 
 生产部署由独立的部署仓库托管，默认公开地址为 `https://dsh.ryohai.fun`：
 

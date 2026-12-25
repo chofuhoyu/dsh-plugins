@@ -178,4 +178,4 @@ node plugins/dsh-notify/scripts/check-client.mjs
 node plugins/dsh-notify/scripts/check-client-local.mjs
 ```
 
-这些脚本不依赖浏览器或额外 npm 包。中继服务器和远程会话网页由独立的 [`dsh-relay`](../dsh-relay/README.md) 插件与 `dsh-relay-server` 服务提供。
+这些脚本不依赖浏览器或额外 npm 包。中继服务器和远程会话网页由 [`dsh-relay`](../dsh-relay/README.md) 插件与独立部署的 [dsh-relay-server](https://github.com/chofuhoyu/dsh-plugins/tree/main/services/dsh-relay-server) 提供。
