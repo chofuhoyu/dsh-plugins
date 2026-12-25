@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798185232,
+          "publishTimestamp": 1798185913,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "e0e1c7a6dac39129e4208ab28e0e9c70526f0da0",
+            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,11 +76,11 @@
       "versions": [
         {
           "version": "0.6.5",
-          "publishTimestamp": 1798185232,
+          "publishTimestamp": 1798185913,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "e0e1c7a6dac39129e4208ab28e0e9c70526f0da0",
+            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
@@ -117,11 +117,11 @@
       "versions": [
         {
           "version": "0.6.8",
-          "publishTimestamp": 1798185232,
+          "publishTimestamp": 1798185913,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "e0e1c7a6dac39129e4208ab28e0e9c70526f0da0",
+            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
             "path": "plugins/dsh-bark"
           }
         }
@@ -147,11 +147,11 @@
       "versions": [
         {
           "version": "0.2.4",
-          "publishTimestamp": 1798185232,
+          "publishTimestamp": 1798185913,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "e0e1c7a6dac39129e4208ab28e0e9c70526f0da0",
+            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
