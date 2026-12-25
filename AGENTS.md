@@ -52,7 +52,7 @@ git submodule update --init --recursive
 
 ## 日常开发一个插件
 
-以下为默认流程。用户明确说正在「多线程」「并行开发」或有多个会话同时开发时，改用下一节的 worktree 规则。
+以下为默认流程：用户没有手动开启 worktree 功能（例如在 DSH 中勾选“新建工作树”），也没有显式要求使用 worktree 时，按本节流程开发。用户手动开启 worktree、显式要求使用 worktree，或明确说正在「多线程」「并行开发」、有多个会话同时开发时，改用下一节的 worktree 规则。
 
 ```sh
 cd plugins/dsh-bark
@@ -148,7 +148,7 @@ git -C plugins/dsh-bark push --atomic origin HEAD:main v<x.y.z>
 
 `push` 被拒绝（non-fast-forward 或版本/tag 已被抢先）说明 main 又前进了：重新 `fetch`、`merge origin/main`、跑检查，按最新 main 的版本重新取号并重做本地的发布提交和 tag，再推。还没成功推送的本地 tag 可以删除重打；已推送的 tag 永不移动。不要对 main force push，也不要 rebase 已推送的分支。
 
-发布成功后，在父仓库主检出（`dsh-plugins` 的主工作目录，不是当前 DSH worktree）更新父仓库 `main`：先在该主检出的插件 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main`，再运行 `./scripts/check-submodules.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`，把该插件的 gitlink 和 `index.json` 放进父仓库 `[meta]` 提交并推送。父仓库推送被拒绝就 fetch、合并最新 `origin/main`、重新生成索引再推；如果插件的 main 已经前进，gitlink 跟随它最新的 main，不能回退。插件提交通过各自的 `main` 发布，不经过父 worktree 分支传递；如果任务还修改了父仓库自身文件（例如 `AGENTS.md`、`scripts`、`plugins.txt`），在 worktree 的父仓库分支提交并按普通流程合并到 `dsh-plugins` 的 `main`。
+发布成功后，在父仓库主检出（`dsh-plugins` 的主工作目录，不是当前 DSH worktree）更新父仓库 `main`：先在该主检出的插件 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main`，再运行 `./scripts/check-submodules.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`，把该插件的 gitlink 和 `index.json` 放进父仓库 `[meta]` 提交并推送。父仓库推送被拒绝就 fetch、合并最新 `origin/main`、重新生成索引再推；如果插件的 main 已经前进，gitlink 跟随它最新的 main，不能回退。插件提交通过各自的 `main` 发布，不经过父 worktree 分支传递；如果任务还修改了父仓库自身文件（例如 `AGENTS.md`、`scripts`、`plugins.txt`），在 worktree 的父仓库分支提交，再将该分支合入 `dsh-plugins` 的 `main`。这里的合并不包含推送；是否推送按当次任务的要求执行。
 
 只有确认当前任务涉及的插件分支都已合并并发布、父仓库 `main` 的 gitlink 和索引已更新、父 worktree 分支上的父仓库改动已合并，且 worktree 内没有未提交改动后，才清理这个 worktree。初始化过 submodule 的 worktree 在 DSH 归档时会被保留；Git 也会拒绝不带 force 的 `git worktree remove`。手动清理时在父仓库主检出执行 `git worktree remove --force <worktree 路径>`，再运行 `git branch -d <父 worktree 分支>`；不要对还有未提交工作的 worktree 使用 `--force`。该任务已推送到 `origin` 的分支也要按术语约定删除。
 
