@@ -1,6 +1,6 @@
 ---
 name: ship-noclean
-description: 用户调用 /ship-noclean 时，只交付当前任务并保留 worktree 与分支。交付包括先把任务分支合入本地 main 再从主检出推送 main、发布插件与索引、按需构建并推送生产镜像。
+description: 用户调用 /ship-noclean 时，只交付当前任务并保留 worktree 与分支。交付包括先把任务分支合入本地 main 再从主检出推送 main、发布插件与索引、按需构建并推送生产镜像、按需部署到生产环境。
 disable-model-invocation: true
 user-invocable: true
 ---

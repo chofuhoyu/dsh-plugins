@@ -1,6 +1,6 @@
 ---
 name: ship
-description: 用户调用 /ship 时，交付当前任务并清理本任务的 worktree 和分支。交付包括先把任务分支合入本地 main 再从主检出推送 main、发布插件与索引、按需构建并推送生产镜像。
+description: 用户调用 /ship 时，交付当前任务并清理本任务的 worktree 和分支。交付包括先把任务分支合入本地 main 再从主检出推送 main、发布插件与索引、按需构建并推送生产镜像、按需部署到生产环境。
 disable-model-invocation: true
 user-invocable: true
 ---
@@ -13,7 +13,7 @@ user-invocable: true
 
 开始前完整阅读并按顺序执行：
 
-1. `.agents/skills/ship/references/deliver.md`：合并、推送与生产镜像。
+1. `.agents/skills/ship/references/deliver.md`：合并、推送、生产镜像与生产部署。
 2. `.agents/skills/ship/references/cleanup.md`：交付完成后的清理。
 
 默认授权范围是完整交付加清理。若用户在同一条消息中明确排除了某项（例如“只交付，不清理”），遵守较窄的范围。

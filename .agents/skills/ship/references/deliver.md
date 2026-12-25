@@ -6,11 +6,11 @@
 
 ## 1. 确定授权范围
 
-- 只交付当前任务涉及的仓库。先确认当前分支、工作区和本任务的改动；关联仓库只有在本任务确实改动了它、或使用了它的任务 worktree 时才算在内，不要顺带发布所有关联项目。
-- 生产镜像只为受本任务影响且确有生产部署的组件构建。当前对应关系是：
+- 只交付当前任务涉及的仓库。先确认当前分支、工作区和本任务的改动；关联仓库只有在本任务确实改动了它、按生产部署规则需要更新它、或使用了它的任务 worktree 时才算在内，不要顺带发布所有关联项目。
+- 生产镜像只为受本任务影响且确有生产部署的组件构建。生产部署只在本次任务更新了生产镜像，或改动了生产部署声明时执行。当前对应关系是：
   - `dsh-plugins`：通过索引发布插件；其中 `services/dsh-relay-server/` 有生产镜像 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server`，从已合入本仓库 `main` 的提交构建。
-  - `chofuhoyu/server`：声明式部署仓库。本任务若改了它，按普通仓库合并并推送；不要运行其中的 `deploy.ps1`、SSH/SCP 或任何远程部署操作。
-- 只为实际改动且进入生产镜像的组件构建镜像。只有文档、测试或根仓库说明改动时不重建生产镜像；无法判断是否影响镜像时停下询问。
+  - `chofuhoyu/server`：声明式部署仓库，把 Compose 声明和固定镜像标签应用到 `tencent`。中继镜像更新后，在该仓库把 `stacks/dsh-relay-server/compose.yaml` 的镜像标签固定到新的中继提交、合入并推送其 `main`，再执行部署；本任务若改了它，同样按普通仓库合并、推送并部署。
+- 只为实际改动且进入生产镜像的组件构建镜像；只有文档、测试或仓库说明改动时不重建镜像、不部署生产环境。无法判断是否受影响时停下询问。
 - 用户若在调用 skill 时附加了“不部署”“只推送”等限制，以用户的明确限制为准。
 
 ## 2. 完成提交与检查
@@ -68,7 +68,7 @@
 
 ## 6. 刷新市场索引
 
-只要本次交付改变了 `plugins/`、`plugins.txt` 或插件版本，就必须在代码和版本提交已经从本地 `main` 推送到 `origin/main` 后刷新索引。只修改 `services/dsh-relay-server/`、根文档或脚本时不要刷新索引；中继服务通过镜像交付。索引同样在任务 worktree 的任务分支上提交，再按第 5 节合入本地 `main` 并从主检出推送。
+只要本次交付改变了 `plugins/`、`plugins.txt` 或插件版本，就必须在代码和版本提交已经从本地 `main` 推送到 `origin/main` 后刷新索引。只修改 `services/dsh-relay-server/`、根文档或脚本时不要刷新索引；中继服务通过镜像发布并部署。索引同样在任务 worktree 的任务分支上提交，再按第 5 节合入本地 `main` 并从主检出推送。
 
 1. 在干净的 `dsh-plugins` 任务 worktree 运行 `./scripts/check-repo.sh`。它失败就停下，不要绕过。若检查仅因任务分支没有 upstream 而失败，可在本地 `main` 推送成功后把任务分支的 upstream 指向已推送的 `origin/main`（`git branch --set-upstream-to=origin/main`）再重跑；不要绕过检查。
 2. 用实际的 DeepSeek Harness 源码检出设置 `DSH_REPO`，在任务 worktree 运行 `DSH_REPO=<源码检出> ./scripts/build-index.sh`。生成器读取远端默认分支，所以必须在第 5 节推送成功之后运行。
@@ -89,19 +89,29 @@
 3. 本机是 Windows 或 WSL 时使用 `docker`，macOS 使用 `container` CLI，按该 CLI 的方式构建并推送同一镜像引用。不要因为本机 CLI 不同而修改服务器侧命令或凭据配置。若缺少本地 registry 登录，请用户自行登录；不要读取、打印或提交凭据、`.env` 或其它机密。
 4. 只有 `push` 成功才算完成。记录实际推送的镜像名、不可变标签，以及可获得的 digest；失败时停下并报告，不要清理 worktree。
 
-**生产操作到此为止。** 不要执行 `deploy.ps1`、SSH/SCP、远端脚本、`docker compose up/down/restart`、服务器文件或 `.env` 修改、volume/数据清理、远程拉取或重启。远程以镜像为单位运作；把镜像推送到 registry 就是本流程对生产环境的全部操作。不要删除、回滚或重打已有镜像标签。
+镜像推送成功后，如果本次任务需要更新生产环境，继续执行第 8 节；否则直接进入第 9 节。不要删除、回滚或重打已有镜像标签。
 
-## 8. 完成与汇报
+## 8. 部署生产环境
+
+只在本次任务需要更新生产环境时执行：第 7 节推送了新的中继镜像，或本任务改动了 `chofuhoyu/server` 的声明。部署使用的镜像和声明必须已经合入并推送到各自仓库的 `origin/main`。
+
+1. 第 7 节推送了新镜像时，在 `chofuhoyu/server` 把 `stacks/dsh-relay-server/compose.yaml` 的 `image` 固定为 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<dsh-plugins 提交号>-amd64`，提交号使用第 5 节合入并推送的提交。不要使用可变标签。使用与当前任务相同的分支名创建或使用该仓库的任务 worktree，把改动提交到任务分支，再按第 3–5 节的普通仓库流程合入本地 `main` 并推送到 `origin/main`；不要直接在主检出编辑。
+2. 确认部署仓库的主检出在本地 `main`、工作区干净，并与 `origin/main` 一致。按该仓库 README 的部署流程执行部署；当前流程为运行 `deploy.ps1`，它从已推送的 `main` 导出声明，经 `scp` 上传到 `tencent` 后通过 `ssh` 执行 `docker compose pull` 与 `up -d --remove-orphans --wait`。当前主机没有 PowerShell 时，按同一脚本的步骤使用 `git archive`、`scp` 和 `ssh tencent 'bash /home/ubuntu/.server-deploy.sh'` 执行等价部署。不要手工修改服务器上的声明文件来替代部署仓库的提交。
+3. 部署过程中按需使用 SSH/SCP、远程 `docker compose`、服务重启，以及服务器文件、配置或 `.env` 的修改；只操作本次任务涉及的组件和对象。不要输出、打印或提交凭据与机密。远端数据或 volume 的清理只在当前任务明确需要时执行，并先确认目标卷不是其它服务正在使用的卷。
+4. 部署后按部署仓库 README 验证受影响服务：查看 `docker compose ps` 和日志，确认运行的镜像标签为本次固定值，并请求公开健康检查（中继为 `curl -fsS https://dsh.ryohai.fun/healthz`）。部署失败或验证失败时停下并报告已完成和未完成的步骤，不要清理 worktree。
+
+## 9. 完成与汇报
 
 只有所有适用步骤都成功，交付才算完成：
 
 - 每个相关仓库的任务分支已经合入本地 `main`，且代码和版本提交已从本地 `main` 推送到对应仓库的 `origin/main`；本地 `main` 与 `origin/main` 指向同一提交，主检出在 `main` 且工作区干净；
 - `dsh-plugins` 的索引已刷新，索引提交已随任务分支合入本地 `main` 并推送到 `origin/main`（仅当本次改变了 `plugins/`、`plugins.txt` 或插件版本时需要）；
 - 受影响组件的生产镜像已成功推送（如果有）；
+- 需要部署时，部署仓库的声明已合入本地 `main` 并推送到 `origin/main`，部署流程已成功执行，受影响服务的运行镜像与健康检查验证通过；
 - 工作区干净，没有未完成或未合并的任务改动。
 
 完成后，`/ship-noclean` 停下并报告。`/ship` 只有在上述条件全部满足后，才继续按 `.agents/skills/ship/references/cleanup.md` 清理。
 
-汇报至少包含：涉及的仓库与提交、任务分支合入本地 `main` 的结果（主检出路径、合入提交、本地 `main` 与 `origin/main` 是否一致）、推送结果、发布或被改动的插件与服务版本、索引提交（如有）、镜像引用与 digest（如有）、清理结果（或 `/ship-noclean` 保留的 worktree 与分支），以及任何未完成或被阻塞的事项。不要声称做过未实际成功的操作。
+汇报至少包含：涉及的仓库与提交、任务分支合入本地 `main` 的结果（主检出路径、合入提交、本地 `main` 与 `origin/main` 是否一致）、推送结果、发布或被改动的插件与服务版本、索引提交（如有）、镜像引用与 digest（如有）、部署仓库的提交与实际部署结果（部署的镜像标签、验证结果）、清理结果（或 `/ship-noclean` 保留的 worktree 与分支），以及任何未完成或被阻塞的事项。不要声称做过未实际成功的操作。
 
 如果自动审查器或审批拒绝工具调用，停下并报告原因；不要换工具、改编码或拆分命令来绕开同一拒绝。授权表述不清时，请用户在当前任务中重新明确动作、目标与范围。
