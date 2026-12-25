@@ -154,6 +154,12 @@ git -C plugins/dsh-bark push --atomic origin HEAD:main v<x.y.z>
 
 DSH 不使用 `extensions.worktreeConfig` 或 `extensions.submodulePathConfig`；不要手动启用它们，也不要在插件克隆里再建 linked worktree。
 
+## 生产环境
+
+有生产环境的项目（例如附加项目 `dsh-bark-relay` 及其部署仓库 `chofuhoyu/server`），只能把已经合并进 `main` 的提交推送到生产环境。默认流程：先在任务分支开发、检查、提交，按项目流程合并进 `main` 并推送 `main`，再从 `main` 的提交构建镜像、推送到镜像仓库、更新部署配置或重启生产服务。
+
+还在 `feat/<feature>` 等子分支上的功能，即使测试已经通过，也不得提前构建并推送到生产环境，不能让生产环境运行未合并的代码。只有用户明确要求时才可以跳过合并；这时先向用户说明当前分支、尚未合并的状态以及会影响的生产环境，并只做用户指定范围内的推送。
+
 ## 发布一个插件
 
 每完成一个功能并合并到 main 就发一版。版本号默认只把最后一位 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
