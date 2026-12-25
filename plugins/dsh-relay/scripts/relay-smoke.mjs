@@ -162,6 +162,18 @@ const controllerStub = {
     controllerCalls.push({ kind: 'selectModel', request })
     return { selected: { provider: request.provider, model: request.model, ...(request.reasoningEffort ? { reasoningEffort: request.reasoningEffort } : {}) } }
   },
+  async *follow(request, signal) {
+    controllerCalls.push({ kind: 'follow', request })
+    yield {
+      records: [],
+      projections: { asOfSeq: 1, values: { permissions: { currentValue: 'workspace-write' } } },
+      hasMore: false,
+    }
+    await new Promise((resolve) => {
+      if (signal?.aborted) resolve()
+      else signal?.addEventListener('abort', resolve, { once: true })
+    })
+  },
 }
 const permissionPresetsStub = {
   catalog() {
@@ -608,6 +620,31 @@ assert.equal(parsed.config.relaySlot, 'ABC123')
   assert.equal(status.connected, false)
   assert.equal(status.state, 'reconnecting')
   timeoutRelay.dispose()
+}
+
+// A live session exposes its permission catalog and current preset so the
+// remote page can switch modes without re-creating the session.
+{
+  const attached = await relay.handleServerRequest('session.attach', { sessionId: 's-permission' })
+  assert.equal(attached.view.permission.current, 'workspace-write')
+  assert.deepEqual(attached.view.permission.options.map(option => option.value), [
+    'read-only', 'workspace-write', 'danger-full-access', 'auto',
+  ])
+  const switched = await relay.handleServerRequest('session.permission', {
+    sessionId: 's-permission', preset: 'auto',
+  })
+  assert.equal(switched.currentValue, 'auto')
+  assert.equal(switched.permission.current, 'auto')
+  assert.deepEqual(permissionCalls.at(-1), { sessionId: 's-permission', preset: 'auto' })
+  await assert.rejects(
+    () => relay.handleServerRequest('session.permission', { sessionId: 's-permission', preset: 'missing' }),
+    /审查模式不可用/,
+  )
+  await assert.rejects(
+    () => relay.handleServerRequest('session.permission', { sessionId: 's-permission', preset: '' }),
+    /缺少审查模式/,
+  )
+  relay.dispose()
 }
 
 console.log('relay smoke ok')

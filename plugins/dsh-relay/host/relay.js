@@ -152,6 +152,11 @@ function normalizePermissionCatalog(catalog) {
   }
 }
 
+function permissionValueFromProjection(values) {
+  const current = values?.permissions?.currentValue
+  return typeof current === 'string' ? current : ''
+}
+
 function modelSelection(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const provider = trimmedText(value.provider, 160)
@@ -304,6 +309,7 @@ class RelaySession {
     this.stats = createRelayStats()
     this.statsSeq = -1
     this.projectionIterator = undefined
+    this.permission = { current: '', options: [], defaultPreset: '' }
   }
 
   async start() {
@@ -322,6 +328,7 @@ class RelaySession {
       if (first.done) throw Object.assign(new Error('会话不存在或无法读取'), { code: 'not_found' })
       const snapshot = first.value
       this.applySnapshot(snapshot)
+      this.refreshPermissionCatalog()
       // A follow opening is a bounded tail window and may start after the
       // current turn's `turn/start`. Ask the passive state endpoint for the
       // authoritative running flag, otherwise the composer hides steering
@@ -348,6 +355,8 @@ class RelaySession {
     const asOfSeq = Number(snapshot.projections?.asOfSeq)
     if (Number.isFinite(asOfSeq)) this.statsSeq = asOfSeq
     applyStatsProjections(this.stats, snapshot.projections?.values)
+    const projectedPermission = permissionValueFromProjection(snapshot.projections?.values)
+    if (projectedPermission) this.permission.current = projectedPermission
     const projectedTitle = titleFromProjections(snapshot.projections)
     if (projectedTitle) this.builder.title = projectedTitle
     if (!this.builder.title) this.builder.title = this.bridge.liveTitle(this.sessionId)
@@ -413,7 +422,9 @@ class RelaySession {
           if (baseline?.kind === 'sequenced' && baseline.values) {
             const seq = Number(baseline.asOfSeq)
             if (Number.isFinite(seq)) this.statsSeq = Math.max(this.statsSeq, seq)
-            if (applyStatsProjections(this.stats, baseline.values) && this.started && !this.disposed) {
+            const statsChanged = applyStatsProjections(this.stats, baseline.values)
+            const permissionChanged = this.applyPermissionValues(baseline.values)
+            if ((statsChanged || permissionChanged) && this.started && !this.disposed) {
               this.revision += 1
               this.pushView()
             }
@@ -430,7 +441,9 @@ class RelaySession {
         const seq = Number(frame.seq)
         if (Number.isFinite(seq) && seq <= this.statsSeq) continue
         if (Number.isFinite(seq)) this.statsSeq = seq
-        if (applyStatsChanges(this.stats, frame.changes) && this.started && !this.disposed) {
+        const statsChanged = applyStatsChanges(this.stats, frame.changes)
+        const permissionChanged = this.applyPermissionChanges(frame.changes)
+        if ((statsChanged || permissionChanged) && this.started && !this.disposed) {
           this.revision += 1
           this.pushView()
         }
@@ -440,6 +453,73 @@ class RelaySession {
         this.bridge.ctx.logger.warn(`relay: relay stats stream failed: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
+  }
+
+  applyPermissionValues(values) {
+    const current = permissionValueFromProjection(values)
+    if (!current || current === this.permission.current) return false
+    this.permission.current = current
+    return true
+  }
+
+  applyPermissionChanges(changes) {
+    for (const change of Array.isArray(changes) ? changes : []) {
+      if (change?.key === 'permissions') return this.applyPermissionValues({ permissions: change.val })
+    }
+    return false
+  }
+
+  refreshPermissionCatalog() {
+    const permissions = this.ctx.get('permissionPresets')
+    if (!permissions || typeof permissions.catalog !== 'function') return
+    try {
+      const catalog = normalizePermissionCatalog(permissions.catalog())
+      this.permission.options = catalog.options
+      this.permission.defaultPreset = catalog.defaultPreset
+    } catch (error) {
+      this.bridge.ctx.logger.warn(`relay: could not read permission presets: ${error instanceof Error ? error.message : String(error)}`)
+    }
+    if (this.permission.current === '' && typeof permissions.current === 'function') {
+      try {
+        const session = this.ctx.get('sessions')?.get?.(this.sessionId)
+        if (session) this.permission.current = String(permissions.current(session) || '')
+      } catch (error) {
+        this.bridge.ctx.logger.warn(`relay: could not read the session permission: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    }
+  }
+
+  permissionView() {
+    return {
+      current: this.permission.current,
+      options: this.permission.options.map(option => ({ ...option })),
+      defaultPreset: this.permission.defaultPreset,
+    }
+  }
+
+  async setPermission(value) {
+    const preset = trimmedText(value, 80)
+    if (!preset) throw Object.assign(new Error('缺少审查模式'), { code: 'bad_request' })
+    const permissions = this.ctx.get('permissionPresets')
+    if (!permissions || typeof permissions.catalog !== 'function' || typeof permissions.setPreset !== 'function') {
+      throw Object.assign(new Error('DSH 当前不支持切换审查模式'), { code: 'unavailable' })
+    }
+    const available = normalizePermissionCatalog(permissions.catalog())
+    if (!available.options.some(option => option.value === preset)) {
+      throw Object.assign(new Error(`审查模式不可用：${preset}`), { code: 'bad_request' })
+    }
+    let result
+    try {
+      result = await permissions.setPreset({ sessionId: this.sessionId, preset })
+    } catch (error) {
+      throw Object.assign(new Error(`切换审查模式失败：${error instanceof Error ? error.message : String(error)}`), { code: 'apply_failed' })
+    }
+    if (this.disposed) throw Object.assign(new Error('会话订阅已经关闭'), { code: 'disposed' })
+    this.refreshPermissionCatalog()
+    this.permission.current = result && typeof result.currentValue === 'string' ? result.currentValue : preset
+    this.revision += 1
+    this.pushView()
+    return { currentValue: this.permission.current, permission: this.permissionView() }
   }
 
   handleAssistantFrame(frame) {
@@ -501,6 +581,7 @@ class RelaySession {
       queue: this.builder.queueList(),
       todos: this.builder.todoList(),
       stats: relayStatsView(this.stats),
+      permission: this.permissionView(),
       pending: this.bridge.pendingFor(this.sessionId),
       hasMore: this.hasMore,
       oldestSeq: this.oldestSeq,
@@ -1359,6 +1440,11 @@ export class RelayBridge {
       }
       case 'session.answer':
         return this.submitAnswer(sessionId, String(params.pendingId ?? ''), params.payload ?? {})
+      case 'session.permission': {
+        if (!sessionId) throw Object.assign(new Error('缺少会话 ID'), { code: 'bad_request' })
+        const session = await this.ensureActiveSession(sessionId)
+        return await session.setPermission(params.preset)
+      }
       case 'session.review.note': {
         if (!sessionId) throw Object.assign(new Error('缺少会话 ID'), { code: 'bad_request' })
         const callId = String(params.callId ?? '')
