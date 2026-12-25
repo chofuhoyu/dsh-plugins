@@ -165,6 +165,7 @@ host/bark.js          Bark HTTP 传输
 host/local/           本地通知组件：渠道、长轮询、焦点、Windows toast 与脚本
 host/messages.js      语义文案、标题/正文模板与示例变量
 host/http.js          /api/notify 与 /api/bark 的设置路由
+bark/locale/          Bark 组件行的显示元数据
 local/locale/         本地通知组件行的显示元数据
 local/icon.svg        本地通知组件行的图标
 client.js             设置页（通知中心、Bark 渠道与本地通知渠道）

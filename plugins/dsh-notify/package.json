@@ -24,8 +24,10 @@
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
+    "./bark/locale/*.json": "./bark/locale/*.json",
     "./local/locale/*.json": "./local/locale/*.json",
     "./icon": "./icon.svg",
+    "./bark/icon": "./icon.svg",
     "./local/icon": "./local/icon.svg",
     "./icon.png": "./icon.png",
     "./package.json": "./package.json"
@@ -40,6 +42,7 @@
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "bark/locale/*.json",
     "local/locale/*.json",
     "icon.svg",
     "local/icon.svg",

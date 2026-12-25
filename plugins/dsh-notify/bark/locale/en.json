@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bark channel",
+    "description": "Push DSH notifications to your iPhone through the Bark app. Configure the device key, server, title and body templates, sound, group, icon, and click link in the notification settings."
+  }
+}
