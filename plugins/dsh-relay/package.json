@@ -1,6 +1,6 @@
 {
   "name": "dsh-relay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Connect DeepSeek Harness to a relay server: view live sessions remotely, answer approvals and questions, send messages, images and files from any browser.",
   "keywords": [
     "dsh",
