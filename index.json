@@ -165,6 +165,18 @@
       },
       "versions": [
         {
+          "version": "0.6.3",
+          "publishTimestamp": 1798170317,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback",
+            "commit": "64dac3922a840c0135ff505f27f63e789c93a157"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0"
+          }
+        },
+        {
           "version": "0.6.2",
           "publishTimestamp": 1798141990,
           "source": {
