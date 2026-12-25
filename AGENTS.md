@@ -100,6 +100,19 @@ git -C plugins/dsh-bark switch -c feat/<feature> origin/main
 
 同一需求涉及多个插件时使用相同的 `<feature>`；同一插件的远端分支同一时间只应由一个任务推进。父仓库 worktree 分支由 DSH 创建；插件分支属于各插件仓库，不要用父仓库分支承载插件提交。插件分支建好后，需要同步时在该分支内 `fetch`/`merge origin/main`；不要再对这个插件运行 `git submodule update`，它会按父仓库记录的提交重新检出并把分支切到 detached HEAD。
 
+### 附加项目
+
+与插件配套开发、但不在本仓库 submodule 中的独立仓库是附加项目，例如与 `dsh-bark` 配套的 `dsh-bark-relay`。任务在 worktree 中开发使用附加项目的插件时，附加项目也必须创建自己的 worktree，不能直接修改它的主检出。
+
+附加项目的 worktree 使用与该插件相同的分支名（同一需求为 `feat/<feature>`），放在附加项目仓库自己的 `.agents/worktrees/<分支名>`，与 DSH 默认位置一致。例如：
+
+```sh
+git -C /path/to/dsh-bark-relay fetch origin
+git -C /path/to/dsh-bark-relay worktree add .agents/worktrees/feat/<feature> -b feat/<feature> origin/main
+```
+
+只在附加项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除附加项目的 worktree 及其分支；清理前先按它自己仓库的流程把改动合并并推送到 `main`。
+
 只在当前 worktree 的插件分支里改代码和测试；不要切换、拉取或编辑主检出的 `plugins/<name>`，也不要动其他会话的 worktree 及其分支。`node_modules`、未跟踪文件和构建缓存不会在 worktree 之间共享，按项目所需重新安装。
 
 修改并运行该插件自己的检查后，在该分支内提交：
