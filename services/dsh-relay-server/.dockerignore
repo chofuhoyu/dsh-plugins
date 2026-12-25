@@ -1,0 +1,8 @@
+.git
+node_modules
+data
+test
+doc
+preview
+*.log
+_bridge_int.mjs
