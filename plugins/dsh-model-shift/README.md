@@ -2,7 +2,7 @@
 
 这是一个为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供**按时间自动切换模型**的插件。
 
-本插件基于 [jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift) 的 MIT 版本 fork，当前 `0.2.4` 已适配 DSH `0.3.0-rc.4`，并新增 **DeepSeek 官方 API 忙时 / 闲时** 规则。
+本插件基于 [jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift) 的 MIT 版本 fork，当前 `0.2.5` 已适配 DSH `0.3.0-rc.4`，并新增 **DeepSeek 官方 API 忙时 / 闲时** 规则。
 
 ## 功能
 

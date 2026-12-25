@@ -288,7 +288,7 @@ export function apply(ctx) {
   function recordDiagnostics(extra) {
     const payload = {
       at: new Date().toISOString(),
-      build: '0.2.4',
+      build: '0.2.5',
       reason: extra.reason,
       skipped: extra.skipped || null,
       ruleId: extra.ruleId || null,
