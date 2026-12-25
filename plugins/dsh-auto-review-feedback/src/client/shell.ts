@@ -40,6 +40,8 @@ export interface ShellLine {
 export interface VisualRow {
   readonly start: number
   readonly end: number
+  /** Visual continuation indent in monospace columns; never part of the source text. */
+  readonly indent: number
 }
 
 /** One physical line plus its soft-wrapped visual rows. */
@@ -330,6 +332,11 @@ function graphemeRanges(text: string): GraphemeRange[] {
   return ranges
 }
 
+interface Span {
+  readonly start: number
+  readonly end: number
+}
+
 function splitRange(
   graphemes: readonly GraphemeRange[],
   text: string,
@@ -337,8 +344,8 @@ function splitRange(
   end: number,
   maxWidth: number,
   measure: (value: string) => number,
-): VisualRow[] {
-  const rows: VisualRow[] = []
+): Span[] {
+  const rows: Span[] = []
   let rowStart = -1
   let rowEnd = -1
   let width = 0
@@ -366,6 +373,26 @@ interface Unit {
   readonly start: number
   readonly end: number
   readonly tokens: readonly ShellToken[]
+  readonly option: boolean
+}
+
+interface Group {
+  readonly start: number
+  readonly end: number
+  readonly tokens: readonly ShellToken[]
+  readonly option: boolean
+}
+
+interface Segment {
+  readonly start: number
+  readonly end: number
+  readonly tokens: readonly ShellToken[]
+}
+
+const CONTINUATION_INDENT = 2
+
+function firstNonWhitespace(tokens: readonly ShellToken[]): ShellToken | undefined {
+  return tokens.find(token => token.kind !== 'whitespace')
 }
 
 function buildUnits(text: string, tokens: readonly ShellToken[]): Unit[] {
@@ -378,7 +405,12 @@ function buildUnits(text: string, tokens: readonly ShellToken[]): Unit[] {
     if (current.length === 0) return
     const first = current[0]!
     const last = current[current.length - 1]!
-    units.push({ start: first.start, end: last.end, tokens: current })
+    units.push({
+      start: first.start,
+      end: last.end,
+      tokens: current,
+      option: firstNonWhitespace(current)?.kind === 'option',
+    })
     current = []
     hasNonWhitespace = false
     previousNonWhitespace = null
@@ -407,10 +439,101 @@ function buildUnits(text: string, tokens: readonly ShellToken[]): Unit[] {
   return units
 }
 
+function isValueUnit(text: string, unit: Unit): boolean {
+  const first = firstNonWhitespace(unit.tokens)
+  if (first === undefined) return false
+  if (first.kind === 'option' || first.kind === 'operator') return false
+  return !isConnectorToken(text, first)
+}
+
 /**
- * Soft-wrap one physical line into visual rows. Breaks prefer after connector
- * tokens (the connector ends the preceding visual row) and between arguments;
- * a token wider than one row is split by grapheme as a last resort.
+ * Turn argument units into option groups. A long or short option stays with
+ * its first value argument while the pair fits a continuation row; a value
+ * that fits on its own row keeps its own row instead of being split mid-token.
+ */
+function buildGroups(
+  text: string,
+  units: readonly Unit[],
+  splitLimit: number,
+  measure: (value: string) => number,
+): Group[] {
+  const groups: Group[] = []
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index]!
+    if (!unit.option) {
+      groups.push({ start: unit.start, end: unit.end, tokens: unit.tokens, option: false })
+      continue
+    }
+    const next = units[index + 1]
+    if (next !== undefined && isValueUnit(text, next)) {
+      const combinedWidth = measure(text.slice(unit.start, next.end))
+      const valueWidth = measure(text.slice(next.start, next.end))
+      if (combinedWidth <= splitLimit + 0.01 || valueWidth > splitLimit + 0.01) {
+        groups.push({
+          start: unit.start,
+          end: next.end,
+          tokens: [...unit.tokens, ...next.tokens],
+          option: true,
+        })
+        index += 1
+        continue
+      }
+    }
+    groups.push({ start: unit.start, end: unit.end, tokens: unit.tokens, option: true })
+  }
+  return groups
+}
+
+function isLineBreakConnector(text: string, token: ShellToken): boolean {
+  if (token.kind !== 'operator') return false
+  return CONNECTORS.has(text.slice(token.start, token.end))
+}
+
+/** Split a physical line after every shell connector, keeping the connector with its row. */
+function splitSegments(text: string, tokens: readonly ShellToken[]): Segment[] {
+  const segments: Segment[] = []
+  let current: ShellToken[] = []
+  const flush = (): void => {
+    if (current.length === 0) return
+    segments.push({
+      start: current[0]!.start,
+      end: current[current.length - 1]!.end,
+      tokens: current,
+    })
+    current = []
+  }
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index]!
+    current.push(token)
+    if (!isLineBreakConnector(text, token)) continue
+    while (index + 1 < tokens.length && tokens[index + 1]!.kind === 'whitespace') {
+      index += 1
+      current.push(tokens[index]!)
+    }
+    flush()
+  }
+  flush()
+  if (segments.length === 0) {
+    return [{ start: 0, end: text.length, tokens }]
+  }
+  return segments
+}
+
+function connectorSuffixStart(text: string, tokens: readonly ShellToken[], fallback: number): number {
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    const token = tokens[index]!
+    if (token.kind === 'whitespace') continue
+    return isConnectorToken(text, token) ? token.start : fallback
+  }
+  return fallback
+}
+
+/**
+ * Soft-wrap one physical line into visual rows. Connectors always end a row so
+ * each command starts at the left edge. When a command segment is too wide,
+ * every option (long or short, with its value) starts an indented continuation
+ * row; remaining arguments wrap at whitespace, and a token wider than one row
+ * is split by grapheme as a last resort.
  * @param line - tokenized physical line.
  * @param maxWidth - usable content width in pixels.
  * @param measure - text width function matching the rendered monospace font.
@@ -422,8 +545,8 @@ export function wrapShellLine(
   measure: (value: string) => number,
 ): VisualRow[] {
   const text = line.text
-  if (text === '') return [{ start: 0, end: 0 }]
-  if (!(maxWidth > 0)) return [{ start: 0, end: text.length }]
+  if (text === '') return [{ start: 0, end: 0, indent: 0 }]
+  if (!(maxWidth > 0)) return [{ start: 0, end: text.length, indent: 0 }]
   const graphemes = graphemeRanges(text)
   let tokens = line.tokens
   let cursor = 0
@@ -436,60 +559,87 @@ export function wrapShellLine(
   if (!covered || tokens.length === 0) {
     tokens = [{ start: 0, end: text.length, kind: line.kind === 'heredoc' ? 'heredoc' : 'plain' }]
   }
-  const units = buildUnits(text, tokens)
-  const rows: VisualRow[] = []
-  let rowStart = -1
-  let rowEnd = -1
-  let rowWidth = 0
-  const flushRow = (): void => {
-    if (rowStart >= 0) rows.push({ start: rowStart, end: rowEnd })
-    rowStart = -1
-    rowEnd = -1
-    rowWidth = 0
-  }
-  const appendToRow = (start: number, end: number, width: number): void => {
-    if (rowStart < 0) rowStart = start
-    rowEnd = end
-    rowWidth += width
-  }
 
-  for (const unit of units) {
-    const unitText = text.slice(unit.start, unit.end)
-    const unitWidth = measure(unitText)
-    if (unitWidth <= maxWidth + 0.01) {
-      if (rowStart >= 0 && rowWidth + unitWidth > maxWidth + 0.01) flushRow()
-      appendToRow(unit.start, unit.end, unitWidth)
+  const indentWidth = measure(' '.repeat(CONTINUATION_INDENT))
+  const indentation = indentWidth + 1 < maxWidth ? CONTINUATION_INDENT : 0
+  const continuationWidth = indentation > 0 ? indentWidth : 0
+  const splitLimit = Math.max(1, maxWidth - continuationWidth)
+  const rows: VisualRow[] = []
+
+  for (const segment of splitSegments(text, tokens)) {
+    const segmentText = text.slice(segment.start, segment.end)
+    if (measure(segmentText) <= maxWidth + 0.01) {
+      rows.push({ start: segment.start, end: segment.end, indent: 0 })
       continue
+    }
+    const groups = buildGroups(text, buildUnits(text, segment.tokens), splitLimit, measure)
+    const segmentRows: VisualRow[] = []
+    let rowOpen = false
+    let rowStart = -1
+    let rowEnd = -1
+    let rowWidth = 0
+    let rowIndent = 0
+    let rowCount = 0
+    const flushRow = (): void => {
+      if (rowOpen && rowStart >= 0) segmentRows.push({ start: rowStart, end: rowEnd, indent: rowIndent })
+      rowOpen = false
+      rowStart = -1
+      rowEnd = -1
+      rowWidth = 0
+    }
+    const beginRow = (): void => {
+      rowIndent = rowCount === 0 ? 0 : indentation
+      rowCount += 1
+      rowOpen = true
+      rowStart = -1
+      rowEnd = -1
+      rowWidth = 0
+    }
+    const rowAvailable = (): number => maxWidth - (rowIndent > 0 ? continuationWidth : 0)
+    const appendRow = (start: number, end: number, width: number): void => {
+      if (!rowOpen) beginRow()
+      if (rowStart < 0) rowStart = start
+      rowEnd = end
+      rowWidth += width
+    }
+
+    for (const group of groups) {
+      const groupText = text.slice(group.start, group.end)
+      const groupWidth = measure(groupText)
+      if (group.option && rowOpen) flushRow()
+      if (!rowOpen) beginRow()
+      if (rowStart >= 0 && rowWidth + groupWidth > rowAvailable() + 0.01) {
+        flushRow()
+        beginRow()
+      }
+      if (groupWidth <= rowAvailable() + 0.01) {
+        appendRow(group.start, group.end, groupWidth)
+        continue
+      }
+      if (rowStart >= 0) {
+        flushRow()
+        beginRow()
+      }
+      const suffixStart = connectorSuffixStart(text, group.tokens, group.end)
+      const suffix = suffixStart < group.end ? text.slice(suffixStart, group.end) : ''
+      const suffixWidth = suffix === '' ? 0 : measure(suffix)
+      const reserveSuffix = suffix !== '' && suffixWidth < splitLimit && suffixStart > group.start
+      const prefixEnd = reserveSuffix ? suffixStart : group.end
+      const prefixLimit = reserveSuffix ? Math.max(1, splitLimit - suffixWidth) : splitLimit
+      const pieces = splitRange(graphemes, text, group.start, prefixEnd, prefixLimit, measure)
+      pieces.forEach((piece, index) => {
+        if (index > 0) {
+          flushRow()
+          beginRow()
+        }
+        appendRow(piece.start, piece.end, measure(text.slice(piece.start, piece.end)))
+        if (index === pieces.length - 1 && reserveSuffix) appendRow(suffixStart, group.end, suffixWidth)
+      })
     }
     flushRow()
-    let suffixStart = unit.end
-    for (let index = unit.tokens.length - 1; index >= 0; index -= 1) {
-      const token = unit.tokens[index]!
-      if (token.kind === 'whitespace') continue
-      if (isConnectorToken(text, token)) suffixStart = token.start
-      break
-    }
-    const suffix = suffixStart < unit.end ? text.slice(suffixStart, unit.end) : ''
-    const suffixWidth = suffix === '' ? 0 : measure(suffix)
-    const reserve = suffix !== '' && suffixWidth < maxWidth ? suffixWidth : 0
-    if (reserve > 0 && suffixStart > unit.start) {
-      const prefixLimit = Math.max(1, maxWidth - reserve)
-      const prefixRows = splitRange(graphemes, text, unit.start, suffixStart, prefixLimit, measure)
-      prefixRows.forEach((row, rowIndex) => {
-        appendToRow(row.start, row.end, measure(text.slice(row.start, row.end)))
-        if (rowIndex === prefixRows.length - 1) appendToRow(suffixStart, unit.end, suffixWidth)
-        else flushRow()
-      })
-      continue
-    }
-    const parts = splitRange(graphemes, text, unit.start, unit.end, maxWidth, measure)
-    parts.forEach((row, rowIndex) => {
-      appendToRow(row.start, row.end, measure(text.slice(row.start, row.end)))
-      if (rowIndex < parts.length - 1) flushRow()
-    })
+    rows.push(...segmentRows)
   }
-  flushRow()
-  return rows.length > 0 ? rows : [{ start: 0, end: text.length }]
+  return rows.length > 0 ? rows : [{ start: 0, end: text.length, indent: 0 }]
 }
 
 /**
