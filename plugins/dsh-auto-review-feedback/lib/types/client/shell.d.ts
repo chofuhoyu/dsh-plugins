@@ -26,6 +26,8 @@ export interface ShellLine {
 export interface VisualRow {
     readonly start: number;
     readonly end: number;
+    /** Visual continuation indent in monospace columns; never part of the source text. */
+    readonly indent: number;
 }
 /** One physical line plus its soft-wrapped visual rows. */
 export interface ShellLayoutLine extends ShellLine {
@@ -41,9 +43,11 @@ export declare function tokenizeShell(command: string): ShellLine[];
 /** Connector tokens that must end a visual row rather than start the next one. */
 export declare function isConnector(value: string): boolean;
 /**
- * Soft-wrap one physical line into visual rows. Breaks prefer after connector
- * tokens (the connector ends the preceding visual row) and between arguments;
- * a token wider than one row is split by grapheme as a last resort.
+ * Soft-wrap one physical line into visual rows. Connectors always end a row so
+ * each command starts at the left edge. When a command segment is too wide,
+ * every option (long or short, with its value) starts an indented continuation
+ * row; remaining arguments wrap at whitespace, and a token wider than one row
+ * is split by grapheme as a last resort.
  * @param line - tokenized physical line.
  * @param maxWidth - usable content width in pixels.
  * @param measure - text width function matching the rendered monospace font.

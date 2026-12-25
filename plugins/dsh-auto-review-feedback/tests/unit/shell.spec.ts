@@ -89,7 +89,9 @@ describe('lossless soft wrapping', () => {
       for (const line of lines) {
         const rows = line.rows.map(row => rowText(line, row))
         expect(rows.join('')).toBe(line.text)
-        for (const text of rows) expect(charMeasure(text)).toBeLessThanOrEqual(width)
+        for (const row of line.rows) {
+          expect(row.indent + charMeasure(rowText(line, row))).toBeLessThanOrEqual(width)
+        }
       }
     }
   })
@@ -112,6 +114,68 @@ describe('lossless soft wrapping', () => {
     expect(rows.length).toBeGreaterThan(2)
     for (const row of rows) expect(charMeasure(rowText(line, row))).toBeLessThanOrEqual(20)
     expect(rows.some(row => rowText(line, row).includes('x'))).toBe(true)
+  })
+
+  it('starts a new row after every connector even when the command fits', () => {
+    const line = tokenizeShell('echo one && echo two || echo three; echo four')[0]!
+    const rows = wrapShellLine(line, 200, charMeasure)
+    expect(rows.map(row => rowText(line, row).trimEnd())).toEqual([
+      'echo one &&',
+      'echo two ||',
+      'echo three;',
+      'echo four',
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 0, 0, 0])
+    expect(rows.map(row => rowText(line, row)).join('')).toBe(line.text)
+  })
+
+  it('puts each option on an indented row when a command segment overflows', () => {
+    const line = tokenizeShell('git commit -a -m "message here" --amend')[0]!
+    const rows = wrapShellLine(line, 30, charMeasure)
+    expect(rows.map(row => rowText(line, row).trimEnd())).toEqual([
+      'git commit',
+      '-a',
+      '-m "message here"',
+      '--amend',
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 2, 2, 2])
+  })
+
+  it('gives each short option its own row and keeps its value attached', () => {
+    const line = tokenizeShell('grep -n -E pattern src/file.ts')[0]!
+    const rows = wrapShellLine(line, 20, charMeasure)
+    expect(rows.map(row => rowText(line, row).trimEnd())).toEqual([
+      'grep',
+      '-n',
+      '-E pattern',
+      'src/file.ts',
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 2, 2, 2])
+  })
+
+  it('breaks a long option value onto its own row instead of splitting the value', () => {
+    const line = tokenizeShell('git config --get extensions.submodulePathConfig')[0]!
+    const rows = wrapShellLine(line, 36, charMeasure)
+    expect(rows.map(row => rowText(line, row).trimEnd())).toEqual([
+      'git config',
+      '--get',
+      'extensions.submodulePathConfig',
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 2, 2])
+  })
+
+  it('keeps connectors at the end of the last option row before the next command', () => {
+    const line = tokenizeShell('git commit -m "release: 0.6.0" -a --amend && git push --force-with-lease origin main')[0]!
+    const rows = wrapShellLine(line, 36, charMeasure)
+    expect(rows.map(row => rowText(line, row).trimEnd())).toEqual([
+      'git commit',
+      '-m "release: 0.6.0"',
+      '-a',
+      '--amend &&',
+      'git push',
+      '--force-with-lease origin main',
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 2, 2, 2, 0, 2])
   })
 
   it('preserves empty lines and lines containing only whitespace', () => {
