@@ -208,6 +208,7 @@ export function defaultSchedule(options = {}) {
     probeOnSwitch: true,
     guardContextWindow: true,
     chainWindows: true,
+    officialFallback: false,
     rules: [
       {
         id: 'deepseek-peak',
@@ -272,6 +273,7 @@ export function normalizeSchedule(input, options = {}) {
       probeOnSwitch: source.probeOnSwitch !== false,
       guardContextWindow: source.guardContextWindow !== false,
       chainWindows,
+      officialFallback: source.officialFallback === true,
       rules: rules.length ? rules.map(toStoredRule) : base.rules,
     },
     issues,

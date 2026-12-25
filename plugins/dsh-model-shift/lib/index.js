@@ -22,6 +22,8 @@ const ROUTE_PREFIX = '/plugins/dsh-model-shift/__ms'
 const HEALTH_TTL = 60_000
 const CATALOG_TTL = HEALTH_TTL
 const CATALOG_PROBE_CONCURRENCY = 8
+const PLAN_FALLBACK_TTL = 10_000
+const PLAN_FALLBACK_TIMEOUT = 2_000
 
 function dataDir() {
   const home = process.env.DSH_HOME || path.join(os.homedir(), '.dsh')
@@ -129,6 +131,7 @@ export function apply(ctx) {
   let health = { key: '', ok: false, verified: true, detail: '尚未检查', at: 0, contextWindow: undefined }
   let catalog = { at: 0, entries: [] }
   let catalogRefresh = null
+  let planFallbackCache = null
   let lastApply = null
   let lastError = null
   let timer = null
@@ -314,15 +317,154 @@ export function apply(ctx) {
     }
   }
 
+  const costMeterService = () => {
+    try {
+      return ctx.get('costMeter') || null
+    } catch {
+      return null
+    }
+  }
+
+  function officialFallbackTarget() {
+    const providers = registeredProviders()
+    const registered = (id) => providers.some((provider) => {
+      if (typeof provider === 'string') return provider === id
+      return Boolean(provider && (provider.id === id || provider.provider === id))
+    })
+    if (!registered(DEEPSEEK_ACCOUNT_PROVIDER) && !registered(DEEPSEEK_API_PROVIDER)) return null
+    const deepSeekRules = schedule().rules.filter((rule) =>
+      rule.provider === DEEPSEEK_ACCOUNT_PROVIDER || rule.provider === DEEPSEEK_API_PROVIDER)
+    const rule = deepSeekRules.find((candidate) => candidate.timeMode === 'deepseek-offpeak' && candidate.enabled)
+      || deepSeekRules.find((candidate) => candidate.timeMode === 'deepseek-offpeak')
+      || deepSeekRules.find((candidate) => candidate.enabled)
+      || deepSeekRules[0]
+    return {
+      provider: preferredDeepSeek(),
+      model: rule?.model || 'deepseek-flash',
+      ...(rule?.reasoningEffort ? { reasoningEffort: rule.reasoningEffort } : {}),
+    }
+  }
+
+  /**
+   * Map a schedule target to the cost-meter plan card that pays for it.
+   * Explicit model assignments win over provider-wide classification because
+   * Volcano Ark exposes Coding Plan and Agent Plan as separate cards.
+   */
+  function planIdForTarget(state, target) {
+    const plans = state?.codingPlans
+    const billing = state?.config?.planBilling
+    if (!plans || typeof plans !== 'object' || !billing || typeof billing !== 'object') return null
+    const providers = [...new Set([target.provider, String(target.provider).replace(/^llm-/, '')])].filter(Boolean)
+    for (const provider of providers) {
+      const assigned = billing.modelPlans?.[`${provider}:${target.model}`]
+      if (typeof assigned === 'string' && assigned && plans[assigned]) return assigned
+    }
+    // The shared volcengine route can pay from two independent cards. Without
+    // an explicit model assignment, only an unambiguous enabled card is safe.
+    if (providers.includes('volcengine')) {
+      const coding = plans.volcengine
+      const agent = plans['volcengine-agent']
+      if (agent?.enabled === true && coding?.enabled !== true) return 'volcengine-agent'
+      if (coding?.enabled === true && agent?.enabled !== true) return 'volcengine'
+    }
+    for (const provider of providers) {
+      if (provider === 'volcengine') continue
+      if (billing.providers?.[provider] === 'plan' && plans[provider]) return provider
+    }
+    for (const provider of providers) {
+      if (provider === 'volcengine') continue
+      if (Array.isArray(billing.autoProviders) && billing.autoProviders.includes(provider) && plans[provider]) return provider
+    }
+    return null
+  }
+
+  /**
+   * Cost-meter reports a missing credential, unauthorized account, expired or
+   * missing subscription, and an inactive subscription as a soft "off" state
+   * with a message. Loading, disabled cards, not-yet-queried cards and
+   * transient query failures must not move sessions to another provider.
+   */
+  function planAccountUnavailable(plan) {
+    if (!plan || plan.enabled !== true) return false
+    if (!(Number(plan.fetchedAt) > 0)) return false
+    const status = typeof plan.status === 'string' ? plan.status : ''
+    const detail = typeof plan.message === 'string' ? plan.message.trim() : ''
+    return status === 'off' && detail.length > 0
+  }
+
+  async function costMeterState() {
+    const service = costMeterService()
+    if (!service) return null
+    const read = typeof service.getLocalState === 'function' ? service.getLocalState : service.getState
+    if (typeof read !== 'function') return null
+    try {
+      return await withTimeout(Promise.resolve().then(() => read.call(service)), PLAN_FALLBACK_TIMEOUT)
+    } catch {
+      return null
+    }
+  }
+
+  async function resolvePlanFallback({ force = false } = {}) {
+    const settings = schedule()
+    const rule = currentRule()
+    const fallback = settings.officialFallback === true && rule ? officialFallbackTarget() : null
+    const base = {
+      enabled: settings.officialFallback === true,
+      available: Boolean(costMeterService()),
+      active: false,
+      ruleId: rule ? rule.id : null,
+      targetKey: rule ? ruleKey(rule) : null,
+      planId: null,
+      planStatus: null,
+      unavailable: false,
+      detail: '',
+      fallbackTarget: fallback,
+    }
+    const key = `${base.enabled}|${settings.enabled}|${settings.paused}|${base.ruleId}|${base.targetKey}|${fallback ? ruleKey(fallback) : ''}`
+    if (!force && planFallbackCache && planFallbackCache.key === key
+      && Date.now() - planFallbackCache.at < PLAN_FALLBACK_TTL) {
+      return planFallbackCache.value
+    }
+    let value = base
+    if (base.enabled && rule && settings.enabled && !settings.paused) {
+      const state = await costMeterState()
+      if (state) {
+        const planId = planIdForTarget(state, rule)
+        const plan = planId ? state.codingPlans?.[planId] : null
+        const unavailable = planAccountUnavailable(plan)
+        value = {
+          ...base,
+          available: true,
+          planId,
+          planStatus: typeof plan?.status === 'string' ? plan.status : null,
+          unavailable,
+          detail: unavailable && typeof plan.message === 'string' ? plan.message : '',
+          active: unavailable && Boolean(fallback),
+        }
+      }
+    }
+    planFallbackCache = { key, at: Date.now(), value }
+    return value
+  }
+
   /** The route the schedule currently expects this rule to use. */
   function effectiveTargetFor(rule) {
     if (!rule) return null
-    if (lastApply && lastApply.ruleId === rule.id && lastApply.target) return { ...lastApply.target }
-    const target = resolveTarget(rule)
-    const cached = routeHealth.get(ruleKey(target))
-    if (cached && !cached.ok) {
-      const usable = (rule.fallbacks || []).find((candidate) => routeHealth.get(ruleKey(candidate))?.ok)
-      if (usable) return { provider: usable.provider, model: usable.model }
+    let target
+    if (lastApply && lastApply.ruleId === rule.id && lastApply.target) {
+      target = { ...lastApply.target }
+    } else {
+      target = resolveTarget(rule)
+      const cached = routeHealth.get(ruleKey(target))
+      if (cached && !cached.ok) {
+        const usable = (rule.fallbacks || []).find((candidate) => routeHealth.get(ruleKey(candidate))?.ok)
+        if (usable) target = { provider: usable.provider, model: usable.model }
+      }
+    }
+    const planFallback = planFallbackCache && planFallbackCache.value
+    if (planFallback && planFallback.enabled && planFallback.unavailable && planFallback.fallbackTarget
+      && planFallback.ruleId === rule.id && planFallback.targetKey === ruleKey(target)) {
+      target = { ...planFallback.fallbackTarget }
     }
     return target
   }
@@ -345,11 +487,16 @@ export function apply(ctx) {
     const current = selectionOf(agent)
     const currentKey = current && current.provider && current.model ? ruleKey(current) : null
     const targetKey = target ? ruleKey(target) : null
+    const primaryKey = rule ? ruleKey(resolveTarget(rule)) : null
+    const planFallback = planFallbackCache && planFallbackCache.value
+    const keepingPlanTarget = Boolean(planFallback && planFallback.enabled && planFallback.unavailable
+      && rule && planFallback.ruleId === rule.id && planFallback.targetKey === primaryKey
+      && currentKey === primaryKey && targetKey !== primaryKey)
     let mode = null
     if (active && currentKey) {
       const pinned = explicitPins.get(sessionId)
       if (pinned === currentKey) mode = 'pinned'
-      else if (targetKey && currentKey !== targetKey) mode = 'manual'
+      else if (targetKey && currentKey !== targetKey && !keepingPlanTarget) mode = 'manual'
     }
     const manual = manualSelections.get(sessionId)
     return {
@@ -613,6 +760,7 @@ export function apply(ctx) {
     const now = Date.now()
     const rule = currentRule(now)
     const local = localParts(now, settings.timeZone)
+    const planFallback = await resolvePlanFallback()
     return {
       ok: true,
       now,
@@ -641,6 +789,7 @@ export function apply(ctx) {
       health,
       issues: scheduleIssues(now),
       deepseek: deepseekCalendarStatus(now),
+      planFallback,
       session: sessionStatus(typeof sessionId === 'string' && sessionId ? sessionId : null),
       schedule: settings,
       catalog: await catalogEntries({ refresh: refreshCatalogModels }),
@@ -696,12 +845,21 @@ export function apply(ctx) {
       }
       const body = method === 'POST' ? await readJsonBody(req) : {}
       if (method === 'POST' && route === 'config') {
+        const previous = schedule()
         const next = normalizeSchedule(body?.schedule ?? body)
+        const onlyOfficialFallback = previous.officialFallback !== next.schedule.officialFallback
+          && JSON.stringify({ ...previous, officialFallback: next.schedule.officialFallback })
+            === JSON.stringify(next.schedule)
         document = { schedule: next.schedule, issues: next.issues }
         saveDocument(file, document)
+        planFallbackCache = null
+        generation += 1
+        if (onlyOfficialFallback) {
+          sendJson(res, 200, await snapshot(body?.sessionId))
+          return
+        }
         lastApplied = null
         resetHealth()
-        generation += 1
         restartTimer()
         repairActiveDefault()
         await applyCurrent({ force: true, reason: 'config' })
@@ -720,6 +878,7 @@ export function apply(ctx) {
           issues: document.issues,
         }
         saveDocument(file, document)
+        planFallbackCache = null
         generation += 1
         if (!schedule().paused) repairActiveDefault()
         if (!schedule().paused) await applyCurrent({ force: true, reason: 'resume' })
@@ -856,6 +1015,7 @@ export function apply(ctx) {
           health: snap.health,
           lastError: snap.lastError,
           lastApply: snap.lastApply,
+          planFallback: snap.planFallback,
           issues: snap.issues,
         })
       },
@@ -942,7 +1102,7 @@ export function apply(ctx) {
    * serial and awaited before creation resolves, so the first step already
    * uses the scheduled model without touching the profile default.
    */
-  ctx.effect(() => ctx.on('agent/created', (payload) => {
+  ctx.effect(() => ctx.on('agent/created', async (payload) => {
     const agent = payload && payload.agent
     if (!agent) return
     const picked = currentTarget()
@@ -953,16 +1113,36 @@ export function apply(ctx) {
       const id = String(agent.id)
       if (explicitPins.has(id)) return
       let target = picked.target
+      let usedRuleFallback = false
       const cached = routeHealth.get(ruleKey(target))
       if (cached && !cached.ok) {
         const usable = picked.rule.fallbacks.find((candidate) => routeHealth.get(ruleKey(candidate))?.ok)
-        if (!usable) return
-        target = { provider: usable.provider, model: usable.model }
+        if (usable) {
+          target = { provider: usable.provider, model: usable.model }
+          usedRuleFallback = true
+        }
       }
+      let usedOfficialFallback = false
+      let planFallbackInfo = null
+      if (!usedRuleFallback && schedule().officialFallback === true) {
+        planFallbackInfo = await resolvePlanFallback()
+        if (disposed) return
+        const official = planFallbackInfo.enabled && planFallbackInfo.active ? planFallbackInfo.fallbackTarget : null
+        if (official && ruleKey(official) !== ruleKey(picked.target)
+          && routeHealth.get(ruleKey(official))?.ok !== false) {
+          target = { ...official }
+          usedOfficialFallback = true
+        }
+      }
+      if (!usedRuleFallback && !usedOfficialFallback && cached && !cached.ok) return
+      if (!schedule().enabled || schedule().paused) return
       if (!agent.model?.select) return
       selectAsPlugin(agent, id, target)
       appliedTo.set(id, ruleKey(target))
       manualSelections.delete(id)
+      if (usedOfficialFallback) {
+        console.log(`${LOG} 新会话 ${id.slice(-8)}：「${picked.rule.label}」套餐账号不可用（${planFallbackInfo?.planId || '未知套餐'}），改用官方 DeepSeek ${ruleKey(target)}`)
+      }
     } catch (error) {
       console.warn(`${LOG} 新会话应用排班失败：${message(error)}`)
     }
