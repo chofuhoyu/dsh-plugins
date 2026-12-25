@@ -100,24 +100,26 @@ git submodule update --init --recursive
 
 未初始化时 `plugins/<name>` 是空目录，`git submodule status` 以 `-` 开头，这是正常状态；`scripts/check-submodules.sh` 会因此失败。每个 worktree 会得到各插件仓库自己的克隆，`plugins/<name>` 有自己的 HEAD 和 index；网络用于从插件远端获取仓库。父仓库记录的插件提交仍需先推送到插件远端。
 
-对每个要修改的插件，在这个 worktree 的克隆里从远端最新的 `main` 新建分支：
+对每个要修改的插件，在这个 worktree 的克隆里从远端最新的 `main` 新建与当前 DSH worktree 分支同名的分支：
 
 ```sh
+branch=$(git branch --show-current)
 git -C plugins/dsh-bark fetch origin
-git -C plugins/dsh-bark switch -c feat/<feature> origin/main
+git -C plugins/dsh-bark switch -c "$branch" origin/main
 ```
 
-同一需求涉及多个插件时使用相同的 `<feature>`；同一插件的远端分支同一时间只应由一个任务推进。父仓库 worktree 分支由 DSH 创建；插件分支属于各插件仓库，不要用父仓库分支承载插件提交。插件分支建好后，需要同步时在该分支内 `fetch`/`merge origin/main`；不要再对这个插件运行 `git submodule update`，它会按父仓库记录的提交重新检出并把分支切到 detached HEAD。
+同一需求涉及多个插件时使用相同的分支名（即当前 DSH worktree 的分支名）；同一插件的远端分支同一时间只应由一个任务推进。父仓库 worktree 分支由 DSH 创建；插件分支属于各插件仓库，与父仓库分支同名但相互独立，不要把插件提交放进父仓库的 worktree 分支。插件分支建好后，需要同步时在该分支内 `fetch`/`merge origin/main`；不要再对这个插件运行 `git submodule update`，它会按父仓库记录的提交重新检出并把分支切到 detached HEAD。
 
 ### 附加项目
 
 与插件配套开发、但不在本仓库 submodule 中的独立仓库是附加项目，例如与 `dsh-bark` 配套的 `dsh-bark-relay`。任务在 worktree 中开发使用附加项目的插件时，附加项目也必须创建自己的 worktree，不能直接修改它的主检出。
 
-附加项目的 worktree 使用与该插件相同的分支名（同一需求为 `feat/<feature>`），放在附加项目仓库自己的 `.agents/worktrees/<分支名>`，与 DSH 默认位置一致。例如：
+附加项目的 worktree 分支名应与本地项目的分支名相同，即当前 DSH worktree 的分支名；worktree 放在附加项目仓库自己的 `.agents/worktrees/<分支名>`，与 DSH 默认位置一致。例如：
 
 ```sh
+branch=$(git branch --show-current)
 git -C /path/to/dsh-bark-relay fetch origin
-git -C /path/to/dsh-bark-relay worktree add .agents/worktrees/feat/<feature> -b feat/<feature> origin/main
+git -C /path/to/dsh-bark-relay worktree add ".agents/worktrees/$branch" -b "$branch" origin/main
 ```
 
 附加项目的 worktree 同样按「并行开发（DSH worktree 模式）」的汇报要求，在创建、进入、退出和清理时告知用户仓库、路径、分支与未合并改动。
@@ -163,7 +165,7 @@ DSH 不使用 `extensions.worktreeConfig` 或 `extensions.submodulePathConfig`�
 
 用户明确要求“合并+推送”一个带外部关联项目的任务（例如 `dsh-bark` 与 `dsh-bark-relay`）时，这次推送同时包含把相关 git 提交推送到远程，以及从已合并进 `main` 的提交构建生产镜像并推送到生产环境。合并到 `main` 后即自动获得这次镜像推送的授权，不需要再单独要求部署；镜像必须来自 `main` 上已经合并的提交。
 
-还在 `feat/<feature>` 等子分支上的功能，即使测试已经通过，也不得提前构建并推送到生产环境，不能让生产环境运行未合并的代码。只有用户明确要求时才可以跳过合并；这时先向用户说明当前分支、尚未合并的状态以及会影响的生产环境，并只做用户指定范围内的推送。
+还在任务分支（尚未合并进 `main`）上的功能，即使测试已经通过，也不得提前构建并推送到生产环境，不能让生产环境运行未合并的代码。只有用户明确要求时才可以跳过合并；这时先向用户说明当前分支、尚未合并的状态以及会影响的生产环境，并只做用户指定范围内的推送。
 
 ## 发布一个插件
 
