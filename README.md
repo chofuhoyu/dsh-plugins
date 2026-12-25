@@ -36,6 +36,7 @@ dsh-plugins/
 │   ├── dsh-always-auto/        插件源码
 │   ├── dsh-auto-review-feedback/
 │   ├── dsh-notify/             通知中心（含 Bark 渠道组件）
+│   ├── dsh-notify-local/       本地系统通知渠道
 │   ├── dsh-relay/              DSH 中继连接插件
 │   └── dsh-model-shift/
 └── AGENTS.md                   开发与发布规则
@@ -56,10 +57,12 @@ cd dsh-plugins
 ```sh
 node plugins/dsh-notify/scripts/check-client.mjs
 node plugins/dsh-notify/scripts/smoke.mjs
+node plugins/dsh-notify-local/scripts/check-client.mjs
+node plugins/dsh-notify-local/scripts/smoke.mjs
 node plugins/dsh-relay/scripts/check-client.mjs
 node plugins/dsh-relay/scripts/relay-smoke.mjs
 
-git add plugins/dsh-notify plugins/dsh-relay
+git add plugins/dsh-notify plugins/dsh-notify-local plugins/dsh-relay
 git diff --staged
 git commit -m "[fix] ..."
 ```

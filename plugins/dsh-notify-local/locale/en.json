@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Local notifications",
+    "description": "Show dsh-notify notifications through the native notification center on macOS and Windows, then open the waiting session when a notification is clicked. macOS and browser profiles use Web Notifications; Windows Desktop sends a PowerShell WinRT toast and registers the dsh-notify-local protocol handler so clicks route back. Requires dsh-notify, installed DSH Desktop on Windows, and OS notification permission."
+  }
+}

@@ -9,7 +9,7 @@ DeepSeek Harness 的通知中心。它监听 DSH 中需要人处理的事件，�
 | 通知中心 | `dsh-notify` | 监听事件、资格判断、空闲延迟、去重、文案、路由、限流、记录与预览 |
 | Bark 渠道 | `dsh-notify/bark` | 只负责 Bark 设备密钥、推送参数、标题/正文模板以及发送一次 Bark 请求 |
 
-在插件管理器中打开本插件的页面，可以单独关闭 Bark 组件而不影响通知中心本身。通知中心是通用的 Hub；其他渠道（例如未来的本地通知或飞书通知）通过 `notify` 服务注册，不需要修改本插件。
+在插件管理器中打开本插件的页面，可以单独关闭 Bark 组件而不影响通知中心本身。通知中心是通用的 Hub；其他渠道（例如飞书通知）通过 `notify` 服务注册，不需要修改本插件。同仓库的 [dsh-notify-local](../dsh-notify-local/README.md) 通过这个接口提供本地系统通知渠道。
 
 ## 安装与设置
 
@@ -81,7 +81,7 @@ preview(kind?, overrides?) -> Promise<preview document>
 
 `id` 必须是小写字母、数字和连字符。`deliver` 返回 `{ ok, error?, rendered?: { title?, body?, url? } }`；返回的 `rendered` 会写入通知记录。`maxPerMinute` 由通知中心在渠道维度执行。渠道自己的配置属于该渠道的 plugin row，Hub 不读取它。Bark 组件通过 `ctx.inject(['notify'], ...)` 注册，所以它可以先于或晚于 Hub 激活。
 
-**客户端渠道**（例如未来由 DSH 客户端插件实现的本地通知）不在本包内实现。它们接入 Host 侧的同一个 `notify` 服务，点击后自行调用 DSH 客户端能力打开会话；通知中心不生成 `dsh://` 链接，也不认识任何具体渠道或中继插件。
+**客户端渠道**（例如 [dsh-notify-local](../dsh-notify-local/README.md) 提供的本地通知）不在本包内实现。它们接入 Host 侧的同一个 `notify` 服务，点击后自行调用 DSH 客户端能力打开会话；通知中心不生成 `dsh://` 链接，也不认识任何具体渠道或中继插件。
 
 ## 自动审查文案
 
