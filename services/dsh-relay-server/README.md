@@ -105,13 +105,13 @@ preview/scenarios/<id>/
 在 `services/dsh-relay-server` 目录执行，构建上下文只包含这个目录：
 
 ```sh
-docker build -t ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<tag> .
-docker push ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<tag>
+docker build --platform linux/amd64 -t ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<提交号>-amd64 .
+docker push ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<提交号>-amd64
 ```
 
-镜像名使用 `dsh-relay-server`，镜像标签使用已合入 `dsh-plugins` `main` 的提交号。容器内以
-`node` 用户运行，数据位于 `/data`。应把它挂载到持久卷。`preview/`、`test/`、`doc/` 和仓库
-其他内容不进入生产镜像。
+镜像名使用 `dsh-relay-server`，生产镜像为 `linux/amd64`，标签使用已合入 `dsh-plugins` `main`
+的提交号加 `-amd64` 后缀。容器内以 `node` 用户运行，数据位于 `/data`。应把它挂载到持久卷。
+`preview/`、`test/`、`doc/` 和仓库其他内容不进入生产镜像。
 
 生产部署由独立的部署仓库托管，默认公开地址为 `https://dsh.ryohai.fun`：
 

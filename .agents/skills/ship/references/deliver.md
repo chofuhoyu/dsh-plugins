@@ -85,7 +85,7 @@
 当前 relay 的流程：
 
 1. 确认 `services/dsh-relay-server/` 的改动已经随 `dsh-plugins` 任务分支合入本地 `main` 并推送到 `origin/main`，镜像要构建的提交在 `origin/main` 的历史中，且相关检出干净。只有服务的运行时源码、生产依赖或 Dockerfile 改变时才执行；仅改文档、测试、预览或脚本时跳过本节。
-2. 使用 `services/dsh-relay-server/README.md` 约定的镜像名和不可变提交标签（当前为短提交号，对应 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<短提交号>`），以 `services/dsh-relay-server/` 为构建上下文、在该目录的 Dockerfile 构建镜像。构建前确认同名标签不会覆盖不同提交的镜像；无法确认时停下询问。不要用仓库根目录作为构建上下文。
+2. 使用 `services/dsh-relay-server/README.md` 约定的镜像名和不可变提交标签（当前为 `-amd64` 后缀的短提交号，对应 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<短提交号>-amd64`），以 `services/dsh-relay-server/` 为构建上下文、在该目录的 Dockerfile 构建 `linux/amd64` 镜像。构建前确认同名标签不会覆盖不同提交的镜像；无法确认时停下询问。不要用仓库根目录作为构建上下文。
 3. 本机是 Windows 或 WSL 时使用 `docker`，macOS 使用 `container` CLI，按该 CLI 的方式构建并推送同一镜像引用。不要因为本机 CLI 不同而修改服务器侧命令或凭据配置。若缺少本地 registry 登录，请用户自行登录；不要读取、打印或提交凭据、`.env` 或其它机密。
 4. 只有 `push` 成功才算完成。记录实际推送的镜像名、不可变标签，以及可获得的 digest；失败时停下并报告，不要清理 worktree。
 
