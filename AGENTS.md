@@ -20,6 +20,17 @@ registry 安装的市场条目不需要 submodule。
 `plugins.txt` 中的插件仓库，`source.path` 为空；npm 源的 `source.type` 为 `npm`。
 本仓库的 submodule 只服务于开发工作区。
 
+## 关联项目
+
+当前仓库的关联项目：
+
+| 关联项目 | 关系 | 仓库 |
+|---|---|---|
+| `dsh-bark-relay` | `dsh-bark` 的配套后端，有生产环境 | <https://github.com/chofuhoyu/dsh-bark-relay> |
+| `chofuhoyu/server` | `dsh-bark-relay` 的部署仓库 | <https://github.com/chofuhoyu/server> |
+
+关联项目是独立仓库，不在本仓库的 submodule 中。本文其他位置提到关联项目时，以本表为准。
+
 ## 准备开发环境
 
 新 clone：
@@ -50,7 +61,7 @@ git submodule update --init --recursive
 
 ## 任务范围
 
-如果此次要求只涉及外部仓库（例如附加项目）的修改，与本仓库内的内容无关，要先向用户说明实际需要修改的仓库，不要默认在 `dsh-plugins` 创建 worktree 或改动本仓库。需要修改附加项目时，按「附加项目」一节处理。
+如果此次要求只涉及关联项目（见「关联项目」一节）的修改，与本仓库内的内容无关，要先向用户说明实际需要修改的仓库，不要默认在 `dsh-plugins` 创建 worktree 或改动本仓库。需要修改关联项目时，按「关联项目的 worktree」一节处理。
 
 ## 日常开发一个插件
 
@@ -110,21 +121,21 @@ git -C plugins/dsh-bark switch -c "$branch" origin/main
 
 同一需求涉及多个插件时使用相同的分支名（即当前 DSH worktree 的分支名）；同一插件的远端分支同一时间只应由一个任务推进。父仓库 worktree 分支由 DSH 创建；插件分支属于各插件仓库，与父仓库分支同名但相互独立，不要把插件提交放进父仓库的 worktree 分支。插件分支建好后，需要同步时在该分支内 `fetch`/`merge origin/main`；不要再对这个插件运行 `git submodule update`，它会按父仓库记录的提交重新检出并把分支切到 detached HEAD。
 
-### 附加项目
+### 关联项目的 worktree
 
-与插件配套开发、但不在本仓库 submodule 中的独立仓库是附加项目，例如与 `dsh-bark` 配套的 `dsh-bark-relay`。任务在 worktree 中开发使用附加项目的插件时，附加项目也必须创建自己的 worktree，不能直接修改它的主检出。
+任务在 worktree 中开发使用关联项目的插件时，关联项目（见「关联项目」一节）也必须创建自己的 worktree，不能直接修改它的主检出。
 
-附加项目的 worktree 分支名应与本地项目的分支名相同，即当前 DSH worktree 的分支名；worktree 放在附加项目仓库自己的 `.agents/worktrees/<分支名>`，与 DSH 默认位置一致。例如：
+关联项目的 worktree 分支名应与本地项目的分支名相同，即当前 DSH worktree 的分支名；worktree 放在关联项目仓库自己的 `.agents/worktrees/<分支名>`，与 DSH 默认位置一致。以下命令中的 `<关联项目路径>` 指该关联项目在本地的 checkout 路径：
 
 ```sh
 branch=$(git branch --show-current)
-git -C /path/to/dsh-bark-relay fetch origin
-git -C /path/to/dsh-bark-relay worktree add ".agents/worktrees/$branch" -b "$branch" origin/main
+git -C <关联项目路径> fetch origin
+git -C <关联项目路径> worktree add ".agents/worktrees/$branch" -b "$branch" origin/main
 ```
 
-附加项目的 worktree 同样按「并行开发（DSH worktree 模式）」的汇报要求，在创建、进入、退出和清理时告知用户仓库、路径、分支与未合并改动。
+关联项目的 worktree 同样按「并行开发（DSH worktree 模式）」的汇报要求，在创建、进入、退出和清理时告知用户仓库、路径、分支与未合并改动。
 
-只在附加项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除附加项目的 worktree 及其分支；清理前先确认该仓库的改动已经按用户的明确要求合并并推送到 `main`。
+只在关联项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除关联项目的 worktree 及其分支；清理前先确认该仓库的改动已经按用户的明确要求合并并推送到 `main`。
 
 只在当前 worktree 的插件分支里改代码和测试；不要切换、拉取或编辑主检出的 `plugins/<name>`，也不要动其他会话的 worktree 及其分支。`node_modules`、未跟踪文件和构建缓存不会在 worktree 之间共享，按项目所需重新安装。
 
@@ -161,9 +172,9 @@ DSH 不使用 `extensions.worktreeConfig` 或 `extensions.submodulePathConfig`�
 
 ## 生产环境
 
-有生产环境的项目（例如附加项目 `dsh-bark-relay` 及其部署仓库 `chofuhoyu/server`），生产部署只能使用已经合并进对应仓库 `main` 的提交。开发按当时适用的流程进行；改动还在任务分支上时，只有用户明确要求合并，才按项目流程合并进 `main`；部署配置的改动也只有在用户明确要求合并后，才合并进部署仓库的 `main`。
+有生产环境的关联项目（见「关联项目」一节），生产部署只能使用已经合并进对应仓库 `main` 的提交。开发按当时适用的流程进行；改动还在任务分支上时，只有用户明确要求合并，才按项目流程合并进 `main`；部署配置的改动也只有在用户明确要求合并后，才合并进部署仓库的 `main`。
 
-用户明确要求“合并+推送”一个带外部关联项目的任务（例如 `dsh-bark` 与 `dsh-bark-relay`）时，这次推送同时包含把相关 git 提交推送到远程，以及从已合并进 `main` 的提交构建生产镜像并推送到生产环境。合并到 `main` 后即自动获得这次镜像推送的授权，不需要再单独要求部署；镜像必须来自 `main` 上已经合并的提交。
+用户明确要求“合并+推送”一个带关联项目的任务时，这次推送同时包含把相关 git 提交推送到远程，以及从已合并进 `main` 的提交构建生产镜像并推送到生产环境。合并到 `main` 后即自动获得这次镜像推送的授权，不需要再单独要求部署；镜像必须来自 `main` 上已经合并的提交。
 
 还在任务分支（尚未合并进 `main`）上的功能，即使测试已经通过，也不得提前构建并推送到生产环境，不能让生产环境运行未合并的代码。只有用户明确要求时才可以跳过合并；这时先向用户说明当前分支、尚未合并的状态以及会影响的生产环境，并只做用户指定范围内的推送。
 
