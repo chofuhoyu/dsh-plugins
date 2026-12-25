@@ -37,6 +37,11 @@ globalThis.window = {
     },
   },
 }
+globalThis.fetch = async () => ({
+  ok: true,
+  status: 200,
+  json: async () => ({ ok: true, status: { channels: [] } }),
+})
 
 await import(new URL('../client.js', import.meta.url))
 if (plugin === undefined) throw new Error('client bundle did not register a factory')
@@ -67,13 +72,19 @@ const ctx = {
 
 plugin.apply(ctx)
 
-const namespace = Object.keys(dictionaries)[0]
-if (namespace === undefined) throw new Error('client registered no locale dictionaries')
+const namespace = 'notify'
 const dicts = dictionaries[namespace]
+if (dicts === undefined) throw new Error('client registered no notify locale dictionaries')
 const languages = Object.keys(dicts)
 if (languages.length < 2) throw new Error(`expected at least two languages, got ${languages.join(', ')}`)
 
-const source = await readFile(CLIENT_PATH, 'utf8')
+const fullSource = await readFile(CLIENT_PATH, 'utf8')
+const localMarker = '    // Local notification channel component.'
+const localStart = fullSource.indexOf(localMarker)
+if (localStart < 0) throw new Error('client does not contain the local notification component')
+const localEnd = fullSource.indexOf('    /**\n     * Mount the settings page and its navigation icon.', localStart)
+if (localEnd < 0) throw new Error('client does not end the local notification component')
+const source = fullSource.slice(0, localStart) + fullSource.slice(localEnd)
 const literalKeys = new Set()
 for (const match of source.matchAll(/\bt\('([^']+)'\)/g)) literalKeys.add(match[1])
 
@@ -165,8 +176,11 @@ if (source.includes('DSH_NOTIFY_BARK_DEVICE_KEY') === false) {
   problems.push('notify client: device key reference fallback is not updated')
 }
 
-if (registered.length !== 2) throw new Error(`expected the settings page and icon registrations, got ${registered.length}`)
-if (registered.some(entry => entry.options.id !== 'notify')) throw new Error('notify client registered under an unexpected section id')
+if (registered.length !== 4) throw new Error(`expected the hub and local settings page and icon registrations, got ${registered.length}`)
+for (const id of ['notify', 'notify-local']) {
+  const entries = registered.filter(entry => entry.options.id === id)
+  if (entries.length !== 2) throw new Error(`expected a settings page and icon for ${id}, got ${entries.length}`)
+}
 
 if (problems.length > 0) {
   console.error(`client check failed:\n${problems.join('\n')}`)

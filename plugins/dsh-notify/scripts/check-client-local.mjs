@@ -1,5 +1,6 @@
 /**
- * Dependency-free check for the hand-written dsh-notify-local client bundle:
+ * Dependency-free check for the local notification component of the
+ * hand-written dsh-notify client bundle:
  *
  * - the bundle registers its settings page and icon;
  * - every literal translation key exists in both dictionaries;
@@ -8,7 +9,7 @@
  * - an unpermitted page acknowledges permission-required without creating a
  *   notification.
  *
- * Run with `node scripts/check-client.mjs`.
+ * Run with `node scripts/check-client-local.mjs`.
  */
 
 import assert from 'node:assert/strict'
@@ -91,7 +92,7 @@ await import(new URL('../client.js', import.meta.url))
 if (plugin === undefined) throw new Error('client bundle did not register a factory')
 assert.deepEqual([...plugin.inject].sort(), ['locale', 'slots'])
 
-function createFetchHarness(deliveries) {
+function createFetchHarness(deliveries, options = {}) {
   const queue = [...deliveries]
   const polls = []
   const acks = []
@@ -138,6 +139,13 @@ function createFetchHarness(deliveries) {
     firstFocus,
     fetch(url, init = {}) {
       const target = String(url)
+      if (target.includes('/notify/status')) {
+        const active = options.active !== false
+        return Promise.resolve(response(200, {
+          ok: true,
+          status: { channels: active ? [{ id: 'local', label: 'Local' }] : [] },
+        }))
+      }
       if (target.includes('/notify-local/poll?')) {
         const request = record(polls, url, init)
         assert.ok(request.url.includes('client='), 'poll carries a page identity')
@@ -239,14 +247,14 @@ globalThis.fetch = firstFetch.fetch
 
 const first = createContext()
 plugin.apply(first.ctx)
-const namespace = Object.keys(first.dictionaries)[0]
-assert.equal(namespace, 'notifyLocal')
+const namespace = 'notifyLocal'
+assert.ok(first.dictionaries[namespace] !== undefined)
 assert.deepEqual(Object.keys(first.dictionaries[namespace]).sort(), ['en', 'zh'])
 const dictionaries = first.dictionaries[namespace]
 assert.deepEqual(Object.keys(dictionaries.en).sort(), Object.keys(dictionaries.zh).sort())
-assert.equal(first.slots.length, 2)
-const page = first.slots.find(entry => entry.options.name === 'settings.section')
-const icon = first.slots.find(entry => entry.options.name === 'settings.section.icon')
+assert.equal(first.slots.length, 4)
+const page = first.slots.find(entry => entry.options.name === 'settings.section' && entry.options.id === 'notify-local')
+const icon = first.slots.find(entry => entry.options.name === 'settings.section.icon' && entry.options.id === 'notify-local')
 assert.ok(page !== undefined && icon !== undefined)
 assert.equal(page.options.id, 'notify-local')
 assert.equal(page.options.order, 28)
@@ -338,9 +346,26 @@ assert.deepEqual(third.opened, ['session-native'])
 third.dispose()
 await new Promise(resolve => setTimeout(resolve, 0))
 
+// -- disabled component ----------------------------------------------------
+
+FakeNotification.instances = []
+const inactiveFetch = createFetchHarness([], { active: false })
+globalThis.fetch = inactiveFetch.fetch
+const inactive = createContext()
+plugin.apply(inactive.ctx)
+await new Promise(resolve => setTimeout(resolve, 20))
+assert.equal(inactiveFetch.polls.length, 0, 'a disabled local component does not poll')
+inactive.dispose()
+await new Promise(resolve => setTimeout(resolve, 0))
+
 // -- translation coverage --------------------------------------------------
 
-const source = await readFile(CLIENT_PATH, 'utf8')
+const fullSource = await readFile(CLIENT_PATH, 'utf8')
+const localStart = fullSource.indexOf('    // Local notification channel component.')
+if (localStart < 0) throw new Error('client does not contain the local notification component')
+const localEnd = fullSource.indexOf('    /**\n     * Mount the settings page and its navigation icon.', localStart)
+if (localEnd < 0) throw new Error('client does not end the local notification component')
+const source = fullSource.slice(localStart, localEnd)
 const literalKeys = new Set([...source.matchAll(/\bt\('([^']+)'\)/g)].map(match => match[1]))
 for (const code of [
   'no-channel', 'no-local-client', 'not-acknowledged', 'permission-required',

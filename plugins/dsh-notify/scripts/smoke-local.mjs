@@ -1,11 +1,12 @@
 /**
- * Dependency-free smoke test for dsh-notify-local.
+ * Dependency-free smoke test for the local notification component of
+ * dsh-notify.
  *
  * Drives the real notification broker, channel, and page routes through the
  * delivery handshake, client selection, timeout paths, focus command, and the
  * Host entry's optional-service boundaries.
  *
- * Run with `node scripts/smoke.mjs`.
+ * Run with `node scripts/smoke-local.mjs`.
  */
 
 import assert from 'node:assert/strict'
@@ -13,12 +14,12 @@ import { EventEmitter } from 'node:events'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../index.js'
-import { focusPrimaryWindow } from '../host/focus.js'
-import { createLocalRoutes, LOCAL_ROUTE_PREFIX } from '../host/http.js'
-import { LocalChannel } from '../host/local-channel.js'
-import { LocalNotifier } from '../host/notifier.js'
-import { WINDOWS_PROTOCOL, WindowsNativeToasts } from '../host/windows.js'
+import { apply } from '../local.js'
+import { focusPrimaryWindow } from '../host/local/focus.js'
+import { createLocalRoutes, LOCAL_ROUTE_PREFIX } from '../host/local/http.js'
+import { LocalChannel } from '../host/local/local-channel.js'
+import { LocalNotifier } from '../host/local/notifier.js'
+import { WINDOWS_PROTOCOL, WindowsNativeToasts } from '../host/local/windows.js'
 
 // The broker's timers are unref'd so the Host can shut down freely; keep this
 // top-level test process alive while those timers settle.
@@ -615,7 +616,7 @@ function createPluginHarness(options = {}) {
 {
   const scripts = {}
   for (const name of ['windows-toast.ps1', 'windows-register.ps1', 'windows-click.ps1', 'windows-click.vbs']) {
-    const content = await readFile(new URL(`../host/${name}`, import.meta.url), 'utf8')
+    const content = await readFile(new URL(`../host/local/${name}`, import.meta.url), 'utf8')
     scripts[name] = content
     assert.ok([...content].every(char => char.codePointAt(0) < 128), `${name} must stay ASCII`)
   }
