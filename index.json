@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798185913,
+          "publishTimestamp": 1798192969,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
+            "commit": "a7d3ae355f75231d257b77e0b242886df5f411b9",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,53 +76,15 @@
       "versions": [
         {
           "version": "0.6.5",
-          "publishTimestamp": 1798185913,
+          "publishTimestamp": 1798192969,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
+            "commit": "a7d3ae355f75231d257b77e0b242886df5f411b9",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
             "dsh": ">=0.2.1-rc.2 <0.3.0"
-          }
-        }
-      ]
-    },
-    {
-      "name": "dsh-bark",
-      "title": {
-        "en": "Bark notifications",
-        "zh": "Bark 通知"
-      },
-      "description": {
-        "en": "Push a Bark notification to your iPhone when DSH requires your attention: approvals, auto-review feedback, sandbox escalation, questions, and finished turns.",
-        "zh": "当 DSH 需要你处理时，通过 Bark 向 iPhone 推送通知：审批、自动审查意见、沙盒权限提升、提问，以及一轮结束。"
-      },
-      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJCYXJrIG5vdGlmaWNhdGlvbiBiZWxsIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iYmFyay1iZyIgeDE9IjgiIHkxPSI2IiB4Mj0iNTYiIHkyPSI1OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzQjZERjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUYzRkIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0idXJsKCNiYXJrLWJnKSIvPgogIDxwYXRoIGQ9Ik0zMiAxNGMtNy4xOCAwLTEzIDUuODItMTMgMTN2OS4ybC0zLjYgNS40Yy0uNzIgMS4wOC4wNSAyLjUzIDEuMzQgMi41M2gzMC41MmMxLjI5IDAgMi4wNi0xLjQ1IDEuMzQtMi41M0w0NSAzNi4yVjI3YzAtNy4xOC01LjgyLTEzLTEzLTEzWiIgZmlsbD0iI0Y3RjlGRiIgb3BhY2l0eT0iMC45NiIvPgogIDxwYXRoIGQ9Ik0yNi40IDQ2LjZhNS42IDUuNiAwIDAgMCAxMS4yIDBoLTExLjJaIiBmaWxsPSIjRjdGOUZGIiBvcGFjaXR5PSIwLjk2Ii8+CiAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxOSIgcj0iNyIgZmlsbD0iI0ZGQjAyMCIvPgogIDxjaXJjbGUgY3g9IjQ2IiBjeT0iMTkiIHI9IjciIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzFGM0ZCMCIgc3Ryb2tlLXdpZHRoPSIyLjQiLz4KPC9zdmc+Cg==",
-      "repository": {
-        "url": "https://github.com/chofuhoyu/dsh-plugins",
-        "directory": "plugins/dsh-bark"
-      },
-      "metadata": {
-        "keywords": [
-          "dsh",
-          "deepseek-harness",
-          "plugin",
-          "bundle",
-          "bark",
-          "notification"
-        ]
-      },
-      "versions": [
-        {
-          "version": "0.6.8",
-          "publishTimestamp": 1798185913,
-          "source": {
-            "type": "git",
-            "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
-            "path": "plugins/dsh-bark"
           }
         }
       ]
@@ -147,15 +109,92 @@
       "versions": [
         {
           "version": "0.2.4",
-          "publishTimestamp": 1798185913,
+          "publishTimestamp": 1798192969,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "f769ae184664e9b655f99425dcb10292a9343379",
+            "commit": "a7d3ae355f75231d257b77e0b242886df5f411b9",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
             "dsh": "^0.3.0-rc.4"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-notify",
+      "title": {
+        "en": "Notifications",
+        "zh": "通知"
+      },
+      "description": {
+        "en": "Compose and route notifications when DSH needs you: approvals, auto-review feedback, sandbox escalation, questions, finished turns and errors. The Bark channel pushes them to your iPhone.",
+        "zh": "统一组装并路由当 DSH 需要你处理时的通知：审批、自动审查意见、沙盒权限提升、提问、一轮结束与错误。内置 Bark 渠道可推送到 iPhone。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJOb3RpZmljYXRpb24gYmVsbCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9Im5vdGlmeS1iZyIgeDE9IjgiIHkxPSI2IiB4Mj0iNTYiIHkyPSI1OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMzQjZERjAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMUYzRkIwIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0idXJsKCNub3RpZnktYmcpIi8+CiAgPHBhdGggZD0iTTMyIDE0Yy03LjE4IDAtMTMgNS44Mi0xMyAxM3Y5LjJsLTMuNiA1LjRjLS43MiAxLjA4LjA1IDIuNTMgMS4zNCAyLjUzaDMwLjUyYzEuMjkgMCAyLjA2LTEuNDUgMS4zNC0yLjUzTDQ1IDM2LjJWMjdjMC03LjE4LTUuODItMTMtMTMtMTNaIiBmaWxsPSIjRjdGOUZGIiBvcGFjaXR5PSIwLjk2Ii8+CiAgPHBhdGggZD0iTTI2LjQgNDYuNmE1LjYgNS42IDAgMCAwIDExLjIgMGgtMTEuMloiIGZpbGw9IiNGN0Y5RkYiIG9wYWNpdHk9IjAuOTYiLz4KICA8Y2lyY2xlIGN4PSI0NiIgY3k9IjE5IiByPSI3IiBmaWxsPSIjRkZCMDIwIi8+CiAgPGNpcmNsZSBjeD0iNDYiIGN5PSIxOSIgcj0iNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMUYzRkIwIiBzdHJva2Utd2lkdGg9IjIuNCIvPgo8L3N2Zz4K",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-notify"
+      },
+      "metadata": {
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "plugin",
+          "bundle",
+          "notification",
+          "notify",
+          "bark"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798192969,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "a7d3ae355f75231d257b77e0b242886df5f411b9",
+            "path": "plugins/dsh-notify"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-relay",
+      "title": {
+        "en": "DSH Relay",
+        "zh": "DSH 中继"
+      },
+      "description": {
+        "en": "Connect this DSH profile to a relay server: follow live sessions remotely, answer approvals and questions, and continue the conversation from any browser.",
+        "zh": "把当前 DSH 配置连接到中继服务器：在浏览器里查看实时会话、处理审批与提问，并继续发送消息、图片和文件。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJEU0ggUmVsYXkiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJyZWxheS1iZyIgeDE9IjgiIHkxPSI2IiB4Mj0iNTYiIHkyPSI1OCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMyQkE4QTAiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMTQ2MzZCIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxNiIgZmlsbD0idXJsKCNyZWxheS1iZykiLz4KICA8cGF0aCBkPSJNMjEgMjNoMTlhNiA2IDAgMCAxIDYgNnYxYTYgNiAwIDAgMS02IDZIMjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0Y3RkVGRiIgc3Ryb2tlLXdpZHRoPSI0LjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0yOCAyOWwtNyA3IDcgNyIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRjdGRUZGIiBzdHJva2Utd2lkdGg9IjQuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+CiAgPGNpcmNsZSBjeD0iNDUiIGN5PSI0NCIgcj0iNC41IiBmaWxsPSIjRkZDQjVDIiBzdHJva2U9IiMxNDYzNkIiIHN0cm9rZS13aWR0aD0iMiIvPgo8L3N2Zz4K",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-relay"
+      },
+      "metadata": {
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "plugin",
+          "bundle",
+          "relay",
+          "remote"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798192969,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "a7d3ae355f75231d257b77e0b242886df5f411b9",
+            "path": "plugins/dsh-relay"
           }
         }
       ]
@@ -178,7 +217,7 @@
           "ark"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 2608
+          "npm_weekly_downloads": 2327
         }
       },
       "versions": [
@@ -280,7 +319,7 @@
           "language"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 59172
+          "npm_weekly_downloads": 56322
         }
       },
       "versions": [
