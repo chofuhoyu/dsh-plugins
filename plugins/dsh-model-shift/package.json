@@ -7,11 +7,12 @@
   "author": "jackhoog and contributors; fork maintained by chofuhoyu",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chofuhoyu/dsh-model-shift.git"
+    "url": "git+https://github.com/chofuhoyu/dsh-plugins.git",
+    "directory": "plugins/dsh-model-shift"
   },
-  "homepage": "https://github.com/chofuhoyu/dsh-model-shift#readme",
+  "homepage": "https://github.com/chofuhoyu/dsh-plugins/tree/main/plugins/dsh-model-shift#readme",
   "bugs": {
-    "url": "https://github.com/chofuhoyu/dsh-model-shift/issues"
+    "url": "https://github.com/chofuhoyu/dsh-plugins/issues"
   },
   "engines": {
     "dsh": "^0.3.0-rc.4",

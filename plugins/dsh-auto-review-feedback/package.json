@@ -71,12 +71,13 @@
   "author": "chofu",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/chofuhoyu/dsh-auto-review-feedback.git"
+    "url": "git+https://github.com/chofuhoyu/dsh-plugins.git",
+    "directory": "plugins/dsh-auto-review-feedback"
   },
   "bugs": {
-    "url": "https://github.com/chofuhoyu/dsh-auto-review-feedback/issues"
+    "url": "https://github.com/chofuhoyu/dsh-plugins/issues"
   },
-  "homepage": "https://github.com/chofuhoyu/dsh-auto-review-feedback#readme",
+  "homepage": "https://github.com/chofuhoyu/dsh-plugins/tree/main/plugins/dsh-auto-review-feedback#readme",
   "scripts": {
     "build": "npm run build:host && npm run build:client-types && npm run build:client",
     "build:host": "tsc -p tsconfig.build.json",
