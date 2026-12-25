@@ -96,7 +96,7 @@
 只在本次任务需要更新生产环境时执行：第 7 节推送了新的中继镜像，或本任务改动了 `chofuhoyu/server` 的声明。部署使用的镜像和声明必须已经合入并推送到各自仓库的 `origin/main`。
 
 1. 第 7 节推送了新镜像时，在 `chofuhoyu/server` 把 `stacks/dsh-relay-server/compose.yaml` 的 `image` 固定为 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<dsh-plugins 提交号>-amd64`，提交号使用第 5 节合入并推送的提交。不要使用可变标签。使用与当前任务相同的分支名创建或使用该仓库的任务 worktree，把改动提交到任务分支，再按第 3–5 节的普通仓库流程合入本地 `main` 并推送到 `origin/main`；不要直接在主检出编辑。
-2. 确认部署仓库的主检出在本地 `main`、工作区干净，并与 `origin/main` 一致。按该仓库 README 的部署流程执行部署；当前流程为运行 `deploy.ps1`，它从已推送的 `main` 导出声明，经 `scp` 上传到 `tencent` 后通过 `ssh` 执行 `docker compose pull` 与 `up -d --remove-orphans --wait`。当前主机没有 PowerShell 时，按同一脚本的步骤使用 `git archive`、`scp` 和 `ssh tencent 'bash /home/ubuntu/.server-deploy.sh'` 执行等价部署。不要手工修改服务器上的声明文件来替代部署仓库的提交。
+2. 确认部署仓库的主检出在本地 `main`、工作区干净，并与 `origin/main` 一致。按该仓库 README 的部署流程执行部署：macOS/Linux 机器运行 `./deploy.zsh`，Windows 机器运行 `deploy.ps1`（`pwsh -File deploy.ps1`）。两个脚本行为一致，从已推送的 `main` 导出声明，经 `scp` 上传到 `tencent` 后通过 `ssh` 执行 `docker compose pull` 与 `up -d --remove-orphans --wait`。不要手工修改服务器上的声明文件来替代部署仓库的提交。
 3. 部署过程中按需使用 SSH/SCP、远程 `docker compose`、服务重启，以及服务器文件、配置或 `.env` 的修改；只操作本次任务涉及的组件和对象。不要输出、打印或提交凭据与机密。远端数据或 volume 的清理只在当前任务明确需要时执行，并先确认目标卷不是其它服务正在使用的卷。
 4. 部署后按部署仓库 README 验证受影响服务：查看 `docker compose ps` 和日志，确认运行的镜像标签为本次固定值，并请求公开健康检查（中继为 `curl -fsS https://dsh.ryohai.fun/healthz`）。部署失败或验证失败时停下并报告已完成和未完成的步骤，不要清理 worktree。
 

@@ -28,7 +28,8 @@
 |---|---|---|
 | `chofuhoyu/server` | `services/dsh-relay-server` 的声明式部署仓库 | <https://github.com/chofuhoyu/server> |
 
-关联项目是独立仓库，不在本仓库中。
+关联项目是独立仓库，不在本仓库中。该仓库的部署脚本按平台选择：`deploy.zsh` 用于 macOS/Linux 机器，
+`deploy.ps1`（`pwsh`）用于 Windows 机器。
 
 中继服务源码在本仓库的 `services/dsh-relay-server/`，不再作为独立仓库开发。它保持独立部署
 单元：有自己的 `package.json`、锁文件、测试、预览和 Dockerfile，不依赖 `plugins/` 或根目录
