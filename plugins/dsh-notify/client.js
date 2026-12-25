@@ -1107,6 +1107,9 @@ window.__ModuleLoader__.load({
       const previewTitle = form === undefined ? '' : form.titleTemplate
       const previewBody = form === undefined ? '' : form.bodyTemplate
       const previewLocale = form === undefined ? 'zh' : form.messageLocale
+      // The Host composes the preview with the hub's saved message language;
+      // refresh once a hub save has adopted the edited language.
+      const previewSavedLocale = data?.hub?.config?.messageLocale
       useEffect(() => {
         if (form === undefined || data?.bark === null || data?.bark === undefined) return undefined
         let cancelled = false
@@ -1122,7 +1125,7 @@ window.__ModuleLoader__.load({
           cancelled = true
           clearTimeout(timer)
         }
-      }, [previewTitle, previewBody, previewLocale, form === undefined, data?.bark === null || data?.bark === undefined])
+      }, [previewTitle, previewBody, previewLocale, previewSavedLocale, form === undefined, data?.bark === null || data?.bark === undefined])
 
       // A two-step clear keeps a stray click from deleting the credential.
       useEffect(() => {
