@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798193411,
+          "publishTimestamp": 1798199167,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "b31799c52eb173b91e968a079778dd5508cca649",
+            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -75,12 +75,12 @@
       },
       "versions": [
         {
-          "version": "0.6.5",
-          "publishTimestamp": 1798193411,
+          "version": "0.6.6",
+          "publishTimestamp": 1798199167,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "b31799c52eb173b91e968a079778dd5508cca649",
+            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
@@ -96,8 +96,8 @@
         "zh": "模型排班"
       },
       "description": {
-        "en": "Switch models on custom weekday windows or DeepSeek official API peak/off-peak hours, with live autosave, expandable rules, a temporary manual-override indicator, probing, an availability-filtered model selector, a context-window guard, and a composer quick panel.",
-        "zh": "按自定义星期时段或 DeepSeek 官方 API 忙/闲时自动切换模型：实时自动保存、可展开规则卡片、临时手动覆盖提示、切前探活、只列出可用模型的模型选择器、上下文守卫和输入框快捷面板。"
+        "en": "Switch models on custom weekday windows or DeepSeek official API peak/off-peak hours, with live autosave, expandable rules, a temporary manual-override indicator, probing, official DeepSeek fallback for unavailable plan accounts, an availability-filtered model selector, a context-window guard, and a composer quick panel.",
+        "zh": "按自定义星期时段或 DeepSeek 官方 API 忙/闲时自动切换模型：实时自动保存、可展开规则卡片、临时手动覆盖提示、切前探活、套餐账号不可用时新会话改用官方 DeepSeek、只列出可用模型的模型选择器、上下文守卫和输入框快捷面板。"
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9Ik1vZGVsIHNoaWZ0Ij4KICA8cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iNTYiIGhlaWdodD0iNTYiIHJ4PSIxNCIgZmlsbD0iIzFGNkZCMiIvPgogIDxjaXJjbGUgY3g9IjI5IiBjeT0iMjkiIHI9IjE0LjUiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI0ZGRkZGRiIgc3Ryb2tlLXdpZHRoPSIzLjQiLz4KICA8cGF0aCBkPSJNMjkgMjAuNVYyOWg4IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMy40IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMzkuNSAzOS41IDQ1IDQ1IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkZGRkYiIHN0cm9rZS13aWR0aD0iMi42IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cmVjdCB4PSI0MyIgeT0iNDMiIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgcng9IjQiIGZpbGw9IiNGRkZGRkYiLz4KICA8cmVjdCB4PSI0Ny41IiB5PSI0Ny41IiB3aWR0aD0iNSIgaGVpZ2h0PSI1IiByeD0iMS40IiBmaWxsPSIjMUY2RkIyIi8+Cjwvc3ZnPg==",
       "author": "jackhoog and contributors; fork maintained by chofuhoyu",
@@ -108,12 +108,12 @@
       },
       "versions": [
         {
-          "version": "0.2.4",
-          "publishTimestamp": 1798193411,
+          "version": "0.2.5",
+          "publishTimestamp": 1798199167,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "b31799c52eb173b91e968a079778dd5508cca649",
+            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
@@ -151,11 +151,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798193411,
+          "publishTimestamp": 1798199167,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "b31799c52eb173b91e968a079778dd5508cca649",
+            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
             "path": "plugins/dsh-notify"
           }
         }
@@ -189,11 +189,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798193411,
+          "publishTimestamp": 1798199167,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "b31799c52eb173b91e968a079778dd5508cca649",
+            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
             "path": "plugins/dsh-relay"
           }
         }

@@ -106,7 +106,7 @@ function fallbackMeasure(value: string): number {
 }
 
 function layoutSignature(lines: readonly ShellLayoutLine[]): string {
-  return lines.map(line => `${line.text.length}/${line.rows.map(row => `${row.start}-${row.end}`).join(',')}`).join('|')
+  return lines.map(line => `${line.text.length}/${line.rows.map(row => `${row.start}-${row.end}@${row.indent}`).join(',')}`).join('|')
 }
 
 /** Measure and wrap the original command inside the actual code viewport. */
@@ -837,7 +837,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       runPieces.push(piece)
     }
     flushRun()
-    return <div key={rowIndex} className="arf-code-row">{nodes}</div>
+    return <div key={rowIndex} className="arf-code-row" style={row.indent > 0 ? { paddingLeft: `${row.indent}ch` } : undefined}>{nodes}</div>
   }
 
   const renderLine = (line: ShellLayoutLine, collapsed: boolean): ReactNode => {
@@ -845,7 +845,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     const classes = ['arf-code-line']
     if (annotated) classes.push('arf-code-line--annotated')
     if (collapsed) classes.push('arf-code-line--collapsed')
-    const rows = line.rows.length > 0 ? line.rows : [{ start: 0, end: 0 }]
+    const rows = line.rows.length > 0 ? line.rows : [{ start: 0, end: 0, indent: 0 }]
     return (
       <div
         key={line.index}

@@ -886,6 +886,10 @@ function splitRange(graphemes, text, start, end, maxWidth, measure) {
   if (rowStart >= 0) rows.push({ start: rowStart, end: rowEnd });
   return rows.length > 0 ? rows : [{ start, end }];
 }
+var CONTINUATION_INDENT = 2;
+function firstNonWhitespace(tokens) {
+  return tokens.find((token) => token.kind !== "whitespace");
+}
 function buildUnits(text, tokens) {
   const units = [];
   let current2 = [];
@@ -896,7 +900,12 @@ function buildUnits(text, tokens) {
     if (current2.length === 0) return;
     const first = current2[0];
     const last = current2[current2.length - 1];
-    units.push({ start: first.start, end: last.end, tokens: current2 });
+    units.push({
+      start: first.start,
+      end: last.end,
+      tokens: current2,
+      option: firstNonWhitespace(current2)?.kind === "option"
+    });
     current2 = [];
     hasNonWhitespace = false;
     previousNonWhitespace = null;
@@ -919,10 +928,83 @@ function buildUnits(text, tokens) {
   flush();
   return units;
 }
+function isValueUnit(text, unit) {
+  const first = firstNonWhitespace(unit.tokens);
+  if (first === void 0) return false;
+  if (first.kind === "option" || first.kind === "operator") return false;
+  return !isConnectorToken(text, first);
+}
+function buildGroups(text, units, splitLimit, measure) {
+  const groups = [];
+  for (let index = 0; index < units.length; index += 1) {
+    const unit = units[index];
+    if (!unit.option) {
+      groups.push({ start: unit.start, end: unit.end, tokens: unit.tokens, option: false });
+      continue;
+    }
+    const next = units[index + 1];
+    if (next !== void 0 && isValueUnit(text, next)) {
+      const combinedWidth = measure(text.slice(unit.start, next.end));
+      const valueWidth = measure(text.slice(next.start, next.end));
+      if (combinedWidth <= splitLimit + 0.01 || valueWidth > splitLimit + 0.01) {
+        groups.push({
+          start: unit.start,
+          end: next.end,
+          tokens: [...unit.tokens, ...next.tokens],
+          option: true
+        });
+        index += 1;
+        continue;
+      }
+    }
+    groups.push({ start: unit.start, end: unit.end, tokens: unit.tokens, option: true });
+  }
+  return groups;
+}
+function isLineBreakConnector(text, token) {
+  if (token.kind !== "operator") return false;
+  return CONNECTORS.has(text.slice(token.start, token.end));
+}
+function splitSegments(text, tokens) {
+  const segments = [];
+  let current2 = [];
+  const flush = () => {
+    if (current2.length === 0) return;
+    segments.push({
+      start: current2[0].start,
+      end: current2[current2.length - 1].end,
+      tokens: current2
+    });
+    current2 = [];
+  };
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    current2.push(token);
+    if (!isLineBreakConnector(text, token)) continue;
+    while (index + 1 < tokens.length && tokens[index + 1].kind === "whitespace") {
+      index += 1;
+      current2.push(tokens[index]);
+    }
+    flush();
+  }
+  flush();
+  if (segments.length === 0) {
+    return [{ start: 0, end: text.length, tokens }];
+  }
+  return segments;
+}
+function connectorSuffixStart(text, tokens, fallback) {
+  for (let index = tokens.length - 1; index >= 0; index -= 1) {
+    const token = tokens[index];
+    if (token.kind === "whitespace") continue;
+    return isConnectorToken(text, token) ? token.start : fallback;
+  }
+  return fallback;
+}
 function wrapShellLine(line, maxWidth, measure) {
   const text = line.text;
-  if (text === "") return [{ start: 0, end: 0 }];
-  if (!(maxWidth > 0)) return [{ start: 0, end: text.length }];
+  if (text === "") return [{ start: 0, end: 0, indent: 0 }];
+  if (!(maxWidth > 0)) return [{ start: 0, end: text.length, indent: 0 }];
   const graphemes = graphemeRanges(text);
   let tokens = line.tokens;
   let cursor = 0;
@@ -938,59 +1020,84 @@ function wrapShellLine(line, maxWidth, measure) {
   if (!covered || tokens.length === 0) {
     tokens = [{ start: 0, end: text.length, kind: line.kind === "heredoc" ? "heredoc" : "plain" }];
   }
-  const units = buildUnits(text, tokens);
+  const indentWidth = measure(" ".repeat(CONTINUATION_INDENT));
+  const indentation = indentWidth + 1 < maxWidth ? CONTINUATION_INDENT : 0;
+  const continuationWidth = indentation > 0 ? indentWidth : 0;
+  const splitLimit = Math.max(1, maxWidth - continuationWidth);
   const rows = [];
-  let rowStart = -1;
-  let rowEnd = -1;
-  let rowWidth = 0;
-  const flushRow = () => {
-    if (rowStart >= 0) rows.push({ start: rowStart, end: rowEnd });
-    rowStart = -1;
-    rowEnd = -1;
-    rowWidth = 0;
-  };
-  const appendToRow = (start, end, width) => {
-    if (rowStart < 0) rowStart = start;
-    rowEnd = end;
-    rowWidth += width;
-  };
-  for (const unit of units) {
-    const unitText = text.slice(unit.start, unit.end);
-    const unitWidth = measure(unitText);
-    if (unitWidth <= maxWidth + 0.01) {
-      if (rowStart >= 0 && rowWidth + unitWidth > maxWidth + 0.01) flushRow();
-      appendToRow(unit.start, unit.end, unitWidth);
+  for (const segment of splitSegments(text, tokens)) {
+    const segmentText = text.slice(segment.start, segment.end);
+    if (measure(segmentText) <= maxWidth + 0.01) {
+      rows.push({ start: segment.start, end: segment.end, indent: 0 });
       continue;
+    }
+    const groups = buildGroups(text, buildUnits(text, segment.tokens), splitLimit, measure);
+    const segmentRows = [];
+    let rowOpen = false;
+    let rowStart = -1;
+    let rowEnd = -1;
+    let rowWidth = 0;
+    let rowIndent = 0;
+    let rowCount = 0;
+    const flushRow = () => {
+      if (rowOpen && rowStart >= 0) segmentRows.push({ start: rowStart, end: rowEnd, indent: rowIndent });
+      rowOpen = false;
+      rowStart = -1;
+      rowEnd = -1;
+      rowWidth = 0;
+    };
+    const beginRow = () => {
+      rowIndent = rowCount === 0 ? 0 : indentation;
+      rowCount += 1;
+      rowOpen = true;
+      rowStart = -1;
+      rowEnd = -1;
+      rowWidth = 0;
+    };
+    const rowAvailable = () => maxWidth - (rowIndent > 0 ? continuationWidth : 0);
+    const appendRow = (start, end, width) => {
+      if (!rowOpen) beginRow();
+      if (rowStart < 0) rowStart = start;
+      rowEnd = end;
+      rowWidth += width;
+    };
+    for (const group of groups) {
+      const groupText = text.slice(group.start, group.end);
+      const groupWidth = measure(groupText);
+      if (group.option && rowOpen) flushRow();
+      if (!rowOpen) beginRow();
+      if (rowStart >= 0 && rowWidth + groupWidth > rowAvailable() + 0.01) {
+        flushRow();
+        beginRow();
+      }
+      if (groupWidth <= rowAvailable() + 0.01) {
+        appendRow(group.start, group.end, groupWidth);
+        continue;
+      }
+      if (rowStart >= 0) {
+        flushRow();
+        beginRow();
+      }
+      const suffixStart = connectorSuffixStart(text, group.tokens, group.end);
+      const suffix = suffixStart < group.end ? text.slice(suffixStart, group.end) : "";
+      const suffixWidth = suffix === "" ? 0 : measure(suffix);
+      const reserveSuffix = suffix !== "" && suffixWidth < splitLimit && suffixStart > group.start;
+      const prefixEnd = reserveSuffix ? suffixStart : group.end;
+      const prefixLimit = reserveSuffix ? Math.max(1, splitLimit - suffixWidth) : splitLimit;
+      const pieces = splitRange(graphemes, text, group.start, prefixEnd, prefixLimit, measure);
+      pieces.forEach((piece, index) => {
+        if (index > 0) {
+          flushRow();
+          beginRow();
+        }
+        appendRow(piece.start, piece.end, measure(text.slice(piece.start, piece.end)));
+        if (index === pieces.length - 1 && reserveSuffix) appendRow(suffixStart, group.end, suffixWidth);
+      });
     }
     flushRow();
-    let suffixStart = unit.end;
-    for (let index = unit.tokens.length - 1; index >= 0; index -= 1) {
-      const token = unit.tokens[index];
-      if (token.kind === "whitespace") continue;
-      if (isConnectorToken(text, token)) suffixStart = token.start;
-      break;
-    }
-    const suffix = suffixStart < unit.end ? text.slice(suffixStart, unit.end) : "";
-    const suffixWidth = suffix === "" ? 0 : measure(suffix);
-    const reserve = suffix !== "" && suffixWidth < maxWidth ? suffixWidth : 0;
-    if (reserve > 0 && suffixStart > unit.start) {
-      const prefixLimit = Math.max(1, maxWidth - reserve);
-      const prefixRows = splitRange(graphemes, text, unit.start, suffixStart, prefixLimit, measure);
-      prefixRows.forEach((row, rowIndex) => {
-        appendToRow(row.start, row.end, measure(text.slice(row.start, row.end)));
-        if (rowIndex === prefixRows.length - 1) appendToRow(suffixStart, unit.end, suffixWidth);
-        else flushRow();
-      });
-      continue;
-    }
-    const parts = splitRange(graphemes, text, unit.start, unit.end, maxWidth, measure);
-    parts.forEach((row, rowIndex) => {
-      appendToRow(row.start, row.end, measure(text.slice(row.start, row.end)));
-      if (rowIndex < parts.length - 1) flushRow();
-    });
+    rows.push(...segmentRows);
   }
-  flushRow();
-  return rows.length > 0 ? rows : [{ start: 0, end: text.length }];
+  return rows.length > 0 ? rows : [{ start: 0, end: text.length, indent: 0 }];
 }
 function layoutShell(command, maxWidth, measure) {
   return tokenizeShell(command).map((line) => ({
@@ -1068,7 +1175,7 @@ function fallbackMeasure(value) {
   return Array.from(value).length * 7.8;
 }
 function layoutSignature(lines) {
-  return lines.map((line) => `${line.text.length}/${line.rows.map((row) => `${row.start}-${row.end}`).join(",")}`).join("|");
+  return lines.map((line) => `${line.text.length}/${line.rows.map((row) => `${row.start}-${row.end}@${row.indent}`).join(",")}`).join("|");
 }
 function useShellLayout(command, viewport, expanded) {
   const [layout, setLayout] = (0, import_react2.useState)(() => layoutShell(command, FALLBACK_WIDTH, fallbackMeasure));
@@ -1771,14 +1878,14 @@ function CommandReviewCard(props) {
       runPieces.push(piece);
     }
     flushRun();
-    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "arf-code-row", children: nodes }, rowIndex);
+    return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "arf-code-row", style: row.indent > 0 ? { paddingLeft: `${row.indent}ch` } : void 0, children: nodes }, rowIndex);
   };
   const renderLine = (line, collapsed) => {
     const annotated = lineHasAnnotation(line, annotationList);
     const classes = ["arf-code-line"];
     if (annotated) classes.push("arf-code-line--annotated");
     if (collapsed) classes.push("arf-code-line--collapsed");
-    const rows = line.rows.length > 0 ? line.rows : [{ start: 0, end: 0 }];
+    const rows = line.rows.length > 0 ? line.rows : [{ start: 0, end: 0, indent: 0 }];
     return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
       "div",
       {

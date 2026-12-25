@@ -85,6 +85,7 @@ function createHarness(options = {}) {
     },
     get(name) {
       if (name === 'tokenMeter') return tokenMeter
+      if (name === 'costMeter') return options.costMeter
       if (name === 'webServer') return server
       if (name === 'tools' && options.tools) return { register(tool) { tools.push(tool); return () => {} } }
       if (name === 'agentDefaultModel') return defaultModel
@@ -399,6 +400,167 @@ function alwaysSchedule(provider, model, fallbacks = []) {
     }],
   }
 }
+
+function costMeterWithPlan(planId, plan = {}) {
+  return {
+    async getLocalState() {
+      return {
+        config: {
+          planBilling: {
+            modelPlans: { 'volcengine:deepseek-v4.1-flash': planId },
+            providers: {},
+          },
+        },
+        codingPlans: {
+          [planId]: {
+            enabled: true,
+            status: 'off',
+            fetchedAt: Date.now(),
+            message: 'subscription unavailable',
+            windows: {},
+            ...plan,
+          },
+        },
+      }
+    },
+  }
+}
+
+test('new sessions use official DeepSeek when cost-meter reports the plan account unavailable', async () => {
+  const existing = makeAgent('existing', { provider: 'backup', model: 'backup-flash' })
+  const harness = createHarness({
+    agents: [existing],
+    costMeter: costMeterWithPlan('volcengine-agent'),
+  })
+  try {
+    const schedule = alwaysSchedule('volcengine', 'deepseek-v4.1-flash')
+    schedule.officialFallback = true
+    const selected = await harness.configure(schedule)
+    assert.equal(existing.selected.at(-1).provider, 'volcengine', 'open sessions keep the scheduled target')
+    assert.equal(selected.planFallback.available, true)
+    assert.equal(selected.planFallback.enabled, true)
+    assert.equal(selected.planFallback.unavailable, true)
+    assert.equal(selected.planFallback.planId, 'volcengine-agent')
+    assert.equal(selected.planFallback.active, true)
+    assert.deepEqual(selected.planFallback.fallbackTarget, {
+      provider: 'deepseek-official', model: 'deepseek-flash',
+    })
+
+    const fresh = makeAgent('fresh', { provider: 'backup', model: 'backup-flash' })
+    harness.agents.push(fresh)
+    await harness.listeners.get('agent/created')({ agent: fresh })
+    assert.deepEqual(fresh.selected.at(-1), { provider: 'deepseek-official', model: 'deepseek-flash' })
+
+    const existingStatus = (await harness.request(
+      'GET', '/plugins/dsh-model-shift/__ms/status?sessionId=existing',
+    )).json
+    assert.equal(existingStatus.session.target.provider, 'deepseek-official')
+    assert.equal(existingStatus.session.mode, null, 'staying on the plan target is not a manual override')
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('the plan fallback switch is opt-in and follows the official off-peak target', async () => {
+  const existing = makeAgent('existing', { provider: 'backup', model: 'backup-flash' })
+  const harness = createHarness({
+    agents: [existing],
+    providers: [
+      { id: 'volcengine', name: 'Volcengine Ark' },
+      { id: 'deepseek-account', name: 'DeepSeek Account' },
+    ],
+    costMeter: costMeterWithPlan('volcengine-agent'),
+  })
+  try {
+    const schedule = alwaysSchedule('volcengine', 'deepseek-v4.1-flash')
+    schedule.rules.push({
+      id: 'offpeak', label: 'Off-peak', enabled: true, timeMode: 'deepseek-offpeak',
+      provider: 'deepseek-official', model: 'deepseek-pro', fallbacks: [],
+    })
+    const off = await harness.configure(schedule)
+    assert.equal(off.planFallback.enabled, false)
+    const withoutSwitch = makeAgent('without-switch', { provider: 'backup', model: 'backup-flash' })
+    harness.agents.push(withoutSwitch)
+    await harness.listeners.get('agent/created')({ agent: withoutSwitch })
+    assert.deepEqual(withoutSwitch.selected.at(-1), {
+      provider: 'volcengine', model: 'deepseek-v4.1-flash',
+    })
+
+    const beforeToggle = existing.selected.length
+    schedule.officialFallback = true
+    const on = await harness.configure(schedule)
+    assert.equal(existing.selected.length, beforeToggle, 'toggling the fallback must not reapply to open sessions')
+    assert.deepEqual(on.planFallback.fallbackTarget, {
+      provider: 'deepseek-account', model: 'deepseek-pro',
+    })
+    const withSwitch = makeAgent('with-switch', { provider: 'backup', model: 'backup-flash' })
+    harness.agents.push(withSwitch)
+    await harness.listeners.get('agent/created')({ agent: withSwitch })
+    assert.deepEqual(withSwitch.selected.at(-1), {
+      provider: 'deepseek-account', model: 'deepseek-pro',
+    })
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('a healthy or still-loading plan state never triggers the official fallback', async () => {
+  const healthyHarness = createHarness({
+    costMeter: costMeterWithPlan('volcengine-agent', {
+      status: 'ok', message: '', windows: { fiveHour: { percent: 10 } },
+    }),
+  })
+  try {
+    const schedule = alwaysSchedule('volcengine', 'deepseek-v4.1-flash')
+    schedule.officialFallback = true
+    const healthy = await healthyHarness.configure(schedule)
+    assert.equal(healthy.planFallback.unavailable, false)
+    assert.equal(healthy.planFallback.active, false)
+    const fresh = makeAgent('fresh', { provider: 'backup', model: 'backup-flash' })
+    healthyHarness.agents.push(fresh)
+    await healthyHarness.listeners.get('agent/created')({ agent: fresh })
+    assert.deepEqual(fresh.selected.at(-1), { provider: 'volcengine', model: 'deepseek-v4.1-flash' })
+  } finally {
+    await healthyHarness.cleanup()
+  }
+
+  const loadingHarness = createHarness({
+    costMeter: costMeterWithPlan('volcengine-agent', {
+      status: 'loading', message: '', fetchedAt: 0, windows: {},
+    }),
+  })
+  try {
+    const schedule = alwaysSchedule('volcengine', 'deepseek-v4.1-flash')
+    schedule.officialFallback = true
+    const loading = await loadingHarness.configure(schedule)
+    assert.equal(loading.planFallback.unavailable, false)
+    assert.equal(loading.planFallback.active, false)
+    const fresh = makeAgent('fresh', { provider: 'backup', model: 'backup-flash' })
+    loadingHarness.agents.push(fresh)
+    await loadingHarness.listeners.get('agent/created')({ agent: fresh })
+    assert.deepEqual(fresh.selected.at(-1), { provider: 'volcengine', model: 'deepseek-v4.1-flash' })
+  } finally {
+    await loadingHarness.cleanup()
+  }
+
+  const errorHarness = createHarness({
+    costMeter: costMeterWithPlan('volcengine-agent', {
+      status: 'error', message: 'temporary network failure', windows: {},
+    }),
+  })
+  try {
+    const schedule = alwaysSchedule('volcengine', 'deepseek-v4.1-flash')
+    schedule.officialFallback = true
+    const failed = await errorHarness.configure(schedule)
+    assert.equal(failed.planFallback.unavailable, false)
+    const fresh = makeAgent('fresh', { provider: 'backup', model: 'backup-flash' })
+    errorHarness.agents.push(fresh)
+    await errorHarness.listeners.get('agent/created')({ agent: fresh })
+    assert.deepEqual(fresh.selected.at(-1), { provider: 'volcengine', model: 'deepseek-v4.1-flash' })
+  } finally {
+    await errorHarness.cleanup()
+  }
+})
 
 test('new sessions keep using a healthy fallback after the primary failed', async () => {
   const existing = makeAgent('existing', { provider: 'backup', model: 'backup-flash' })

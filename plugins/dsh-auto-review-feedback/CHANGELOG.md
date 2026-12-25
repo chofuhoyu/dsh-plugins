@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.6 — 2026-12-25
+
+- Updated the command inspector's soft wrapping: connectors (`&&`, `||`, `|`, `|&`, `;`, `&`) always end a visual row so chained commands read from the left edge, even when the whole command fits on one line.
+- When a command segment overflows, every long and short option starts its own indented continuation row, an option stays with its immediate value, a value that fits on its own row is not split mid-token, and remaining arguments wrap at whitespace; single oversized tokens still break by grapheme. `VisualRow.indent` is presentational and leaves source offsets, copy, and annotations unchanged.
+
 ## 0.6.5 — 2026-12-25
 
 - Documented that remote renderers consume the structured review snapshot and render their own web card; the relay no longer executes this plugin's client bundle, while `cardAsset()` remains available for compatible consumers.
