@@ -136,5 +136,6 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 |---|---|
 | `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
+| `scripts/config/merge-config.sh` | 合并 `dsh-cost-meter` 的用户设置和本地 token，输出完整配置。 |
 
 完整的流程、提交约定和插件边界见 [`AGENTS.md`](AGENTS.md)。

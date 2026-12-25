@@ -1,0 +1,36 @@
+{
+  "pricingCurrency": "CNY",
+  "sidebarOrder": [
+    "today",
+    "balance",
+    "peak",
+    "plan:volcengine-agent"
+  ],
+  "showTotalWithPlan": true,
+  "codingPlans": {
+    "volcengine-agent": {
+      "enabled": true,
+      "sidebarAfterSuccess": true,
+      "display": "both",
+      "monthlyFee": 49.9,
+      "feeCurrency": "CNY"
+    }
+  },
+  "balance": {
+    "officialChannelOnly": true
+  },
+  "quotaStrip": {
+    "followSession": true
+  },
+  "planBilling": {
+    "providers": {
+      "volcengine": "plan"
+    },
+    "models": {
+      "volcengine:deepseek-v4.1-flash": "plan"
+    },
+    "modelPlans": {
+      "volcengine:deepseek-v4.1-flash": "volcengine-agent"
+    }
+  }
+}
