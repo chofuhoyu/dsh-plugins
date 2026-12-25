@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.4 — 2026-12-25
+
+### Changed
+
+- The composer quick panel's “Use for this session only” action now pins the model the session is actually using instead of asking for a separate model choice. A pinned session follows later model changes made in that session, stays protected across slot boundaries, and returns to the schedule when the scheduled target is chosen again or “Return to schedule now” is used.
+- The pause/resume automation button is larger. Status colors are unified: red for paused, yellow for temporary manual choices or session pins, and green for normal scheduling.
+
+### Fixed
+
+- Pinning a session that already uses the scheduled target is now recorded instead of being discarded as if it had returned to the schedule.
+- Sessions without a current model can no longer be pinned, and pinning no longer probes or selects a model on the user's behalf.
+
 ## 0.2.3 — 2026-12-21
 
 ### Changed

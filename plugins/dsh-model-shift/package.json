@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-shift",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "description": "Schedule-driven model switching for DeepSeek Harness: custom rules, DeepSeek official API peak/off-peak rules, availability-probed model selectors, and a context-window guard.",
   "license": "MIT",
