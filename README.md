@@ -1,13 +1,12 @@
 # dsh-plugins
 
 这是一个[插件市场索引](https://github.com/deepseek-ai/deepseek-harness/blob/master/.agents/notes/implemented/feature/2026-10-02-plugin-market-index-format.md)，
-收录我维护的 DeepSeek Harness 插件 bundle；同时它也是一个 monorepo（Git submodule
-父项目），把参与开发的插件仓库放在一起。
+同时也是这些插件源码的 monorepo：市场索引、索引源列表、维护脚本和参与开发的插件源码都在本仓库。
 
-参与开发的插件仍然是独立的 GitHub 仓库。本仓库以 Git submodule 的形式把这些仓库挂到
-`plugins/` 下，所以克隆一次就能同时拿到索引和这些插件的代码。索引也可以收录只由 npm
-registry 提供的包（例如 `dsh-volcengine-plugin`），这类条目不需要 submodule。市场安装
-的是各个插件包或插件仓库，从不安装这个父项目。
+`index.json` 由 DeepSeek Harness 的参考生成器从 [`plugins.txt`](plugins.txt) 生成。`plugins.txt` 只列
+本仓库的 HTTPS URL，以及只从 npm registry 安装的包名；生成器扫描本仓库的 `plugins/<name>`，
+索引中的每个 Git 插件都来自本仓库，并带有 `path: "plugins/<name>"`。市场安装的是每个插件包，
+不是这个仓库。只由 npm 提供的条目（例如 `dsh-volcengine-plugin`）不放在 `plugins/` 下。
 
 ## 使用索引
 
@@ -20,136 +19,122 @@ https://raw.githubusercontent.com/chofuhoyu/dsh-plugins/main/index.json
 索引按生成器实际读到的版本和提交，列出 [`plugins.txt`](plugins.txt) 中的包。在 Discover
 中安装列出的版本仍走普通的插件对话框，所以兼容性检查、构建脚本审批和信任提示照常生效。
 
+此前从各插件独立仓库安装的 Git 版本，其来源仓库和 `path` 都与新索引不同，DSH 不会把它视为
+同源的原地更新。更新到本 monorepo 后，在每台设备的每个 profile 中先从插件页移除旧插件，再从
+Discover 安装新版本；从 npm 安装的插件不需要处理。旧插件仓库保留作历史归档，不删除。
+
 ## 目录结构
 
 ```text
 dsh-plugins/
 ├── index.json                  生成的市场索引
-├── plugins.txt                 每行一个 npm 包名或插件仓库的 HTTPS URL
+├── plugins.txt                 每行一个 npm 包名或本仓库的 HTTPS URL
 ├── scripts/
-│   ├── add-plugin.sh           把新插件仓库添加为 submodule
 │   ├── build-index.sh          重新生成 index.json
-│   └── check-submodules.sh     重新生成索引前的检查
+│   └── check-repo.sh           重新生成索引前的检查
 ├── plugins/
-│   ├── dsh-always-auto/             submodule
-│   ├── dsh-auto-review-feedback/    submodule
-│   └── dsh-bark/                    submodule
+│   ├── dsh-always-auto/        插件源码
+│   ├── dsh-auto-review-feedback/
+│   ├── dsh-bark/
+│   └── dsh-model-shift/
 └── AGENTS.md                   开发与发布规则
 ```
 
-子模块地址是相对路径（`../dsh-*.git`），因此 SSH clone 会继续使用 SSH，HTTPS clone
-不配 SSH 密钥也能工作。
+每个 `plugins/<name>` 是一个独立的 npm 包，保留自己的 `package.json`、`package-lock.json` 和
+npm 开发方式。本仓库不引入 npm/pnpm workspace。插件目录随仓库一起检出。
 
 ## 开发
 
-带 submodule 克隆仓库：
-
 ```sh
-git clone --recurse-submodules git@github.com:chofuhoyu/dsh-plugins.git
+git clone git@github.com:chofuhoyu/dsh-plugins.git
 cd dsh-plugins
 ```
 
-已有的 clone：
+在 `plugins/<name>` 里修改代码，运行该插件自己的检查，然后在本仓库提交：
 
 ```sh
-git submodule update --init --recursive
-```
+node plugins/dsh-bark/scripts/check-client.mjs
+node plugins/dsh-bark/scripts/smoke.mjs
 
-在某个插件仓库里开发：
-
-```sh
-cd plugins/dsh-bark
-git switch main
-# 修改代码，运行该插件自己的检查
-git add <改动的文件>
+git add plugins/dsh-bark
 git diff --staged
 git commit -m "[fix] ..."
-git push origin main
 ```
 
-然后回到 monorepo 根目录刷新索引：
+提交后停下；只有用户明确要求推送时才继续。用户明确要求推送时，先推送代码，再生成并提交索引：
 
 ```sh
-cd ../..
-./scripts/check-submodules.sh
+git push
+./scripts/check-repo.sh
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
-git add plugins/dsh-bark index.json
-git commit -m "[meta] Refresh the dsh-bark pin and the index"
+git add index.json
+git commit -m "[index] Refresh the market index"
 git push
 ```
 
-父仓库的提交记录子模块指针和重新生成的索引；插件代码在插件仓库里提交。
+生成器读取远端默认分支，所以必须在推送包含插件代码的 `main` 之后再生成索引。
 
 ## 发布插件
 
-在插件仓库里改 `package.json` 的版本并提交，在该提交上创建附注 tag（annotated tag），
-然后推送分支和 tag：
+用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z`
+加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
-```sh
-git add package.json
-git commit -m "[release] Bump dsh-bark to 0.1.6"
-git tag -a v0.1.6 -m v0.1.6
-git push origin main v0.1.6
-```
+1. 在 `plugins/<name>/package.json` 修改 `version`；有 `CHANGELOG.md` 的插件同步更新。
+2. 提交版本变更，主题用 `[release] Bump <name> to <version>`。
+3. 推送 `main`。
+4. 运行 `./scripts/check-repo.sh` 和
+   `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`。
+5. 把重新生成的 `index.json` 单独提交，例如 `[index] Refresh the market index`，然后推送 `main`。
 
-然后在 monorepo 根目录运行 `./scripts/check-submodules.sh` 和
-`./scripts/build-index.sh`，把插件指针和 `index.json` 放在同一个提交里。
+本仓库不创建发布 tag；索引按默认分支的当前版本枚举。生成器读远端默认分支，所以推送版本提交
+之后再生成索引。`index.json` 的 `source.commit` 通常指向这次的版本提交，而不是紧接着的索引
+提交；不要手工修改它。
 
-tag 即已发布的版本。不要移动或删除 tag；版本写错就发新版本。
+同一个会话里发布多个插件时，分别提交每个插件的 `[release]` 版本变更，推送 `main` 后统一
+生成一次索引，把 `index.json` 提交并推送。
 
 ## 新增插件
 
-参与本仓库 submodule 开发的插件始终是独立仓库，绝不建成这个仓库里的普通目录。
+参与本仓库开发的插件直接放在 `plugins/<name>`，作为本仓库的普通目录维护，不新建独立仓库。
 
-```sh
-./scripts/add-plugin.sh ../dsh-new-plugin.git
-```
+1. 创建 `plugins/<name>/`，放 `package.json`、`cordis.patch.yml`、README、图标、locale 和
+   测试。`package.json` 必须声明 `dsh.bundle.patch`，有 `name`、`version`，不设
+   `"private": true`，并带指向本仓库的 `repository` 和 `directory`。
+2. 在根仓库提交这些文件；生成器会自动在 `plugins/*` 中发现这个 bundle 包，不需要修改
+   `plugins.txt` 来添加单个插件仓库。
+3. 发布时按[发布插件](#发布插件)更新版本并生成索引。
 
-脚本会把 `plugins/dsh-new-plugin` 添加为 submodule，把该仓库的 HTTPS URL 追加到
-`plugins.txt`，并确认这个包声明了 `dsh.bundle`。它不会自动提交。等插件有了已推送的
-发布 tag 后：
+### 仅从 npm 安装的插件
 
-```sh
-./scripts/check-submodules.sh
-DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
-git add .gitmodules plugins/dsh-new-plugin plugins.txt index.json
-git commit -m "[meta] Add dsh-new-plugin to the market"
-git push
-```
+只从 npm registry 安装、不参与本仓库源码开发的插件，直接在 [`plugins.txt`](plugins.txt) 追加
+npm 包名并重新生成 `index.json`，不需要 `plugins/<name>` 目录。包必须已发布、不是 private 或
+deprecated，并在 `package.json` 声明 `dsh.bundle.patch`。
 
-### 添加仅从 npm 安装的插件
-
-如果插件只需要从 npm registry 安装、不参与本仓库的 submodule 开发，在
-[`plugins.txt`](plugins.txt) 追加它的 npm 包名并重新生成索引即可，不需要修改
-`.gitmodules` 或添加 `plugins/<name>`。包必须已发布、不是 private 或 deprecated，并在
-`package.json` 声明 `dsh.bundle.patch`；生成器会列出所有符合条件且未弃用的版本。
-
-生成器默认读取 `https://registry.npmjs.org/`，其他 registry 需要用 `--registry <url>`
-指定并重新生成索引。当前 [`scripts/build-index.sh`](scripts/build-index.sh) 使用默认
-registry；要长期维护另一个 registry 的包，需要让脚本透传该参数。
+生成器默认读取 `https://registry.npmjs.org/`；其他 registry 需要用 `--registry <url>` 指定。
+当前 [`scripts/build-index.sh`](scripts/build-index.sh) 使用默认 registry；要长期维护另一个
+registry 的包，需要让脚本透传该参数。
 
 ## 重新生成索引
 
-`index.json` 是生成物，永远不要手工编辑。参考生成器需要一份 DeepSeek Harness 源码
-checkout：
+`index.json` 是生成物，永远不要手工编辑。参考生成器需要一份 DeepSeek Harness 源码 checkout：
 
 ```sh
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 ```
 
-之后提交重新生成的 `index.json`（如果生成器在它旁边写了 `icons/`，也一并提交）。插件
-仓库里的 `v1.2.3` 这类发布 tag 会让索引为该插件额外列出对应的版本，而不只是默认分支
-的版本；没有 tag 时就只列出默认分支的当前版本。
+之后提交重新生成的 `index.json`（如果生成器在它旁边写了 `icons/`，也一并提交）。本仓库不创建
+发布 tag，生成器会把默认分支 HEAD 当作每个包的当前发布提交：任何一次推送后重新生成索引，
+未改动的插件也会把 `source.commit` 和 `publishTimestamp` 更新到该 HEAD。这是不使用 tag 的
+预期结果。
 
-生成器读的是远端默认分支和 tag，所以重新生成之前要先推送插件的提交和 tag。
-`.plugin-market-cache/` 是本地读取缓存，不会发布。
+生成器读的是远端默认分支和 tag，所以重新生成之前要先推送 `main`。`.plugin-market-cache/`
+是本地读取缓存，不会发布。
 
 ## 脚本
 
 | 脚本 | 用途 |
 |---|---|
-| `scripts/add-plugin.sh <git-url> [name]` | 把一个独立的插件仓库添加为 submodule，并写入 `plugins.txt`。 |
-| `scripts/check-submodules.sh` | 检查每个子模块是否干净、已推送、位于分支上，并已列在 `plugins.txt` 中。 |
+| `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
 
-完整的流程、提交约定和子模块边界见 [`AGENTS.md`](AGENTS.md)。
+完整的流程、提交约定和插件边界见 [`AGENTS.md`](AGENTS.md)。

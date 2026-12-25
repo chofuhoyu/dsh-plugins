@@ -1,7 +1,7 @@
 # dsh-cost-meter 配置
 
 `dsh-cost-meter`（费用统计 / Cost）通过 npm 发布，市场源是 `plugins.txt` 中的包名
-`dsh-cost-meter`，不需要 submodule。
+`dsh-cost-meter`，不需要 `plugins/<name>` 目录。
 
 本仓库保存一份可移植配置：
 

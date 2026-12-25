@@ -1,24 +1,21 @@
 # AGENTS.md — dsh-plugins
 
-本仓库（下称 monorepo）是 DSH 插件市场的索引仓库，同时是各插件仓库的开发 Git submodule superproject。
-参与开发的插件仍然是独立的 Git 仓库，以 git submodule 的形式挂在 `plugins/<name>`。
-本仓库不存放插件源码；新插件也不允许直接建成 `plugins/<name>` 的普通目录。只从 npm
-registry 安装的市场条目不需要 submodule。
+本仓库（下称 monorepo）同时是 DSH 插件市场的索引仓库和插件源码仓库。
+参与开发的插件直接放在 `plugins/<name>`，市场索引、脚本和仓库规则都在根目录。
+只从 npm registry 安装的市场条目没有源码目录。
 
 ## 目录与职责
 
 | 路径 | 作用 |
 |---|---|
 | `index.json` | 插件市场索引，由脚本生成，不手工编辑。 |
-| `plugins.txt` | 索引的源列表，每行一个 npm 包名或插件仓库的 HTTPS URL；永远不写本仓库的 URL。 |
+| `plugins.txt` | 索引的源列表，每行一个 npm 包名或 HTTPS URL；Git 源只列本仓库 URL 一次。 |
 | `scripts/build-index.sh` | 用 DSH 的参考生成器重新生成 `index.json`。 |
-| `scripts/check-submodules.sh` | 生成索引前的检查：子模块是否干净、是否已推送、是否都列在 `plugins.txt`。 |
-| `scripts/add-plugin.sh` | 把一个新的独立插件仓库加入为 submodule，并写入 `plugins.txt`。 |
-| `plugins/<name>/` | 插件仓库，代码、测试、tag、README 都在这里。 |
+| `scripts/check-repo.sh` | 生成索引前的检查：Git 状态、`plugins.txt`、插件包清单和仓库结构。 |
+| `plugins/<name>/` | 插件源码、测试、README 和 locale 等；每个目录是一个独立 npm 包。 |
 
-索引安装的是每个插件包或插件仓库，不是本 monorepo。Git 源的 `source.url` 指向
-`plugins.txt` 中的插件仓库，`source.path` 为空；npm 源的 `source.type` 为 `npm`。
-本仓库的 submodule 只服务于开发工作区。
+索引安装的是每个插件包，不是本 monorepo。Git 源的 `source.url` 指向本仓库的 HTTPS URL，
+`source.path` 是 `plugins/<name>`；npm 源的 `source.type` 为 `npm`。
 
 ## 关联项目
 
@@ -29,29 +26,21 @@ registry 安装的市场条目不需要 submodule。
 | `dsh-bark-relay` | `dsh-bark` 的配套后端，有生产环境 | <https://github.com/chofuhoyu/dsh-bark-relay> |
 | `chofuhoyu/server` | `dsh-bark-relay` 的部署仓库 | <https://github.com/chofuhoyu/server> |
 
-关联项目是独立仓库，不在本仓库的 submodule 中。本文其他位置提到关联项目时，以本表为准。
+关联项目是独立仓库，不在本仓库中。本文其他位置提到关联项目时，以本表为准。
 
 ## 准备开发环境
 
-新 clone：
-
 ```sh
-git clone --recurse-submodules git@github.com:chofuhoyu/dsh-plugins.git
+git clone git@github.com:chofuhoyu/dsh-plugins.git
 cd dsh-plugins
-./scripts/check-submodules.sh
+./scripts/check-repo.sh
 ```
 
-已有的 clone：
-
-```sh
-git submodule update --init --recursive
-```
-
-父仓库可以用相对 URL 解析子模块地址：SSH clone 会继续用 SSH，HTTPS clone 会继续用 HTTPS。
+插件源码随仓库一起检出。已有的 clone 直接更新即可。
 
 ## 术语约定
 
-- **合并**：把当前任务的改动合入相关仓库的 `main` 分支。父仓库 `dsh-plugins` 和插件仓库都适用；插件的合并按「发布一个插件」的发布流程完成。
+- **合并**：把当前任务的改动合入相关仓库的 `main` 分支。本仓库和关联项目仓库都适用。
 - **推送**：把本地提交、分支或 tag 推送到 `origin`。
 - **清理**：删除任务创建的 worktree，以及该任务的本地分支和远程分支；不删除 `main` 和已发布的 tag。清理前必须已经按用户的明确要求完成相关改动的合并和推送。
 
@@ -75,59 +64,61 @@ git submodule update --init --recursive
 
 以下为默认流程：用户没有手动开启 worktree 功能（例如在 DSH 中勾选“新建工作树”），也没有显式要求使用 worktree 时，按本节流程开发。用户手动开启 worktree、显式要求使用 worktree，或明确说正在「多线程」「并行开发」、有多个会话同时开发时，改用下一节的 worktree 规则。
 
+在 `plugins/<name>` 直接修改代码和测试，运行该插件自己的检查，然后在本仓库根目录提交：
+
 ```sh
-cd plugins/dsh-bark
-git switch main
+# 以 plugins/dsh-bark 为例
+node plugins/dsh-bark/scripts/check-client.mjs
+node plugins/dsh-bark/scripts/smoke.mjs
 
-# 修改代码，运行该插件自己的检查
-node scripts/check-client.mjs
-node scripts/smoke.mjs
-
-git add <改动的文件>
+git add plugins/dsh-bark/<改动的文件>
 git diff --staged
 git commit -m "[fix] ..."
 ```
 
-提交后停下；只有用户明确要求推送时才继续。推送插件并让父仓库索引跟上：
+提交后停下；只有用户明确要求推送时才继续。用户明确要求推送时，先推送包含插件代码的 `main`，再生成并提交索引：
 
 ```sh
-git push origin main
-
-cd ../..
-./scripts/check-submodules.sh
+git push
+./scripts/check-repo.sh
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
-
-git add plugins/dsh-bark index.json
-git diff --staged
-git commit -m "[meta] Refresh the dsh-bark pin and the index"
+git add index.json
+git commit -m "[index] Refresh the market index"
 git push
 ```
 
-父仓库的提交只记录子模块的 gitlink 和生成的索引。插件代码始终在子模块仓库里提交。
+生成器读取远端默认分支，所以必须先推送 `main`，再运行检查脚本和生成器。`index.json` 只由生成器写入；生成失败时不要提交不完整的索引。
 
 ## 并行开发（DSH worktree 模式）
 
-并行开发时，一个任务使用一个独立会话和它自己的 worktree。通过 DSH 的“新建工作树”从 `dsh-plugins` 工作区创建；DSH 默认把 superproject worktree 放在 `.agents/worktrees/<name>`，并为它新建一个分支。一个并行任务必须有自己独立的 worktree；fork 会话默认继承父会话的工作目录，不能当作独立任务的开头。不要在 `plugins/<name>` 里再建 linked worktree。
+并行开发时，一个任务使用一个独立会话和它自己的 worktree。通过 DSH 的“新建工作树”从 `dsh-plugins` 工作区创建；DSH 默认把仓库 worktree 放在 `.agents/worktrees/<name>`，并为它新建一个分支。一个并行任务必须有自己独立的 worktree；fork 会话默认继承父会话的工作目录，不能当作独立任务的开头。不要在 `plugins/<name>` 里再建 linked worktree。
 
 worktree 的创建与退出都是需要向用户汇报的重要事项。无论 worktree 是用户已经通过 DSH 的“新建工作树”功能创建，还是用户要求你在当前会话中创建，创建、进入、退出或清理时都要向用户说明仓库、worktree 路径、分支，以及是否还有未提交或未合并的改动。
 
-进入 worktree 后先初始化 submodule：
+进入 worktree 后，`plugins/<name>` 就是当前分支里的普通目录。同一需求涉及多个插件时，都在当前 worktree 分支里修改和提交，不需要为插件另建分支。
+
+只在当前 worktree 的分支里修改插件代码和测试；不要切换、拉取或编辑主检出的 `plugins/<name>`，也不要动其他会话的 worktree 及其分支。`node_modules`、未跟踪文件和构建缓存不会在 worktree 之间共享，按项目所需重新安装。
+
+修改并运行插件自己的检查后，在当前分支提交：
 
 ```sh
-git submodule update --init --recursive
+git add plugins/dsh-bark/<改动的文件>
+git diff --staged
+git commit -m "[fix] ..."
 ```
 
-未初始化时 `plugins/<name>` 是空目录，`git submodule status` 以 `-` 开头，这是正常状态；`scripts/check-submodules.sh` 会因此失败。每个 worktree 会得到各插件仓库自己的克隆，`plugins/<name>` 有自己的 HEAD 和 index；网络用于从插件远端获取仓库。父仓库记录的插件提交仍需先推送到插件远端。
-
-对每个要修改的插件，在这个 worktree 的克隆里从远端最新的 `main` 新建与当前 DSH worktree 分支同名的分支：
+完成后，在当前分支同步最新 `main` 并解决冲突：
 
 ```sh
-branch=$(git branch --show-current)
-git -C plugins/dsh-bark fetch origin
-git -C plugins/dsh-bark switch -c "$branch" origin/main
+git fetch origin
+git merge origin/main
 ```
 
-同一需求涉及多个插件时使用相同的分支名（即当前 DSH worktree 的分支名）；同一插件的远端分支同一时间只应由一个任务推进。父仓库 worktree 分支由 DSH 创建；插件分支属于各插件仓库，与父仓库分支同名但相互独立，不要把插件提交放进父仓库的 worktree 分支。插件分支建好后，需要同步时在该分支内 `fetch`/`merge origin/main`；不要再对这个插件运行 `git submodule update`，它会按父仓库记录的提交重新检出并把分支切到 detached HEAD。
+冲突要逐处判断，同时保留 `origin/main` 上其他会话已合并的功能和本功能的改动；不要整文件选择 ours/theirs，不要 reset 或丢弃别人的提交。这里不只是解决 Git 标记的文本冲突：按「术语约定」，还要检查本功能与 `origin/main` 上新增功能在业务逻辑上能否共存，不能共存时先询问用户。解决后重跑相关检查并提交。
+
+**用户明确要求合并推送时，每完成一个功能并合并进 `main`，就发布一个新版本。** 在当前分支按「发布一个插件」为改动的插件更新版本和 `CHANGELOG.md`、提交 `[release]` 版本变更，然后把当前分支合入 `main` 并推送。推送 `main` 后按「发布一个插件」运行检查脚本和生成器，提交并推送索引。`main` 又前进时，重新同步并按最新 `main` 的版本取号；不要对 `main` force push，也不要 rebase 已推送的分支。
+
+只有确认当前分支已按用户的明确要求合并并推送到 `main`、索引已更新并推送，且 worktree 内没有未提交改动后，才清理这个 worktree。手动清理时在主检出执行 `git worktree remove <worktree 路径>`，再运行 `git branch -d <分支>`；有未提交工作时不要使用 `--force`。该任务已推送到 `origin` 的分支也要按术语约定删除。
 
 ### 关联项目的 worktree
 
@@ -145,39 +136,6 @@ git -C <关联项目路径> worktree add ".agents/worktrees/$branch" -b "$branch
 
 只在关联项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除关联项目的 worktree 及其分支；清理前先确认该仓库的改动已经按用户的明确要求合并并推送到 `main`。
 
-只在当前 worktree 的插件分支里改代码和测试；不要切换、拉取或编辑主检出的 `plugins/<name>`，也不要动其他会话的 worktree 及其分支。`node_modules`、未跟踪文件和构建缓存不会在 worktree 之间共享，按项目所需重新安装。
-
-修改并运行该插件自己的检查后，在该分支内提交：
-
-```sh
-git -C plugins/dsh-bark add <改动的文件>
-git -C plugins/dsh-bark diff --staged
-git -C plugins/dsh-bark commit -m "[fix] ..."
-```
-
-完成后，在每个改动过的插件分支里同步最新 `main` 并解决冲突：
-
-```sh
-git -C plugins/dsh-bark fetch origin
-git -C plugins/dsh-bark merge origin/main
-```
-
-冲突要逐处判断，同时保留 `origin/main` 上其他会话已合并的功能和本功能的改动；不要整文件选择 ours/theirs，不要 reset 或丢弃别人的提交。这里不只是解决 Git 标记的文本冲突：按「术语约定」，还要检查本功能与 `origin/main` 上新增功能在业务逻辑上能否共存，不能共存时先询问用户。解决后重跑相关检查并提交。
-
-**用户明确要求合并推送时，每完成一个功能并合并进 main，就发布一个新版本。** 在解决完冲突后的树上读取最新 `package.json` 的 `x.y.z`：默认只把 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。版本号以先成功推送 `main` 的会话为准，后来者要重新读取 main 上的版本，再取下一个 `z`。按「发布一个插件」更新版本和 CHANGELOG、提交 `[release] Bump ...`、创建附注 tag，然后把 main 和 tag 一起原子推送：
-
-```sh
-git -C plugins/dsh-bark push --atomic origin HEAD:main v<x.y.z>
-```
-
-`push` 被拒绝（non-fast-forward 或版本/tag 已被抢先）说明 main 又前进了：重新 `fetch`、`merge origin/main`、跑检查，按最新 main 的版本重新取号并重做本地的发布提交和 tag，再推。还没成功推送的本地 tag 可以删除重打；已推送的 tag 永不移动。不要对 main force push，也不要 rebase 已推送的分支。
-
-发布成功后，在父仓库主检出（`dsh-plugins` 的主工作目录，不是当前 DSH worktree）更新父仓库 `main`：先在该主检出的插件 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main`，再运行 `./scripts/check-submodules.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`，把该插件的 gitlink 和 `index.json` 放进父仓库 `[meta]` 提交并推送。父仓库推送被拒绝就 fetch、合并最新 `origin/main`、重新生成索引再推；如果插件的 main 已经前进，gitlink 跟随它最新的 main，不能回退。插件提交通过各自的 `main` 发布，不经过父 worktree 分支传递；如果任务还修改了父仓库自身文件（例如 `AGENTS.md`、`scripts`、`plugins.txt`），在 worktree 的父仓库分支提交；只有用户明确要求时，才将该分支合入 `dsh-plugins` 的 `main`。合并和推送分别按用户的明确要求执行，互不包含。
-
-只有确认当前任务涉及的插件分支都已合并并发布、父仓库 `main` 的 gitlink 和索引已更新、父 worktree 分支上的父仓库改动已合并，且 worktree 内没有未提交改动后，才清理这个 worktree。初始化过 submodule 的 worktree 在 DSH 归档时会被保留；Git 也会拒绝不带 force 的 `git worktree remove`。手动清理时在父仓库主检出执行 `git worktree remove --force <worktree 路径>`，再运行 `git branch -d <父 worktree 分支>`；不要对还有未提交工作的 worktree 使用 `--force`。该任务已推送到 `origin` 的分支也要按术语约定删除。
-
-DSH 不使用 `extensions.worktreeConfig` 或 `extensions.submodulePathConfig`；不要手动启用它们，也不要在插件克隆里再建 linked worktree。
-
 ## 生产环境
 
 有生产环境的关联项目（见「关联项目」一节），生产部署只能使用已经合并进对应仓库 `main` 的提交。开发按当时适用的流程进行；改动还在任务分支上时，只有用户明确要求合并，才按项目流程合并进 `main`；部署配置的改动也只有在用户明确要求合并后，才合并进部署仓库的 `main`。
@@ -190,91 +148,46 @@ DSH 不使用 `extensions.worktreeConfig` 或 `extensions.submodulePathConfig`�
 
 ## 发布一个插件
 
-用户明确要求发布时，每完成一个功能并合并到 main 就发一版。版本号默认只把最后一位 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
+用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
-1. 在子模块里修改 `package.json` 的 `version`；有 CHANGELOG 的仓库同步更新。
+1. 在 `plugins/<name>/package.json` 修改 `version`；有 `CHANGELOG.md` 的插件同步更新。
 2. 提交版本变更，主题用 `[release] Bump <name> to <version>`。
-3. 在该提交上创建附注 tag `v<version>`，并推送分支和 tag：
+3. 推送 `main`。
+4. 运行 `./scripts/check-repo.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`。
+5. 把重新生成的 `index.json` 单独提交，例如 `[index] Refresh the market index`，然后推送 `main`。
 
-   ```sh
-   git tag -a v0.1.6 -m v0.1.6
-   git push origin main v0.1.6
-   ```
+本仓库不创建发布 tag；索引按默认分支的当前版本枚举。生成器读远端默认分支，所以推送版本提交之后再生成索引。`index.json` 的 `source.commit` 通常指向这次的版本提交，而不是紧接着的索引提交；不要手工修改它。
 
-4. 确认 tag 指向声明该版本的提交，且 `package.json` 的版本与 tag 一致。
-5. 回到父仓库主检出，运行 `./scripts/check-submodules.sh`，再运行 `./scripts/build-index.sh`。
-6. 把子模块 gitlink 和 `index.json` 放在同一个父仓库提交里：
+同一个会话里发布多个插件时，分别提交每个插件的 `[release]` 版本变更，推送 `main` 后统一生成一次索引，把 `index.json` 提交并推送。
 
-   ```sh
-   git add plugins/dsh-bark index.json
-   git commit -m "[meta] Pin dsh-bark 0.1.6 and refresh the index"
-   git push
-   ```
-
-已发布的 tag 永不移动、永不删除；版本写错就发新版本。市场索引按 tag 和默认分支的当前版本
-枚举，没有 tag 的旧版本会在下一次发版后从索引里消失。
-
-同一个会话里发布多个插件时，分别在各自子模块里提交、打 tag、推送，最后统一生成一次索引，
-把全部 gitlink 和 `index.json` 放进一个父仓库提交。
+版本提交推送被拒绝（`main` 又前进了）时，重新 fetch、合并最新 `origin/main`，读取最新版本重新取号，重新提交版本变更；索引提交推送被拒绝时，重新 fetch、合并并重新生成索引再提交。不要对 `main` force push，也不要 rebase 已推送的分支。
 
 ## 新增一个插件
 
-参与本仓库 submodule 开发的新插件必须是独立仓库，而不是本仓库里的普通目录。
+参与本仓库开发的插件直接放在 `plugins/<name>`，作为本仓库的普通目录维护，不新建独立仓库。
 
-1. 在 GitHub 新建一个独立仓库，放 `package.json`、`cordis.patch.yml`、README、图标、
-   locale 和测试；`package.json` 必须声明 `dsh.bundle`。
-2. 在该仓库发布第一个版本并推送 `v<version>` tag。
-3. 回到本仓库，添加 submodule 和索引源：
-
-   ```sh
-   ./scripts/add-plugin.sh ../dsh-new-plugin.git
-   ```
-
-   脚本会：
-   - 在 `plugins/dsh-new-plugin` 添加 submodule；
-   - 把该仓库的 HTTPS URL 追加到 `plugins.txt`；
-   - 检查它确实是一个 `dsh.bundle` 包；
-   - 不自动提交。
-
-4. 检查并生成索引：
-
-   ```sh
-   ./scripts/check-submodules.sh
-   DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
-   ```
-
-5. 提交父仓库：
-
-   ```sh
-   git add .gitmodules plugins/dsh-new-plugin plugins.txt index.json
-   git diff --staged
-   git commit -m "[meta] Add dsh-new-plugin to the market"
-   git push
-   ```
-
-如果新仓库不在同一个 GitHub owner 下，不要用相对地址（它会按本仓库的 owner 解析）；
-直接传 HTTPS 或 GitHub SSH URL 即可，或者手工确认 `plugins.txt` 里的 URL。
+1. 创建 `plugins/<name>/`，放 `package.json`、`cordis.patch.yml`、README、图标、locale 和测试。`package.json` 必须声明 `dsh.bundle.patch`，有 `name`、`version`，不设 `"private": true`，并带指向本仓库的 `repository` 和 `directory`。
+2. 在根仓库提交这些文件；生成器会自动在 `plugins/*` 中发现这个 bundle 包，不需要修改 `plugins.txt` 来添加单个插件仓库。
+3. 发布时按「发布一个插件」更新版本并生成索引。
 
 ### 仅从 npm 安装的插件
 
-只从 npm registry 安装、不参与本仓库开发的插件，直接在 `plugins.txt` 追加 npm 包名并
-重新生成 `index.json`，不需要 submodule 或 `.gitmodules` 条目。包必须已发布、不是
-private 或 deprecated，并在 `package.json` 声明 `dsh.bundle.patch`。
+只从 npm registry 安装、不参与本仓库源码开发的插件，直接在 `plugins.txt` 追加 npm 包名并重新生成 `index.json`，不需要 `plugins/<name>` 目录。包必须已发布、不是 private 或 deprecated，并在 `package.json` 声明 `dsh.bundle.patch`。
 
-生成器默认读取 `https://registry.npmjs.org/`；其他 registry 需要用 `--registry <url>`
-指定。当前 `scripts/build-index.sh` 使用默认 registry，要长期维护其他 registry 的包，
-需要先让脚本透传该参数。
+生成器默认读取 `https://registry.npmjs.org/`；其他 registry 需要用 `--registry <url>` 指定。当前 `scripts/build-index.sh` 使用默认 registry，要长期维护其他 registry 的包，需要先让脚本透传该参数。
 
 ## 脚本
 
-### `scripts/check-submodules.sh`
+### `scripts/check-repo.sh`
 
-在生成索引前运行。它会逐个 fetch 子模块的 `origin`，检查：
+在生成索引前运行。它会先 fetch `origin`，然后检查：
 
-- 工作区是否有未提交的改动；
-- 当前分支是否有未推送的提交；
-- 是否处于 detached HEAD；
-- `plugins.txt` 是否包含这个插件仓库。
+- `.gitmodules` 不存在，仓库中没有 Git 子模块条目；
+- 插件目录里没有自己的 `.git`；
+- 当前在分支上，配置了 upstream，且没有未推送的提交；
+- 工作区没有未提交的改动；
+- `plugins.txt` 恰好包含本仓库的 HTTPS URL 一次，没有其他 Git 仓库 URL；
+- 所有 `plugins/*/package.json` 都有唯一的包名和非空版本，不是 private，并声明了 `dsh.bundle.patch`。
 
 任何一项失败都会以非零状态退出。不要绕过它去生成索引。
 
@@ -284,38 +197,22 @@ private 或 deprecated，并在 `package.json` 声明 `dsh.bundle.patch`。
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 ```
 
-`DSH_REPO` 指向 DeepSeek Harness 源码 checkout，生成器不在 npm 包里。脚本读取
-`plugins.txt`，写入 `index.json`。`index.json` 是生成物，不手工编辑；提交前看一遍 diff。
+`DSH_REPO` 指向 DeepSeek Harness 源码 checkout，生成器不在 npm 包里。脚本读取 `plugins.txt`，写入 `index.json`。`index.json` 是生成物，不手工编辑；提交前看一遍 diff。
 
-生成器读的是远端默认分支和 tag，所以必须先把子模块提交和 tag 推到远端，再生成索引。
-
-### `scripts/add-plugin.sh`
-
-```sh
-./scripts/add-plugin.sh <git-url> [name]
-```
-
-`name` 省略时取仓库名的最后一段（去掉 `.git`）。支持 HTTPS、GitHub SSH 和相对地址；
-相对地址按本仓库 origin 的 owner 解析，GitHub SSH 地址保留它自己的 owner，两者都会转换成
-HTTPS 写入 `plugins.txt`，因为 Git 源在索引中必须使用 HTTPS URL。
+生成器读的是远端默认分支和 tag，所以必须先把包含插件代码的 `main` 推送到远端，再生成索引。本仓库不创建发布 tag；生成器把默认分支 HEAD 当作每个包的当前发布提交，任何一次推送后重新生成索引，未改动的插件也会把 `source.commit` 和 `publishTimestamp` 更新到该 HEAD。
 
 ## 提交规则
 
 - 提交信息主题行：`[scope] English imperative sentence`，正文说明改了什么、为什么改。
-- 父仓库常用 scope：`[meta]` 子模块 pin 和布局，`[index]` 只改索引，`[docs]` 文档，
-  `[scripts]` 工具脚本。
-- 插件仓库自己的提交沿用该仓库的习惯；发布提交用 `[release] Bump ...`。
+- 常用 scope：`[meta]` 仓库布局与插件元数据，`[index]` 只改索引，`[docs]` 文档，`[scripts]` 工具脚本；插件代码沿用 `[fix]`、`[feat]`、`[docs]` 等插件习惯，发布提交用 `[release] Bump <name> to <version>`。
 - `git add` 和 `git commit` 分开执行，提交前看 `git diff --staged`；不要 `git commit -a`。
-- 用户明确要求推送时，先提交并推送子模块，再提交父仓库的 gitlink；父仓库不能记录远端不存在的 SHA。
+- 用户明确要求推送时，先推送包含插件代码和版本变更的 `main`，再生成并提交索引；不要手工编辑 `index.json`。
 - 不要用 `git add -f` 绕过 `.gitignore`。
-- 旧仓库和旧 tag 不删除；插件迁移或归档时保留历史，旧安装 spec 仍然可用。
+- 旧插件仓库和旧 tag 保留作历史归档，不删除；新版本只在本仓库发布。
 
-## 子模块的边界
+## 插件的边界
 
-- `git grep`、`git log -S` 在父仓库不会进入子模块；用
-  `git submodule foreach 'git grep ...'`，或在对应子模块里执行。
-- 父仓库的 `git status` 会显示 `modified: plugins/<name> (new commits)`，这是正常的
-  gitlink 变化，不是插件文件被父仓库跟踪。
-- `git clone` 不带 `--recurse-submodules` 只会得到空的 `plugins/<name>` 目录。
-- 父仓库 pin 的是开发快照，索引 `source.commit` 是发布提交；两者可以不同。子模块在 tag
-  之后又有文档提交时，父 pin 会比索引里的发布提交更新，这是预期行为。
+- `plugins/<name>` 是独立 npm 包，保留自己的 `package.json`、`package-lock.json` 和 npm 开发方式；不引入 npm/pnpm workspace，也不把锁文件迁到 workspace。
+- 插件目录随本仓库一起跟踪，`node_modules`、构建缓存和其他被忽略文件不提交。
+- 市场按 `source.url` 加 `source.path` 安装每个插件；根仓库本身不是安装对象。
+- 插件可以脱离本仓库单独从目录安装；不要引入 `workspace:` 运行时依赖。
