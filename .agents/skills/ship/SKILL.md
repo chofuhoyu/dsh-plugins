@@ -1,6 +1,6 @@
 ---
 name: ship
-description: 用户调用 /ship 时，交付当前任务并清理本任务的 worktree 和分支。交付包括合并并推送 main、发布插件与索引、按需构建并推送生产镜像。
+description: 用户调用 /ship 时，交付当前任务并清理本任务的 worktree 和分支。交付包括先把任务分支合入本地 main 再从主检出推送 main、发布插件与索引、按需构建并推送生产镜像。
 disable-model-invocation: true
 user-invocable: true
 ---
@@ -8,6 +8,8 @@ user-invocable: true
 # /ship：交付并清理
 
 仅由用户显式调用。用户调用 `/ship`，表示授权你为**当前任务**完成交付，并在交付成功后清理本任务的 worktree 和分支。
+
+交付以本地 `main` 为集成分支：先在主检出的本地 `main` 合入任务分支，再从主检出把本地 `main` 推送到 `origin/main`。不要从任务 worktree 直接把任务分支推到远端 `main`。
 
 开始前完整阅读并按顺序执行：
 
