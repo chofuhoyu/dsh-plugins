@@ -221,15 +221,16 @@ window.__ModuleLoader__.load({
       actualModelLabel: '当前使用',
       scheduledTargetLabel: '排班当前目标',
       manualOverrideNote: '你在模型选择器里手动选择了非排班模型。这个选择只对当前会话、当前时段生效，是一次性的临时覆盖；下次排班切换或新建会话时会恢复自动排班。',
-      pinnedOverrideNote: '此模型由本会话专用设置固定，跨时段保留；其他会话仍按排班。',
+      pinnedOverrideNote: '此模型已在本会话固定；之后在本会话里换模型也会继续固定到新模型，跨时段保留。其他会话仍按排班。',
       restoreSchedule: '立即恢复排班',
       restoreScheduleSuccess: '已恢复自动排班',
       popupNext: '下次切换：{at}',
       popupFullRules: '修改时段或模型：设置 → 模型排班',
       useSession: '仅本会话使用',
-      sessionPinNote: '只修改当前会话并固定到所选模型；到点不会自动切换，其他会话不受影响。',
-      sessionPinFollowNote: '选回排班当前目标即可恢复跟随排班。',
-      sessionPinSuccess: '已仅对本会话生效',
+      sessionPinNote: '固定当前会话正在使用的模型；到点不会自动切换，其他会话不受影响。',
+      sessionPinFollowNote: '之后在本会话里换模型，也会继续使用你换上的模型。点「立即恢复排班」可恢复跟随排班。',
+      sessionPinSuccess: '已在本会话固定当前模型',
+      sessionPinUnavailable: '当前会话没有正在使用的模型，无法固定。',
       popupOffNote: '自动切换已关闭，可在「设置 → 模型排班」中启用。',
       pauseSuccess: '已暂停自动切换',
       resumeSuccess: '已恢复自动切换',
@@ -447,15 +448,16 @@ window.__ModuleLoader__.load({
       actualModelLabel: 'Currently using',
       scheduledTargetLabel: 'Current scheduled target',
       manualOverrideNote: 'You chose a non-scheduled model in the model selector. This is a one-off override for this session only in the current window; the next scheduled switch or a new session returns to the schedule.',
-      pinnedOverrideNote: 'This model is pinned for this session across schedule windows. Other sessions still follow the schedule.',
+      pinnedOverrideNote: 'This model is pinned for this session. If you change models in this session later, the new model becomes the pinned one and stays across schedule windows. Other sessions still follow the schedule.',
       restoreSchedule: 'Return to schedule now',
       restoreScheduleSuccess: 'Returned to the automatic schedule',
       popupNext: 'Next switch: {at}',
       popupFullRules: 'Edit windows or models: Settings → Model shift',
       useSession: 'Use for this session only',
-      sessionPinNote: 'Changes only this session and pins it to the chosen model. It will not auto-switch at boundaries, and other sessions are unaffected.',
-      sessionPinFollowNote: 'Choose the current scheduled target to follow the schedule again.',
-      sessionPinSuccess: 'Applied to this session only',
+      sessionPinNote: 'Pins the model this session is currently using. It will not auto-switch at boundaries, and other sessions are unaffected.',
+      sessionPinFollowNote: 'If you change models in this session later, the new model stays in use too. Choose “Return to schedule now” to follow the schedule again.',
+      sessionPinSuccess: 'Pinned the model currently in use to this session',
+      sessionPinUnavailable: 'This session has no model in use to pin.',
       popupOffNote: 'Automation is off. Enable it in Settings → Model shift.',
       pauseSuccess: 'Automation paused',
       resumeSuccess: 'Automation resumed',
@@ -846,6 +848,13 @@ window.__ModuleLoader__.load({
 .ms-btn-ghost { background:transparent; }
 .ms-btn-danger { color:var(--dsw-alias-state-error-primary); }
 .ms-btn-danger:hover:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent); }
+.ms-btn-lg { height:42px; padding:0 18px; border-radius:var(--dsw-radius-md); font-size:14px; line-height:22px; font-weight:600; }
+.ms-btn-pause { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 55%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 16%, transparent); color:var(--dsw-alias-state-error-primary); }
+.ms-btn-pause:hover:not(:disabled) { border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 72%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 24%, transparent); }
+.ms-btn-pause:active:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 30%, transparent); }
+.ms-btn-resume { border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 55%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); color:var(--ms-success-ink); }
+.ms-btn-resume:hover:not(:disabled) { border-color:color-mix(in srgb, var(--dsw-alias-state-success-primary) 72%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 22%, transparent); }
+.ms-btn-resume:active:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 28%, transparent); }
 .ms-btn-sm { height:32px; padding:0 11px; border-radius:var(--dsw-radius-sm); font-size:13px; line-height:20px; }
 .ms-btn-xs { height:28px; padding:0 9px; border-radius:var(--dsw-radius-sm); font-size:12px; line-height:18px; }
 .ms-btn-icon { display:inline-flex; flex:none; align-items:center; justify-content:center; }
@@ -1024,9 +1033,18 @@ window.__ModuleLoader__.load({
 .ms-badge:hover { background:color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); color:var(--dsw-alias-label-primary); }
 .ms-badge:focus-visible { outline:2px solid var(--dsw-alias-brand-primary); outline-offset:2px; }
 .ms-badge-dot { flex:none; width:6px; height:6px; border-radius:50%; background:var(--dsw-alias-state-idle-primary); }
+.ms-badge[data-state="on"] { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent); color:var(--ms-success-ink); }
+.ms-badge[data-state="on"]:hover { background:color-mix(in srgb, var(--dsw-alias-state-success-primary) 19%, transparent); color:var(--ms-success-ink); }
 .ms-badge[data-state="on"] .ms-badge-dot { background:var(--dsw-alias-state-success-primary); }
-.ms-badge[data-state="paused"] .ms-badge-dot { background:var(--dsw-alias-state-warn-primary); }
+.ms-badge[data-state="on"] .ms-badge-caret { color:currentColor; }
+.ms-badge[data-state="paused"] { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent); color:var(--dsw-alias-state-error-primary); }
+.ms-badge[data-state="paused"]:hover { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 21%, transparent); color:var(--dsw-alias-state-error-primary); }
+.ms-badge[data-state="paused"] .ms-badge-dot { background:var(--dsw-alias-state-error-primary); }
+.ms-badge[data-state="paused"] .ms-badge-caret { color:currentColor; }
+.ms-badge[data-state="error"] { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent); color:var(--dsw-alias-state-error-primary); }
+.ms-badge[data-state="error"]:hover { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 19%, transparent); color:var(--dsw-alias-state-error-primary); }
 .ms-badge[data-state="error"] .ms-badge-dot { background:var(--dsw-alias-state-error-primary); }
+.ms-badge[data-state="error"] .ms-badge-caret { color:currentColor; }
 .ms-badge[data-state="manual"], .ms-badge[data-state="pinned"] { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent); color:var(--ms-warn-ink); }
 .ms-badge[data-state="manual"]:hover, .ms-badge[data-state="pinned"]:hover { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 20%, transparent); color:var(--ms-warn-ink); }
 .ms-badge[data-state="manual"] .ms-badge-dot, .ms-badge[data-state="pinned"] .ms-badge-dot { background:var(--dsw-alias-state-warn-primary); }
@@ -1053,6 +1071,7 @@ window.__ModuleLoader__.load({
 .ms-pop-override-actions { display:flex; align-items:center; gap:8px; margin-top:6px; }
 .ms-pop-note { margin:0; font-size:11px; line-height:17px; color:var(--dsw-alias-label-secondary); }
 .ms-pop-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.ms-pop-controls .ms-btn-pause, .ms-pop-controls .ms-btn-resume { width:100%; }
 .ms-pop-divider { height:.5px; background:var(--dsw-alias-border-l2); }
 .ms-pop-section { display:flex; flex-direction:column; gap:8px; }
 .ms-pop-section-title { margin:0; font-size:12px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-primary); }
@@ -1508,7 +1527,7 @@ window.__ModuleLoader__.load({
       const t = useT()
       const savedState = !status.enabled ? 'off' : status.paused ? 'paused' : 'on'
       const stateLabel = savedState === 'on' ? t('scheduleOn') : savedState === 'paused' ? t('schedulePaused') : t('scheduleOff')
-      const stateTag = savedState === 'on' ? 'ms-tag-active' : savedState === 'paused' ? 'ms-tag-warn' : 'ms-tag-neutral'
+      const stateTag = savedState === 'on' ? 'ms-tag-active' : savedState === 'paused' ? 'ms-tag-danger' : 'ms-tag-neutral'
       const running = savedState === 'on'
       const current = status.current
       const official = DeepSeekMeta(status, t)
@@ -1554,12 +1573,12 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ms-overview-actions' },
             status.enabled ? h('button', {
               type: 'button',
-              className: 'ms-btn ms-btn-secondary ms-btn-sm',
+              className: `ms-btn ms-btn-lg ${status.paused ? 'ms-btn-resume' : 'ms-btn-pause'}`,
               disabled: Boolean(busy || dirty),
               title: dirty ? t('resumeDisabledDirty') : undefined,
               onClick: onPauseToggle,
             },
-              h('span', { className: 'ms-btn-icon' }, h(Icon, { name: status.paused ? 'play' : 'pause', size: 14 })),
+              h('span', { className: 'ms-btn-icon' }, h(Icon, { name: status.paused ? 'play' : 'pause', size: 16 })),
               busy === 'pause' ? t('working') : status.paused ? t('resumeAuto') : t('pauseAuto')) : null,
             running ? h('button', {
               type: 'button',
@@ -2131,8 +2150,6 @@ window.__ModuleLoader__.load({
         ? props.useProjection('modelSelection')
         : undefined
       const [open, setOpen] = useState(false)
-      const [provider, setProvider] = useState('')
-      const [model, setModel] = useState('')
       const [busy, setBusy] = useState(null)
       const [message, setMessage] = useState(null)
       const [failure, setFailure] = useState(null)
@@ -2154,10 +2171,11 @@ window.__ModuleLoader__.load({
         : current ? selectionKeyOf(current) : ''
       const active = Boolean(status && status.enabled && !status.paused && scheduledKey)
       let override = null
-      if (active && actualKey && actualKey !== scheduledKey) {
+      if (active && actualKey) {
         const pinnedConfirmed = Boolean(sessionInfo && sessionInfo.mode === 'pinned'
           && selectionKeyOf(sessionInfo.current) === actualKey)
-        override = pinnedConfirmed ? 'pinned' : 'manual'
+        if (pinnedConfirmed) override = 'pinned'
+        else if (actualKey !== scheduledKey) override = 'manual'
       }
       const actualName = actualSelection
         ? modelLabelOf(catalog, actualSelection) || `${actualSelection.provider} / ${actualSelection.model}`
@@ -2176,23 +2194,6 @@ window.__ModuleLoader__.load({
       const openPanel = () => {
         setMessage(null)
         setFailure(null)
-        if (status) {
-          const currentValid = Boolean(status.current && targetInCatalog(status.current, catalog))
-          const suggestion = status.current && !currentValid ? suggestTargetFor(status.current, catalog) : null
-          const firstProvider = suggestion
-            ? suggestion.provider
-            : catalog[0] && catalog[0].provider
-              ? catalog[0].provider
-              : currentValid ? status.current.provider : ''
-          const nextProvider = currentValid ? status.current.provider : firstProvider
-          const nextModel = currentValid
-            ? status.current.model
-            : suggestion && suggestion.provider === nextProvider
-              ? suggestion.model
-              : firstModelOf(catalog, nextProvider)
-          setProvider(nextProvider || '')
-          setModel(nextModel || '')
-        }
         setOpen(true)
         refresh()
       }
@@ -2245,15 +2246,14 @@ window.__ModuleLoader__.load({
         }
       }, [open])
 
-      const applySession = async () => {
+      const pinCurrent = async () => {
         setBusy('session')
         setFailure(null)
         setMessage(null)
         try {
           if (!props || !props.sessionId) throw new Error(t('missingSession'))
-          if (!provider || !model) throw new Error(t('chooseProviderModel'))
-          if (!targetInCatalog({ provider, model }, catalog)) throw new Error(t('chooseAvailable'))
-          const data = await call('POST', 'select', { sessionId: String(props.sessionId), provider, model }, t)
+          if (!actualSelection) throw new Error(t('sessionPinUnavailable'))
+          const data = await call('POST', 'pin', { sessionId: String(props.sessionId) }, t)
           if (data && data.schedule) setStatus(data)
           else await refresh()
           setMessage(t('sessionPinSuccess'))
@@ -2376,37 +2376,28 @@ window.__ModuleLoader__.load({
             status.enabled ? h('div', { className: 'ms-pop-controls' },
               h('button', {
                 type: 'button',
-                className: 'ms-btn ms-btn-secondary ms-btn-sm',
+                className: `ms-btn ms-btn-lg ${status.paused ? 'ms-btn-resume' : 'ms-btn-pause'}`,
                 disabled: Boolean(busy),
                 onClick: togglePause,
               },
-                h('span', { className: 'ms-btn-icon' }, h(Icon, { name: status.paused ? 'play' : 'pause', size: 14 })),
+                h('span', { className: 'ms-btn-icon' }, h(Icon, { name: status.paused ? 'play' : 'pause', size: 16 })),
                 busy === 'pause' ? t('working') : status.paused ? t('resumeAuto') : t('pauseAuto'))) : null,
             h('div', { className: 'ms-pop-divider' }),
             h('section', { className: 'ms-pop-section' },
               h('h3', { className: 'ms-pop-section-title' }, t('useSession')),
               h('p', { className: 'ms-pop-note' }, t('sessionPinNote')),
               h('p', { className: 'ms-pop-note' }, t('sessionPinFollowNote')),
-              h('div', { className: 'ms-pop-form' },
-                h(ProviderSelect, {
-                  value: provider,
-                  catalog,
-                  onChange: (nextProvider) => {
-                    setProvider(nextProvider)
-                    setModel(firstModelOf(catalog, nextProvider))
-                  },
-                }),
-                h(ModelSelect, {
-                  provider,
-                  value: model,
-                  catalog,
-                  onChange: (nextModel) => setModel(nextModel),
-                })),
+              actualSelection
+                ? h('div', { className: 'ms-pop-current' },
+                    h('span', { className: 'ms-focus-label' }, t('actualModelLabel')),
+                    h('p', { className: 'ms-pop-current-name' }, actualName),
+                    h('p', { className: 'ms-pop-current-target ms-mono' }, `${actualSelection.provider} / ${actualSelection.model}`))
+                : h('p', { className: 'ms-pop-note' }, t('sessionPinUnavailable')),
               h('button', {
                 type: 'button',
                 className: 'ms-btn ms-btn-primary ms-btn-sm',
-                disabled: Boolean(busy) || !provider || !model || !targetInCatalog({ provider, model }, catalog),
-                onClick: applySession,
+                disabled: Boolean(busy) || !actualSelection,
+                onClick: pinCurrent,
               }, busy === 'session' ? t('working') : t('useSession'))),
             message ? h('div', { className: 'ms-pop-message', role: 'status' }, h(Icon, { name: 'check', size: 14 }), message) : null,
             failure ? h('div', { className: 'ms-pop-error', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', null, failure)) : null,
@@ -2430,7 +2421,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'ms-pop-heading' },
             h('h2', { className: 'ms-pop-title' }, t('nav')),
             h('div', { className: 'ms-pop-state' },
-              h('span', { className: `ms-tag ${savedState === 'on' ? 'ms-tag-active' : savedState === 'paused' ? 'ms-tag-warn' : 'ms-tag-neutral'}` },
+              h('span', { className: `ms-tag ${savedState === 'on' ? 'ms-tag-active' : savedState === 'paused' ? 'ms-tag-danger' : 'ms-tag-neutral'}` },
                 h('span', { className: 'ms-dot', 'aria-hidden': 'true' }),
                 !status ? t('loadingShort') : savedState === 'on' ? t('scheduleOn') : savedState === 'paused' ? t('schedulePaused') : t('scheduleOff')),
               official ? h('span', null, `${official.period === 'peak' ? t('deepseekPeak') : t('deepseekOffpeak')}`) : null)),

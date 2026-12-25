@@ -113,3 +113,45 @@ test('model selectors never re-add a provider or model that the probe excluded',
   assert.equal(targetInCatalog({ provider: 'volcengine', model: 'deepseek-v4.1-flash' }, []), false)
   assert.equal(targetInCatalog({ provider: '', model: '' }, []), true)
 })
+
+test('session pin copy and request target the model currently in use', () => {
+  let dictionaries
+  const { exports } = loadClient()
+  exports.apply({
+    locale: {
+      register(_ns, dicts) { dictionaries = dicts; return () => {} },
+      bind() { return (key) => dictionaries.zh[key] || key },
+    },
+    slots: { inject(_name, callback) { callback() }, register() {} },
+    effect(fn) { fn() },
+  })
+  assert.match(dictionaries.zh.sessionPinNote, /正在使用的模型/)
+  assert.match(dictionaries.en.sessionPinNote, /currently using/)
+  assert.match(dictionaries.zh.pinnedOverrideNote, /换模型/)
+  assert.match(dictionaries.en.pinnedOverrideNote, /change models/)
+  assert.ok(dictionaries.zh.sessionPinUnavailable)
+  assert.ok(dictionaries.en.sessionPinUnavailable)
+
+  const source = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  assert.match(source, /call\('POST', 'pin', \{ sessionId: String\(props\.sessionId\) \}/)
+  // The quick panel pins the session's actual selection; only the settings
+  // rule editor and the explicit restore action still choose a model.
+  assert.equal(source.match(/h\(ProviderSelect, \{/g)?.length, 2)
+  assert.equal(source.match(/call\('POST', 'select', \{/g)?.length, 1)
+})
+
+test('quick-panel state colors are red for pause, yellow for overrides, green for normal scheduling', () => {
+  const source = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  const rule = (selector) => {
+    const line = source.split('\n').find((row) => row.startsWith(selector) && row.includes('{'))
+    assert.ok(line, `missing CSS rule: ${selector}`)
+    return line
+  }
+  assert.match(rule('.ms-btn-pause '), /state-error-primary/)
+  assert.match(rule('.ms-btn-resume '), /state-success-primary/)
+  assert.match(rule('.ms-btn-lg '), /height:42px/)
+  assert.match(rule('.ms-badge[data-state="on"] '), /state-success-primary/)
+  assert.match(rule('.ms-badge[data-state="paused"] '), /state-error-primary/)
+  assert.match(rule('.ms-badge[data-state="manual"], .ms-badge[data-state="pinned"] '), /state-warn-primary/)
+  assert.match(source, /ms-tag-active' : savedState === 'paused' \? 'ms-tag-danger'/)
+})

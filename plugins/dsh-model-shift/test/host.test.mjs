@@ -643,6 +643,124 @@ test('plugin panel pins are explicit, session-only, and do not rewrite the defau
   }
 })
 
+function twoRuleSchedule(first, second) {
+  const schedule = alwaysSchedule(first.provider, first.model)
+  schedule.rules.push({
+    id: 'second', label: 'Second', enabled: true, timeMode: 'custom',
+    days: [0, 1, 2, 3, 4, 5, 6], windows: [{ start: '00:00', end: '23:59' }],
+    provider: second.provider, model: second.model, fallbacks: [],
+  })
+  return schedule
+}
+
+test('a quick-panel pin captures the model actually in use and follows later changes in that session', async () => {
+  const agent = makeAgent('main', { provider: 'deepseek-account', model: 'deepseek-pro' })
+  const harness = createHarness({
+    agents: [agent],
+    providers: providersWithAccount,
+    defaultSelection: { provider: 'deepseek-account', model: 'deepseek-flash' },
+  })
+  const sessionStatus = async () => (await harness.request('GET', '/plugins/dsh-model-shift/__ms/status?sessionId=main')).json.session
+  try {
+    const schedule = twoRuleSchedule(
+      { provider: 'deepseek-account', model: 'deepseek-flash' },
+      { provider: 'deepseek-official', model: 'deepseek-flash' },
+    )
+    await harness.configure(schedule)
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-account', model: 'deepseek-flash' })
+
+    // The user picks another model in DSH's native selector, then pins the
+    // session from the plugin panel. The pin is that model, not the slot target.
+    await harness.selectFromUI(agent, { provider: 'deepseek-account', model: 'deepseek-pro' })
+    assert.equal((await sessionStatus()).mode, 'manual')
+    const selections = agent.selected.length
+    const saves = harness.defaultModel.saves.length
+    const probes = harness.calls.resolveModelInfo.length
+    const pinned = await harness.request('POST', '/plugins/dsh-model-shift/__ms/pin', { sessionId: 'main' })
+    assert.equal(pinned.status, 200)
+    assert.equal(pinned.json.session.mode, 'pinned')
+    assert.deepEqual(pinned.json.session.current, { provider: 'deepseek-account', model: 'deepseek-pro' })
+    assert.equal(agent.selected.length, selections, 'pinning records the current model instead of selecting another')
+    assert.equal(harness.defaultModel.saves.length, saves, 'pinning never rewrites the profile default')
+    assert.equal(harness.calls.resolveModelInfo.length, probes, 'pinning the current route needs no probe')
+
+    // Crossing a slot boundary keeps the session on the model the user was using.
+    let applied = await harness.request('POST', '/plugins/dsh-model-shift/__ms/apply', { ruleId: 'second', sessionId: 'main' })
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-account', model: 'deepseek-pro' })
+    assert.equal(applied.json.session.mode, 'pinned')
+
+    // Switching models inside the pinned session moves the pin to the new model.
+    await harness.selectFromUI(agent, { provider: 'deepseek-official', model: 'deepseek-pro' })
+    let status = await sessionStatus()
+    assert.equal(status.mode, 'pinned')
+    assert.deepEqual(status.current, { provider: 'deepseek-official', model: 'deepseek-pro' })
+    applied = await harness.request('POST', '/plugins/dsh-model-shift/__ms/apply', { ruleId: 'always' })
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-official', model: 'deepseek-pro' })
+    status = await sessionStatus()
+    assert.equal(status.mode, 'pinned')
+
+    // Pause keeps the pin but hides it behind the paused state.
+    await harness.pause(true)
+    assert.equal((await sessionStatus()).mode, null)
+    await harness.pause(false)
+    assert.equal((await sessionStatus()).mode, 'pinned')
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-official', model: 'deepseek-pro' })
+
+    // Choosing the scheduled target again returns to normal scheduling.
+    await harness.selectFromUI(agent, { provider: 'deepseek-account', model: 'deepseek-flash' })
+    status = await sessionStatus()
+    assert.equal(status.mode, null)
+    applied = await harness.request('POST', '/plugins/dsh-model-shift/__ms/apply', { ruleId: 'second' })
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-official', model: 'deepseek-flash' })
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('pinning a session that already uses the scheduled model still protects it at the next boundary', async () => {
+  const agent = makeAgent('main', { provider: 'deepseek-account', model: 'deepseek-flash' })
+  const harness = createHarness({
+    agents: [agent],
+    providers: providersWithAccount,
+    defaultSelection: { provider: 'deepseek-account', model: 'deepseek-flash' },
+  })
+  try {
+    await harness.configure(twoRuleSchedule(
+      { provider: 'deepseek-account', model: 'deepseek-flash' },
+      { provider: 'backup', model: 'backup-flash' },
+    ))
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-account', model: 'deepseek-flash' })
+
+    // This pin equals the current target, yet it must be recorded and shown.
+    const pinned = await harness.request('POST', '/plugins/dsh-model-shift/__ms/pin', { sessionId: 'main' })
+    assert.equal(pinned.status, 200)
+    assert.equal(pinned.json.session.mode, 'pinned')
+    assert.deepEqual(pinned.json.session.current, { provider: 'deepseek-account', model: 'deepseek-flash' })
+
+    // At the next slot the schedule would move to backup; the pin wins.
+    const applied = await harness.request('POST', '/plugins/dsh-model-shift/__ms/apply', { ruleId: 'second', sessionId: 'main' })
+    assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-account', model: 'deepseek-flash' })
+    assert.equal(applied.json.session.mode, 'pinned')
+    const skipped = applied.json.lastApply.sessions.find((row) => row.id === 'main')
+    assert.equal(skipped.ok, false)
+    assert.match(skipped.reason, /钉住/)
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('quick-panel pin validates the session before recording it', async () => {
+  const harness = createHarness({ providers: providersWithAccount })
+  try {
+    const missing = await harness.request('POST', '/plugins/dsh-model-shift/__ms/pin', {})
+    assert.equal(missing.status, 400)
+    const unknown = await harness.request('POST', '/plugins/dsh-model-shift/__ms/pin', { sessionId: 'nope' })
+    assert.equal(unknown.status, 404)
+  } finally {
+    await harness.cleanup()
+  }
+})
+
 test('startup repairs an active schedule whose stored default still uses the API-key route', async () => {
   const harness = createHarness({
     providers: providersWithAccount,

@@ -346,9 +346,10 @@ export function apply(ctx) {
     const currentKey = current && current.provider && current.model ? ruleKey(current) : null
     const targetKey = target ? ruleKey(target) : null
     let mode = null
-    if (rule && currentKey && targetKey && currentKey !== targetKey) {
+    if (active && currentKey) {
       const pinned = explicitPins.get(sessionId)
-      mode = pinned === currentKey ? 'pinned' : 'manual'
+      if (pinned === currentKey) mode = 'pinned'
+      else if (targetKey && currentKey !== targetKey) mode = 'manual'
     }
     const manual = manualSelections.get(sessionId)
     return {
@@ -768,6 +769,41 @@ export function apply(ctx) {
         sendJson(res, 200, await snapshot(sessionId))
         return
       }
+      if (method === 'POST' && route === 'pin') {
+        const sessionId = typeof body?.sessionId === 'string' ? body.sessionId : ''
+        if (!sessionId) {
+          sendJson(res, 400, { ok: false, error: '缺少 sessionId' })
+          return
+        }
+        const agent = ctx.agents.get(sessionId)
+          || ctx.agents.list().find((candidate) => String(candidate.id) === sessionId)
+        if (!agent) {
+          sendJson(res, 404, { ok: false, error: '该会话当前不在运行中' })
+          return
+        }
+        const current = selectionOf(agent)
+        const provider = typeof current?.provider === 'string' ? current.provider.trim() : ''
+        const model = typeof current?.model === 'string' ? current.model.trim() : ''
+        if (!provider || !model) {
+          sendJson(res, 400, { ok: false, error: '当前会话没有正在使用的模型' })
+          return
+        }
+        const selection = { provider, model }
+        generation += 1
+        explicitPins.set(sessionId, ruleKey(selection))
+        manualSelections.delete(sessionId)
+        appliedTo.set(sessionId, ruleKey(selection))
+        lastError = null
+        const rule = currentRule(Date.now())
+        recordDiagnostics({
+          reason: 'manual-session-pin',
+          ruleId: rule ? rule.id : null,
+          target: ruleKey(selection),
+        })
+        console.log(`${LOG} 固定当前会话 ${sessionId.slice(-8)} -> ${ruleKey(selection)}`)
+        sendJson(res, 200, await snapshot(sessionId))
+        return
+      }
       sendJson(res, 404, { ok: false, error: `未知路由 ${method} ${url.pathname}` })
     } catch (error) {
       console.warn(`${LOG} 请求处理失败：${message(error)}`)
@@ -866,13 +902,29 @@ export function apply(ctx) {
     const key = ruleKey(next)
     if (expectedSelections.get(id) === key) return
     const settings = schedule()
+    const wasPinned = explicitPins.has(id)
+    if (wasPinned) manualSelections.delete(id)
     if (!settings.enabled || settings.paused) {
-      manualSelections.delete(id)
+      // A pinned session follows the model the user switches to, even while
+      // automation is paused.
+      if (wasPinned) explicitPins.set(id, key)
       return
     }
     const rule = currentRule(event.time || Date.now())
-    if (!rule) return
+    if (!rule) {
+      if (wasPinned) explicitPins.set(id, key)
+      return
+    }
     const targetKey = ruleKey(effectiveTargetFor(rule))
+    if (wasPinned) {
+      // The pinned session stays on whatever model the user is using. Choosing
+      // the scheduled target again returns it to the schedule; any other model
+      // becomes the new pinned model instead of a one-off override.
+      if (key === targetKey) explicitPins.delete(id)
+      else explicitPins.set(id, key)
+      queueDefaultRestore()
+      return
+    }
     if (key === targetKey) manualSelections.delete(id)
     else {
       manualSelections.set(id, {
