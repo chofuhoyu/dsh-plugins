@@ -84,7 +84,7 @@ assert.equal(defaults.config.level, 'active')
 assert.equal(defaults.config.titleTemplate, '[DSH] {sessionTitle}')
 assert.equal(defaults.config.bodyTemplate, '{detail}')
 assert.equal(defaults.config.icon, DEFAULT_ICON_URL)
-assert.equal(DEFAULT_ICON_URL, 'https://raw.githubusercontent.com/chofuhoyu/dsh-bark/main/icon.png')
+assert.equal(DEFAULT_ICON_URL, 'https://raw.githubusercontent.com/chofuhoyu/dsh-plugins/main/plugins/dsh-bark/icon.png')
 
 // A profile saved before the default existed stores an empty icon; it must
 // resolve to the project artwork rather than Bark's native icon.

@@ -17,7 +17,7 @@ export const DEVICE_KEY_REF = 'BARK_DEVICE_KEY'
  * Bark downloads the URL on the device and hands the bytes to iOS, which does
  * not decode SVG, so this points at the full-bleed PNG rendering of the bell.
  */
-export const DEFAULT_ICON_URL = 'https://raw.githubusercontent.com/chofuhoyu/dsh-bark/main/icon.png'
+export const DEFAULT_ICON_URL = 'https://raw.githubusercontent.com/chofuhoyu/dsh-plugins/main/plugins/dsh-bark/icon.png'
 
 /** Bark interruption levels, from quietest to most prominent. */
 export const LEVELS = ['passive', 'active', 'timeSensitive', 'critical']

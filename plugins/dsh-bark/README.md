@@ -112,7 +112,7 @@ Bark App 的历史记录也可按组筛选。但 iOS 的分组标题固定显示
 
 ### 通知图标
 
-默认使用本仓库的 [icon.png](https://raw.githubusercontent.com/chofuhoyu/dsh-bark/main/icon.png)，
+默认使用本仓库的 [icon.png](https://raw.githubusercontent.com/chofuhoyu/dsh-plugins/main/plugins/dsh-bark/icon.png)，
 Bark 会在设备上下载该地址，并替换通知中默认的 Bark 图标（需要 iOS 15 及以上）。
 图标按 URL 缓存在本机，同一地址只下载一次；首次下载失败或超过 10 秒时，退回 Bark 原生图标。
 
