@@ -42,9 +42,11 @@ git submodule update --init --recursive
 
 - **合并**：把当前任务的改动合入相关仓库的 `main` 分支。父仓库 `dsh-plugins` 和插件仓库都适用；插件的合并按「发布一个插件」的发布流程完成。
 - **推送**：把本地提交、分支或 tag 推送到 `origin`。
-- **清理**：删除任务创建的 worktree，以及该任务的本地分支和远程分支；不删除 `main` 和已发布的 tag。清理前必须完成相关改动的合并和推送。
+- **清理**：删除任务创建的 worktree，以及该任务的本地分支和远程分支；不删除 `main` 和已发布的 tag。清理前必须已经按用户的明确要求完成相关改动的合并和推送。
 
 三个词各自独立；只说“合并”不表示同时推送或清理，反之亦然。
+
+合并、推送、清理都只有在用户在当次任务中明确要求时才执行；发布流程包含推送，同样只在用户明确要求发布或推送时执行。用户没有明确要求时，完成修改、检查和提交后停下，不要自行执行这些动作。各流程示例中的 `git push`、合并和清理命令只是步骤示意，不代表默认授权。
 
 ## 任务范围
 
@@ -65,12 +67,13 @@ node scripts/smoke.mjs
 git add <改动的文件>
 git diff --staged
 git commit -m "[fix] ..."
-git push origin main
 ```
 
-然后回到父仓库，让索引跟上子模块的新提交：
+提交后停下；只有用户明确要求推送时才继续。推送插件并让父仓库索引跟上：
 
 ```sh
+git push origin main
+
 cd ../..
 ./scripts/check-submodules.sh
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
@@ -119,7 +122,7 @@ git -C /path/to/dsh-bark-relay worktree add .agents/worktrees/feat/<feature> -b 
 
 附加项目的 worktree 同样按「并行开发（DSH worktree 模式）」的汇报要求，在创建、进入、退出和清理时告知用户仓库、路径、分支与未合并改动。
 
-只在附加项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除附加项目的 worktree 及其分支；清理前先按它自己仓库的流程把改动合并并推送到 `main`。
+只在附加项目的 worktree 中修改、检查和提交，不要动它的主检出或其他任务的 worktree。任务清理时一并删除附加项目的 worktree 及其分支；清理前先确认该仓库的改动已经按用户的明确要求合并并推送到 `main`。
 
 只在当前 worktree 的插件分支里改代码和测试；不要切换、拉取或编辑主检出的 `plugins/<name>`，也不要动其他会话的 worktree 及其分支。`node_modules`、未跟踪文件和构建缓存不会在 worktree 之间共享，按项目所需重新安装。
 
@@ -140,7 +143,7 @@ git -C plugins/dsh-bark merge origin/main
 
 冲突要逐处判断，同时保留 `origin/main` 上其他会话已合并的功能和本功能的改动；不要整文件选择 ours/theirs，不要 reset 或丢弃别人的提交。解决后重跑相关检查并提交。
 
-**每完成一个功能并合并进 main，就发布一个新版本。** 在解决完冲突后的树上读取最新 `package.json` 的 `x.y.z`：默认只把 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。版本号以先成功推送 `main` 的会话为准，后来者要重新读取 main 上的版本，再取下一个 `z`。按「发布一个插件」更新版本和 CHANGELOG、提交 `[release] Bump ...`、创建附注 tag，然后把 main 和 tag 一起原子推送：
+**用户明确要求合并推送时，每完成一个功能并合并进 main，就发布一个新版本。** 在解决完冲突后的树上读取最新 `package.json` 的 `x.y.z`：默认只把 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。版本号以先成功推送 `main` 的会话为准，后来者要重新读取 main 上的版本，再取下一个 `z`。按「发布一个插件」更新版本和 CHANGELOG、提交 `[release] Bump ...`、创建附注 tag，然后把 main 和 tag 一起原子推送：
 
 ```sh
 git -C plugins/dsh-bark push --atomic origin HEAD:main v<x.y.z>
@@ -148,7 +151,7 @@ git -C plugins/dsh-bark push --atomic origin HEAD:main v<x.y.z>
 
 `push` 被拒绝（non-fast-forward 或版本/tag 已被抢先）说明 main 又前进了：重新 `fetch`、`merge origin/main`、跑检查，按最新 main 的版本重新取号并重做本地的发布提交和 tag，再推。还没成功推送的本地 tag 可以删除重打；已推送的 tag 永不移动。不要对 main force push，也不要 rebase 已推送的分支。
 
-发布成功后，在父仓库主检出（`dsh-plugins` 的主工作目录，不是当前 DSH worktree）更新父仓库 `main`：先在该主检出的插件 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main`，再运行 `./scripts/check-submodules.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`，把该插件的 gitlink 和 `index.json` 放进父仓库 `[meta]` 提交并推送。父仓库推送被拒绝就 fetch、合并最新 `origin/main`、重新生成索引再推；如果插件的 main 已经前进，gitlink 跟随它最新的 main，不能回退。插件提交通过各自的 `main` 发布，不经过父 worktree 分支传递；如果任务还修改了父仓库自身文件（例如 `AGENTS.md`、`scripts`、`plugins.txt`），在 worktree 的父仓库分支提交，再将该分支合入 `dsh-plugins` 的 `main`。这里的合并不包含推送；是否推送按当次任务的要求执行。
+发布成功后，在父仓库主检出（`dsh-plugins` 的主工作目录，不是当前 DSH worktree）更新父仓库 `main`：先在该主检出的插件 checkout 运行 `git fetch origin` 和 `git merge --ff-only origin/main`，再运行 `./scripts/check-submodules.sh` 和 `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`，把该插件的 gitlink 和 `index.json` 放进父仓库 `[meta]` 提交并推送。父仓库推送被拒绝就 fetch、合并最新 `origin/main`、重新生成索引再推；如果插件的 main 已经前进，gitlink 跟随它最新的 main，不能回退。插件提交通过各自的 `main` 发布，不经过父 worktree 分支传递；如果任务还修改了父仓库自身文件（例如 `AGENTS.md`、`scripts`、`plugins.txt`），在 worktree 的父仓库分支提交；只有用户明确要求时，才将该分支合入 `dsh-plugins` 的 `main`。合并和推送分别按用户的明确要求执行，互不包含。
 
 只有确认当前任务涉及的插件分支都已合并并发布、父仓库 `main` 的 gitlink 和索引已更新、父 worktree 分支上的父仓库改动已合并，且 worktree 内没有未提交改动后，才清理这个 worktree。初始化过 submodule 的 worktree 在 DSH 归档时会被保留；Git 也会拒绝不带 force 的 `git worktree remove`。手动清理时在父仓库主检出执行 `git worktree remove --force <worktree 路径>`，再运行 `git branch -d <父 worktree 分支>`；不要对还有未提交工作的 worktree 使用 `--force`。该任务已推送到 `origin` 的分支也要按术语约定删除。
 
@@ -156,13 +159,13 @@ DSH 不使用 `extensions.worktreeConfig` 或 `extensions.submodulePathConfig`�
 
 ## 生产环境
 
-有生产环境的项目（例如附加项目 `dsh-bark-relay` 及其部署仓库 `chofuhoyu/server`），生产部署只能使用已经合并进对应仓库 `main` 的提交。开发按当时适用的流程进行；改动还在任务分支上时，先按项目流程合并进 `main`，部署配置的改动也先合并进部署仓库的 `main`。之后才从 `main` 的提交构建镜像、推送到镜像仓库、更新部署配置或重启生产服务。
+有生产环境的项目（例如附加项目 `dsh-bark-relay` 及其部署仓库 `chofuhoyu/server`），生产部署只能使用已经合并进对应仓库 `main` 的提交。开发按当时适用的流程进行；改动还在任务分支上时，只有用户明确要求合并，才按项目流程合并进 `main`；部署配置的改动也只有在用户明确要求合并后，才合并进部署仓库的 `main`。之后才从 `main` 的提交构建镜像、推送到镜像仓库、更新部署配置或重启生产服务。
 
 还在 `feat/<feature>` 等子分支上的功能，即使测试已经通过，也不得提前构建并推送到生产环境，不能让生产环境运行未合并的代码。只有用户明确要求时才可以跳过合并；这时先向用户说明当前分支、尚未合并的状态以及会影响的生产环境，并只做用户指定范围内的推送。
 
 ## 发布一个插件
 
-每完成一个功能并合并到 main 就发一版。版本号默认只把最后一位 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
+用户明确要求发布时，每完成一个功能并合并到 main 就发一版。版本号默认只把最后一位 `z` 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
 1. 在子模块里修改 `package.json` 的 `version`；有 CHANGELOG 的仓库同步更新。
 2. 提交版本变更，主题用 `[release] Bump <name> to <version>`。
@@ -278,7 +281,7 @@ HTTPS 写入 `plugins.txt`，因为 Git 源在索引中必须使用 HTTPS URL。
   `[scripts]` 工具脚本。
 - 插件仓库自己的提交沿用该仓库的习惯；发布提交用 `[release] Bump ...`。
 - `git add` 和 `git commit` 分开执行，提交前看 `git diff --staged`；不要 `git commit -a`。
-- 先提交并推送子模块，再提交父仓库的 gitlink；父仓库不能记录远端不存在的 SHA。
+- 用户明确要求推送时，先提交并推送子模块，再提交父仓库的 gitlink；父仓库不能记录远端不存在的 SHA。
 - 不要用 `git add -f` 绕过 `.gitignore`。
 - 旧仓库和旧 tag 不删除；插件迁移或归档时保留历史，旧安装 spec 仍然可用。
 
