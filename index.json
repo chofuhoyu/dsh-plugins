@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798199167,
+          "publishTimestamp": 1798199389,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
+            "commit": "e741b6bfbd9c67048cb3b2c25ccf73738063c74e",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,11 +76,11 @@
       "versions": [
         {
           "version": "0.6.6",
-          "publishTimestamp": 1798199167,
+          "publishTimestamp": 1798199389,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
+            "commit": "e741b6bfbd9c67048cb3b2c25ccf73738063c74e",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
@@ -109,11 +109,11 @@
       "versions": [
         {
           "version": "0.2.5",
-          "publishTimestamp": 1798199167,
+          "publishTimestamp": 1798199389,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
+            "commit": "e741b6bfbd9c67048cb3b2c25ccf73738063c74e",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
@@ -151,12 +151,53 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798199167,
+          "publishTimestamp": 1798199389,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
+            "commit": "e741b6bfbd9c67048cb3b2c25ccf73738063c74e",
             "path": "plugins/dsh-notify"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-notify-local",
+      "title": {
+        "en": "Local notifications",
+        "zh": "本地通知"
+      },
+      "description": {
+        "en": "Show dsh-notify notifications through the native notification center on macOS and Windows, then open the waiting session when a notification is clicked. macOS and browser profiles use Web Notifications; Windows Desktop sends a PowerShell WinRT toast and registers the dsh-notify-local protocol handler so clicks route back. Requires dsh-notify, installed DSH Desktop on Windows, and OS notification permission.",
+        "zh": "通过 macOS 与 Windows 的系统通知中心显示 dsh-notify 通知，点击通知会打开需要处理的会话。macOS 与浏览器 profile 使用 Web Notifications；Windows Desktop 通过 PowerShell WinRT toast 显示，并注册 dsh-notify-local 协议处理程序把点击带回。需要安装 dsh-notify、已安装的 DSH Desktop（Windows）以及系统通知权限。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsPSJMb2NhbCBub3RpZmljYXRpb25zIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0ibm90aWZ5LWxvY2FsLWJnIiB4MT0iOCIgeTE9IjYiIHgyPSI1NiIgeTI9IjU4IiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzJDQTU4RCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNTVFNzUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxyZWN0IHg9IjIiIHk9IjIiIHdpZHRoPSI2MCIgaGVpZ2h0PSI2MCIgcng9IjE2IiBmaWxsPSJ1cmwoI25vdGlmeS1sb2NhbC1iZykiLz4KICA8cmVjdCB4PSIxMSIgeT0iMTMiIHdpZHRoPSI0MiIgaGVpZ2h0PSIyOSIgcng9IjYiIGZpbGw9IiNGN0ZFRkYiLz4KICA8cmVjdCB4PSIxNSIgeT0iMTciIHdpZHRoPSIzNCIgaGVpZ2h0PSIyMSIgcng9IjMiIGZpbGw9IiMwRjNENUMiLz4KICA8cGF0aCBkPSJNMzIgMjEuNmMtMy4yIDAtNS44IDIuNi01LjggNS44djNsLTIgMi40aDE1LjZsLTItMi40di0zYzAtMy4yLTIuNi01LjgtNS44LTUuOFoiIGZpbGw9IiNGRkNCNUMiLz4KICA8cGF0aCBkPSJNMzAuMiAzNC4yaDMuNmExLjggMS44IDAgMCAxLTMuNiAwWiIgZmlsbD0iI0ZGQ0I1QyIvPgogIDxwYXRoIGQ9Ik0zMiA0MnY4IiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0ZFRkYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+CiAgPHBhdGggZD0iTTI1IDUxaDE0IiBmaWxsPSJub25lIiBzdHJva2U9IiNGN0ZFRkYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+Cjwvc3ZnPgo=",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-notify-local"
+      },
+      "metadata": {
+        "keywords": [
+          "dsh",
+          "deepseek-harness",
+          "plugin",
+          "bundle",
+          "notification",
+          "notify",
+          "local",
+          "macos",
+          "windows"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798199389,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "e741b6bfbd9c67048cb3b2c25ccf73738063c74e",
+            "path": "plugins/dsh-notify-local"
           }
         }
       ]
@@ -189,11 +230,11 @@
       "versions": [
         {
           "version": "0.1.0",
-          "publishTimestamp": 1798199167,
+          "publishTimestamp": 1798199389,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "4362db3f15d5a753234dfcb358582c563ec2eb27",
+            "commit": "e741b6bfbd9c67048cb3b2c25ccf73738063c74e",
             "path": "plugins/dsh-relay"
           }
         }
