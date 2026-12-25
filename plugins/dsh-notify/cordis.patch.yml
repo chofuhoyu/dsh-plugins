@@ -3,3 +3,5 @@
       name: dsh-notify
     - id: notify-bark
       name: dsh-notify/bark
+    - id: notify-local
+      name: dsh-notify/local

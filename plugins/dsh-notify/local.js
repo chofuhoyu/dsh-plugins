@@ -1,14 +1,15 @@
 /**
- * Local notification channel for dsh-notify. It registers the `local` channel
- * with the notification hub and serves the page long-poll that shows each
- * notification through the operating system. Content and timing stay in the
- * hub; the page adds native presentation and click-through to the session.
+ * Local notification component of the dsh-notify bundle. It registers the
+ * `local` channel with the notification hub and serves the page long-poll that
+ * shows each notification through the operating system. Content and timing
+ * stay in the hub; the page adds native presentation and click-through to the
+ * session.
  */
 
-import { createLocalRoutes } from './host/http.js'
-import { LocalChannel } from './host/local-channel.js'
-import { LocalNotifier } from './host/notifier.js'
-import { WindowsNativeToasts } from './host/windows.js'
+import { createLocalRoutes } from './host/local/http.js'
+import { LocalChannel } from './host/local/local-channel.js'
+import { LocalNotifier } from './host/local/notifier.js'
+import { WindowsNativeToasts } from './host/local/windows.js'
 
 /** Cordis plugin name used by Loader diagnostics. */
 export const name = 'notify-local'

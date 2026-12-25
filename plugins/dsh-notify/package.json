@@ -1,7 +1,7 @@
 {
   "name": "dsh-notify",
   "version": "0.1.0",
-  "description": "Notification hub for DeepSeek Harness: compose one semantic notification, route it per event and channel, and inspect how each channel's message was assembled. Includes the Bark (iPhone) channel component.",
+  "description": "Notification hub for DeepSeek Harness: compose one semantic notification, route it per event and channel, and inspect how each channel's message was assembled. Includes the Bark (iPhone) and local (macOS/Windows) channel components.",
   "keywords": [
     "dsh",
     "deepseek-harness",
@@ -9,7 +9,10 @@
     "bundle",
     "notification",
     "notify",
-    "bark"
+    "bark",
+    "local",
+    "macos",
+    "windows"
   ],
   "license": "MIT",
   "type": "module",
@@ -17,21 +20,29 @@
   "exports": {
     ".": "./index.js",
     "./bark": "./bark.js",
+    "./local": "./local.js",
     "./client": "./client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
+    "./local/locale/*.json": "./local/locale/*.json",
     "./icon": "./icon.svg",
+    "./local/icon": "./local/icon.svg",
     "./icon.png": "./icon.png",
     "./package.json": "./package.json"
   },
   "files": [
     "index.js",
     "bark.js",
+    "local.js",
     "host/**/*.js",
+    "host/**/*.ps1",
+    "host/**/*.vbs",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
+    "local/locale/*.json",
     "icon.svg",
+    "local/icon.svg",
     "icon.png",
     "README.md"
   ],

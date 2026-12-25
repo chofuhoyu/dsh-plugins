@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Notifications",
-    "description": "Compose and route notifications when DSH needs you: approvals, auto-review feedback, sandbox escalation, questions, finished turns and errors. The Bark channel pushes them to your iPhone."
+    "description": "Compose and route notifications when DSH needs you: approvals, auto-review feedback, sandbox escalation, questions, finished turns and errors. Send them to your iPhone with Bark or through the native macOS and Windows notification center."
   }
 }

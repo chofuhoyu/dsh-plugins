@@ -2,14 +2,15 @@
 
 DeepSeek Harness 的通知中心。它监听 DSH 中需要人处理的事件，决定是否发起通知，生成一份统一的语义通知，再按“事件类型 × 渠道”路由给各个通知渠道，并记录每条通知是怎样组装、被哪个环节拦下或最终由各渠道发出了什么。
 
-`dsh-notify` 是一个通知 bundle，安装后只有一个市场包，但包含两个可单独开关的组件：
+`dsh-notify` 是一个通知 bundle，安装后只有一个市场包，但包含三个可单独开关的组件：
 
 | 组件 | row / 模块 | 职责 |
 | --- | --- | --- |
 | 通知中心 | `dsh-notify` | 监听事件、资格判断、空闲延迟、去重、文案、路由、限流、记录与预览 |
 | Bark 渠道 | `dsh-notify/bark` | 只负责 Bark 设备密钥、推送参数、标题/正文模板以及发送一次 Bark 请求 |
+| 本地通知渠道 | `dsh-notify/local` | 把已路由到 `local` 渠道的通知交给操作系统显示，并在点击时打开对应会话 |
 
-在插件管理器中打开本插件的页面，可以单独关闭 Bark 组件而不影响通知中心本身。通知中心是通用的 Hub；其他渠道（例如飞书通知）通过 `notify` 服务注册，不需要修改本插件。同仓库的 [dsh-notify-local](../dsh-notify-local/README.md) 通过这个接口提供本地系统通知渠道。
+在插件管理器中打开本插件的页面，可以单独关闭 Bark 或本地通知组件而不影响通知中心和其他渠道。通知中心是通用的 Hub；其他渠道（例如飞书通知）通过 `notify` 服务注册，不需要修改本插件。
 
 ## 安装与设置
 
@@ -19,6 +20,8 @@ DeepSeek Harness 的通知中心。它监听 DSH 中需要人处理的事件，�
 dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-notify'
 ```
 
+此前单独安装的 `dsh-notify-local` 已并入本插件。如果它仍在 profile 中，请先在插件页移除旧包，再安装或更新本插件；两个包同时启用会争用同一个 `notify-local` row、`local` 渠道和页面路由。
+
 安装后刷新 Web 页面，打开「设置 → 通知」：
 
 1. **事件路由**：表格的行是通知事件，列是当前已注册的渠道；每个格子可独立开关。新注册的渠道默认接收所有事件类型。
@@ -26,7 +29,7 @@ dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#m
 3. **Bark 渠道**：在 Bark App 首页复制推送密钥，填写到「通知 → 设备密钥」。密钥保存在 DSH 凭据库，不会写入配置文件；没有凭据服务时退回插件配置。还可设置 Bark 服务器地址、标题/正文模板、通知级别、铃声、分组、图标、打开方式、点击通知时的备用链接，以及每分钟限流。
 4. 点击「发送测试」向 Bark 渠道发送一条测试通知；它会绕过总开关、事件路由与限流，并在通知记录中留下一条 `test`。
 
-如果只想使用另一个渠道，可以关闭 Bark 组件；此时页面仍可查看和修改通知中心，但 Bark 设置区会提示组件未启用。
+如果只想使用另一个渠道，可以关闭 Bark 或本地通知组件；此时页面仍可查看和修改通知中心，但对应组件的设置区会提示组件未启用。本地通知的权限和测试在「设置 → 本地通知」中。
 
 ## 通知的组装过程
 
@@ -61,6 +64,67 @@ Bark 的标题和正文模板支持以下变量；未知变量原样保留，不
 
 默认通知图标为仓库内的 PNG（`icon.png`），可在设置中改为任意 http(s) 图片地址；Bark 在设备上缓存该地址，首次下载失败或超时会退回 Bark 默认图标。
 
+## 本地通知渠道
+
+本地通知组件（`dsh-notify/local`）把通知中心已经决定并发起的通知交给操作系统通知中心显示，点击通知时打开该通知对应的 DSH 会话。通知的产生时机、过滤、去重、文案与路由仍全部由通知中心决定；本组件不监听 DSH 事件，也不改写通知内容。它的设置页在「设置 → 本地通知」，用于查看系统通知权限和发送一条只走 `local` 渠道的测试通知。
+
+### 平台
+
+当前针对 macOS 27 与 Windows 11：
+
+- **macOS 的 DSH Desktop 与 DSH Web**：页面调用 Web Notifications API，由 Electron 或浏览器的原生通知桥接显示通知。macOS 上使用 `UNUserNotificationCenter`（Electron 44 的当前实现）。点击后除了打开会话，DSH Desktop 还会通过 `dsh://open` 把主窗口带回前台。
+- **Windows 的 DSH Web**：页面调用同一套 Notifications API，由当前浏览器显示系统通知。点击后在浏览器中打开对应会话；通知的身份是浏览器，而不是 DSH 应用。浏览器 profile 需要安全上下文（`http://127.0.0.1`、`http://localhost` 或 HTTPS）；用局域网明文 HTTP 打开时浏览器可能不提供 Notifications API。
+- **Windows 的 DSH Desktop**：Host 通过 Windows PowerShell 5.1 调用 Windows 内置的 WinRT toast API，用已安装 DSH Desktop 的 AppUserModelID（从打包清单读取，回退 `com.deepseek.dsh`）显示原生 toast。DSH Desktop 渲染进程使用 Electron 的默认 AppUserModelID，它可能与安装器写入开始菜单快捷方式的 AUMID 不一致，导致 Windows 静默丢弃 toast；桌面端因此改由 Host 显示原生 toast。系统通知权限由 Windows 的“通知 → DeepSeek Harness”控制。
+
+系统通知需要操作系统允许 DeepSeek Harness（桌面版）或当前浏览器发送通知。macOS 27 上旧的 `NSUserNotification` 接口已经不会为第三方应用显示横幅，因此本组件使用当前的通知接口链路。Windows Desktop 的安装包需要提供已注册的开始菜单快捷方式；从免安装目录或源码直接启动、没有该快捷方式的实例可能无法显示 toast，这种情况下可以改用浏览器中的 DSH Web。
+
+通知只在有 DSH 页面连接时显示。关闭全部 DSH 页面后，通知中心没有可以接收通知的页面，该渠道会在通知记录中记为 `no-local-client`，不会排队等待下一次打开。多个页面同时打开时，每个通知只交给其中一个页面尝试显示：已授权、已聚焦、可见的页面优先；没有任何已授权页面时，渠道会报告 `permission-required` 或 `permission-denied`。
+
+macOS 上，Electron 的 `UNUserNotificationCenter` 后端有一个已知上游限制：DSH 窗口已经处于前台时显示的系统横幅，点击回调可能不会交给通知所有者。此时通知仍会显示，但点击可能只关闭横幅，不会跳转会话；直接在 DSH 窗口里处理即可。DSH 不在前台时的通知点击不受这个限制。官方 DSH Desktop 使用签名并公证的应用包；Electron 42 起 macOS 通知需要带有效签名的应用包，因此从源码以未签名模式启动的桌面开发实例可能不显示系统通知。
+
+Windows Desktop 第一次显示通知时会做三件事：在 `127.0.0.1` 的随机端口启动点击回环服务；把端口和随机令牌写入 `%LOCALAPPDATA%\dsh-notify-local\state.json`；在 `HKCU\Software\Classes\dsh-notify-local` 注册指向插件内 `windows-click.vbs` 的协议处理程序。协议处理程序由 `wscript.exe` 隐藏启动，读取状态文件，把会话 id 用 POST 发回本机服务。组件停止时会删除状态文件，但保留协议注册，因此 DSH 退出后点击遗留通知仍能通过 `dsh://open` 打开或聚焦 DSH，只是不再跳转会话。移除注册表项可用：
+
+```powershell
+reg delete "HKCU\Software\Classes\dsh-notify-local" /f
+```
+
+### 点击行为
+
+通知携带通知中心的 `target`，其中包括会话 id。点击通知时：
+
+macOS 与 DSH Web 中，页面的 Notification `click` 回调直接处理点击。Windows Desktop 中，点击由协议处理程序回传到本机服务，Host 再把点击目标放进页面的长轮询。两条路径随后都：
+
+1. 尝试聚焦当前 DSH 页面。
+2. 在 DSH Desktop 中额外请求 Host 执行 `dsh://open`，让主窗口从最小化或后台恢复到前台。
+3. 调用客户端 `uiWorkspace.openSession(sessionId)` 选中对应会话；如果是 subagent 会话，使用的仍是该会话 id，由客户端解析其持久地址。
+
+测试通知没有会话目标，点击时只会把 DSH 页面带回前台，不改变当前会话。
+
+### Host 路由与失败原因
+
+本地通知的 Host 入口向 `notify` 服务注册 id 为 `local` 的渠道。页面通过 `/api/notify-local` 下的路由接入：
+
+| 路由 | 方法 | 用途 |
+| --- | --- | --- |
+| `/api/notify-local/poll` | GET | 页面的长轮询，携带客户端 id、可见性、聚焦、权限和桌面标识 |
+| `/api/notify-local/ack` | POST | 页面报告浏览器是否接受了通知 |
+| `/api/notify-local/state` | POST | 页面在焦点或可见性变化时刷新长轮询状态 |
+| `/api/notify-local/focus` | POST | DSH Desktop 页面请求把主窗口带回前台 |
+| `/api/notify-local/toast` | POST | Windows Desktop 页面请求显示一条原生 toast |
+
+所有路由都在 `/api` 下，由 Connection 的 owner peer 认证保护。渠道返回的失败原因会进入通知记录：
+
+- `no-local-client`：等待截止前没有页面开启长轮询
+- `not-acknowledged`：通知已经交给页面，但页面没有在截止前确认
+- `permission-required` / `permission-denied`：浏览器权限还没有允许或被拒绝
+- `not-supported`：当前客户端或 Host 不支持所用的通知路径
+- `display-failed`：浏览器拒绝创建通知
+- `toast-failed`：Windows 原生 toast 没有确认显示
+- `toast-setup-failed`：Windows 点击回环服务或协议处理程序无法准备
+- `disposed`：组件正在停止
+
+长轮询在 20 秒后以 `204` 结束并由页面立即重试；通知交给页面后最多等待 5 秒确认；等待页面出现最多 3 秒。Windows Desktop 的点击目标也经过同一个长轮询，携带 `click.target`，不需要页面确认。Linux 不在当前支持范围内。页面只在当前 Hub 的 `notify` 服务包含 `local` 渠道时运行投递循环；关闭 `notify-local` 组件后，循环会在下一次轮询发现路由不存在时停止，并在页面重新聚焦时再次检查，不会持续请求。
+
 ## 凭据与环境变量
 
 - Bark 推送密钥的凭据名是 `DSH_NOTIFY_BARK_DEVICE_KEY`；也可以设置同名环境变量。环境变量存在时页面只读。
@@ -79,9 +143,9 @@ routes() -> { channels, routes, providers }
 preview(kind?, overrides?) -> Promise<preview document>
 ```
 
-`id` 必须是小写字母、数字和连字符。`deliver` 返回 `{ ok, error?, rendered?: { title?, body?, url? } }`；返回的 `rendered` 会写入通知记录。`maxPerMinute` 由通知中心在渠道维度执行。渠道自己的配置属于该渠道的 plugin row，Hub 不读取它。Bark 组件通过 `ctx.inject(['notify'], ...)` 注册，所以它可以先于或晚于 Hub 激活。
+`id` 必须是小写字母、数字和连字符。`deliver` 返回 `{ ok, error?, rendered?: { title?, body?, url? } }`；返回的 `rendered` 会写入通知记录。`maxPerMinute` 由通知中心在渠道维度执行。渠道自己的配置属于该渠道的 plugin row，Hub 不读取它。Bark 和本地通知组件都通过 `ctx.inject(['notify'], ...)` 注册，所以它们可以先于或晚于 Hub 激活。
 
-**客户端渠道**（例如 [dsh-notify-local](../dsh-notify-local/README.md) 提供的本地通知）不在本包内实现。它们接入 Host 侧的同一个 `notify` 服务，点击后自行调用 DSH 客户端能力打开会话；通知中心不生成 `dsh://` 链接，也不认识任何具体渠道或中继插件。
+**客户端渠道**接入 Host 侧的同一个 `notify` 服务，点击后自行调用 DSH 客户端能力打开会话；通知中心不生成 `dsh://` 链接，也不认识任何具体渠道或中继插件。本地通知组件就在本包内，使用本包唯一的客户端模块；其他外部渠道可以继续通过这个接口注册。
 
 ## 自动审查文案
 
@@ -92,19 +156,25 @@ preview(kind?, overrides?) -> Promise<preview document>
 ```text
 index.js              通知中心 Host 入口
 bark.js               Bark 渠道组件 Host 入口
+local.js              本地通知组件 Host 入口
 host/hub.js           事件监听、组装、路由、限流、记录
 host/notify-config.js Hub 配置与路由校验
 host/bark-channel.js  Bark 渠道实现
 host/bark-config.js   Bark 渠道配置校验
 host/bark.js          Bark HTTP 传输
+host/local/           本地通知组件：渠道、长轮询、焦点、Windows toast 与脚本
 host/messages.js      语义文案、标题/正文模板与示例变量
 host/http.js          /api/notify 与 /api/bark 的设置路由
-client.js             设置页（通知中心 + Bark 渠道）
+local/locale/         本地通知组件行的显示元数据
+local/icon.svg        本地通知组件行的图标
+client.js             设置页（通知中心、Bark 渠道与本地通知渠道）
 ```
 
 ```sh
 node plugins/dsh-notify/scripts/smoke.mjs
+node plugins/dsh-notify/scripts/smoke-local.mjs
 node plugins/dsh-notify/scripts/check-client.mjs
+node plugins/dsh-notify/scripts/check-client-local.mjs
 ```
 
-这两个脚本不依赖浏览器或额外 npm 包。中继服务器和远程会话网页由独立的 [`dsh-relay`](../dsh-relay/README.md) 插件与 `dsh-relay-server` 服务提供。
+这些脚本不依赖浏览器或额外 npm 包。中继服务器和远程会话网页由独立的 [`dsh-relay`](../dsh-relay/README.md) 插件与 `dsh-relay-server` 服务提供。
