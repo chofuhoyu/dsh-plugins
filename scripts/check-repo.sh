@@ -86,9 +86,21 @@ const path = require('node:path')
 
 const root = process.env.REPO_ROOT
 const plugins = path.join(root, 'plugins')
+const services = path.join(root, 'services')
 const names = new Map()
 let failed = false
 let found = 0
+let servicesFound = 0
+
+const rootManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+if (rootManifest.workspaces !== undefined) {
+  console.error('FAIL root package.json must not declare workspaces')
+  failed = true
+}
+if (fs.existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
+  console.error('FAIL pnpm-workspace.yaml is not allowed')
+  failed = true
+}
 
 for (const entry of fs.readdirSync(plugins, { withFileTypes: true })) {
   if (!entry.isDirectory()) continue
@@ -135,12 +147,63 @@ for (const entry of fs.readdirSync(plugins, { withFileTypes: true })) {
   }
 }
 
+for (const entry of fs.existsSync(services) ? fs.readdirSync(services, { withFileTypes: true }) : []) {
+  if (!entry.isDirectory()) continue
+  const dir = path.join(services, entry.name)
+  const manifestPath = path.join(dir, 'package.json')
+  if (!fs.existsSync(manifestPath)) continue
+  servicesFound += 1
+
+  let pkg
+  try {
+    pkg = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+  } catch (error) {
+    console.error(`FAIL services/${entry.name}/package.json is not valid JSON: ${error.message}`)
+    failed = true
+    continue
+  }
+
+  const label = typeof pkg.name === 'string' && pkg.name.length > 0 ? pkg.name : `services/${entry.name}`
+  if (typeof pkg.name !== 'string' || pkg.name.length === 0) {
+    console.error(`FAIL services/${entry.name} has no package name`)
+    failed = true
+  }
+  if (typeof pkg.version !== 'string' || pkg.version.length === 0) {
+    console.error(`FAIL ${label} has no version`)
+    failed = true
+  }
+  if (pkg.private !== true) {
+    console.error(`FAIL ${label} must be private`)
+    failed = true
+  }
+  if (pkg.dsh && pkg.dsh.bundle) {
+    console.error(`FAIL ${label} must not declare dsh.bundle`)
+    failed = true
+  }
+  if (!fs.existsSync(path.join(dir, 'package-lock.json'))) {
+    console.error(`FAIL ${label} has no package-lock.json`)
+    failed = true
+  }
+  if (fs.existsSync(path.join(dir, '.git'))) {
+    console.error(`FAIL services/${entry.name} still has its own .git entry`)
+    failed = true
+  }
+  for (const section of ['dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies']) {
+    for (const range of Object.values(pkg[section] ?? {})) {
+      if (typeof range === 'string' && range.startsWith('workspace:')) {
+        console.error(`FAIL ${label} has a workspace dependency in ${section}`)
+        failed = true
+      }
+    }
+  }
+}
+
 if (found === 0) {
   console.error('FAIL no plugins found under plugins/')
   failed = true
 }
 if (failed) process.exit(1)
-console.log(`check-repo: ${found} plugin package(s) valid`)
+console.log(`check-repo: ${found} plugin package(s) and ${servicesFound} service package(s) valid`)
 NODE
 then
   fail=1
