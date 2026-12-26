@@ -68,7 +68,6 @@ function render(overrides: Partial<AutoReviewFeedbackPanelProps> = {}): string {
     resolveReason: (reason) => reason.en,
     t,
     shortcuts,
-    toggleSidebar: () => {},
     ...overrides,
   }
   return renderToStaticMarkup(createElement(AutoReviewFeedbackPanel, props))

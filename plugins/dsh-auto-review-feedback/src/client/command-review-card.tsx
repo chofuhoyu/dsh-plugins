@@ -67,7 +67,6 @@ interface OverlayGeometry {
   readonly insetLeft: number
   readonly insetTop: number
   readonly drawerOpen: boolean
-  readonly reopenSidebar: boolean
 }
 
 /**
@@ -89,17 +88,6 @@ function resolveOverlayHost(element: HTMLElement): HTMLElement | null {
   let column = fallback
   while (column.parentElement !== null && column.parentElement !== frame) column = column.parentElement
   return column.parentElement === frame ? column : fallback
-}
-
-/** Whether DSH already shows a sidebar opener outside the overlay. */
-function hasSidebarOpenerOutside(rect: DOMRect): boolean {
-  for (const opener of document.querySelectorAll<HTMLElement>('[data-sidebar-opener], [data-sidebar-toggle]')) {
-    const box = opener.getBoundingClientRect()
-    if (box.width <= 0 || box.height <= 0) continue
-    const overlaps = box.right > rect.left && box.left < rect.right && box.bottom > rect.top && box.top < rect.bottom
-    if (!overlaps) return true
-  }
-  return false
 }
 
 function noteId(key: string): string {
@@ -281,10 +269,6 @@ function FullscreenIcon(): ReactNode {
 
 function ExitFullscreenIcon(): ReactNode {
   return <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3 3 9M15 21l6-6M21 9l-6-6M3 15l6 6" /></svg>
-}
-
-function ShowSidebarIcon(): ReactNode {
-  return <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
 }
 
 function ShortcutHint({ hint }: { readonly hint: ApprovalShortcutHint }): ReactNode {
@@ -510,6 +494,18 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       setOverlayRect(null)
       return
     }
+    let raisedLeading: HTMLElement | null = null
+    const raiseLeadingSeat = (raise: boolean): void => {
+      const next = raise ? document.querySelector<HTMLElement>('[data-shell-leading]') : null
+      if (raisedLeading !== null && raisedLeading !== next) {
+        raisedLeading.style.removeProperty('z-index')
+        raisedLeading = null
+      }
+      if (next !== null) {
+        raisedLeading = next
+        next.style.setProperty('z-index', '2147483001')
+      }
+    }
     const update = (): void => {
       const rect = host.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0) {
@@ -526,8 +522,12 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       const sharedLeft = readInset('--dsh-frame-leading-clearance')
       const sharedTop = readInset('--dsh-frame-chrome-top')
       const sidebar = host.closest<HTMLElement>('[data-sidebar-collapsed], [data-sidebar-drawer]')
-      const sidebarCollapsed = sidebar?.hasAttribute('data-sidebar-collapsed') === true
-      const drawerOpen = sidebar?.hasAttribute('data-sidebar-drawer') === true && !sidebarCollapsed
+      const drawerOpen = sidebar?.hasAttribute('data-sidebar-drawer') === true
+        && sidebar.hasAttribute('data-sidebar-collapsed') !== true
+      // DSH's own sidebar opener and New Session controls are the only chrome
+      // that may stay above the inspector. Raise the existing seat instead of
+      // drawing replacement controls in the overlay.
+      raiseLeadingSeat(!drawerOpen)
       setOverlayRect({
         left: rect.left,
         top: rect.top,
@@ -536,7 +536,6 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
         insetLeft: Math.max(0, sharedLeft - rect.left),
         insetTop: Math.max(0, sharedTop - rect.top),
         drawerOpen,
-        reopenSidebar: sidebarCollapsed && !hasSidebarOpenerOutside(rect),
       })
     }
     update()
@@ -552,6 +551,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-drawer', 'data-sidebar-instant', 'data-fullscreen'],
     })
     return () => {
+      raiseLeadingSeat(false)
       resizeObserver?.disconnect()
       attributeObserver?.disconnect()
       window.removeEventListener('resize', update)
@@ -1196,20 +1196,6 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               <p className="arf-window-subtitle">{t('title.review')}</p>
             </div>
             <div className="arf-window-actions">
-              {overlayRect?.reopenSidebar === true
-                ? (
-                  <button
-                    type="button"
-                    className="arf-window-reopen"
-                    aria-label={t('review.showSidebar')}
-                    title={t('review.showSidebar')}
-                    onClick={() => { props.toggleSidebar() }}
-                  >
-                    <ShowSidebarIcon />
-                    <span>{t('review.showSidebar')}</span>
-                  </button>
-                )
-                : null}
               <button type="button" className="arf-window-exit" onClick={collapseWindow}>
                 <ExitFullscreenIcon />
                 <span>{t('review.exitFullscreen')}</span>

@@ -14,8 +14,8 @@ import { installStyles } from './styles.js'
 import { disposeFeedbackToast, FeedbackToastView } from './toast.js'
 import { disposeDeliveryWatch } from './delivery-watch.js'
 
-/** Required client services: the slot registry, copy, window keyboard input, and sidebar layout. */
-export const inject = ['slots', 'locale', 'shortcuts', 'layout']
+/** Required client services: the slot registry, copy, and window keyboard input. */
+export const inject = ['slots', 'locale', 'shortcuts']
 
 /**
  * Install the card only after the host config is available. A failed fetch or
@@ -76,7 +76,6 @@ async function install(ctx: ClientContext, getLocale: () => string, signal: Abor
           getLocale,
           resolveReason: (reason) => ctx.locale.resolveText(reason),
           shortcuts: ctx.shortcuts,
-          toggleSidebar: () => { ctx.layout.toggleSidebar() },
         }),
       }, AutoReviewFeedbackPanel)
       return entryDispose

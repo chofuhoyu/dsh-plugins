@@ -139,7 +139,6 @@ function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matc
     resolveReason: reason => reason.en,
     t,
     shortcuts: shortcutHarness.shortcuts,
-    toggleSidebar: () => {},
     useChat: useChatWithCommand('echo one'),
     ...overrides,
   }
@@ -278,16 +277,18 @@ describe('command inspector card', () => {
     })
   })
 
-  it('shows a sidebar opener in the inspector when DSH cannot show its own', async () => {
+  it('keeps DSH window-chrome controls above the inspector while the sidebar is collapsed', async () => {
     routeFetch()
-    const toggleSidebar = vi.fn()
-    renderPanel({ useChat: useChatWithCommand('echo ok'), toggleSidebar })
+    const { container } = renderPanel({ useChat: useChatWithCommand('echo ok') })
     const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
     frame.setAttribute('data-sidebar-collapsed', '')
     const center = document.querySelector<HTMLElement>('[data-test-center]')!
     mockRect(center, { left: 0, top: 0, width: 1440, height: 900 })
     const rootElement = document.querySelector('.arf-root') as HTMLElement
     rootElement.style.setProperty('--dsh-frame-leading-clearance', '160px')
+    const leading = document.createElement('div')
+    leading.setAttribute('data-shell-leading', '')
+    container.appendChild(leading)
 
     fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => {
@@ -295,40 +296,29 @@ describe('command inspector card', () => {
       expect(overlay?.style.left).toBe('0px')
       expect(overlay?.style.width).toBe('1440px')
       expect(overlay?.style.getPropertyValue('--arf-chrome-inset-left')).toBe('160px')
+      expect(leading.style.zIndex).toBe('2147483001')
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
-    expect(toggleSidebar).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => { expect(document.querySelector('[data-arf-overlay]')).toBeNull() })
+    expect(leading.style.zIndex).toBe('')
   })
 
-  it('keeps DSH sidebar openers that are already outside the overlay', async () => {
+  it('lets an open sidebar drawer paint over the inspector instead of raising its chrome', async () => {
     routeFetch()
     const { container } = renderPanel({ useChat: useChatWithCommand('echo ok') })
-    const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
-    frame.setAttribute('data-sidebar-collapsed', '')
-    const center = document.querySelector<HTMLElement>('[data-test-center]')!
-    mockRect(center, { left: 0, top: 34, width: 1440, height: 866 })
-    const opener = document.createElement('button')
-    opener.setAttribute('data-sidebar-toggle', '')
-    mockRect(opener, { left: 12, top: 0, width: 28, height: 28 })
-    container.appendChild(opener)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
-    await waitFor(() => { expect(document.querySelector('[data-arf-overlay]')).not.toBeNull() })
-    expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
-  })
-
-  it('lets an open sidebar drawer paint over the inspector', async () => {
-    routeFetch()
-    renderPanel({ useChat: useChatWithCommand('echo ok') })
     const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
     frame.setAttribute('data-sidebar-drawer', '')
     const center = document.querySelector<HTMLElement>('[data-test-center]')!
     mockRect(center, { left: 0, top: 0, width: 800, height: 900 })
+    const leading = document.createElement('div')
+    leading.setAttribute('data-shell-leading', '')
+    container.appendChild(leading)
 
     fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
     await waitFor(() => {
       const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
       expect(overlay?.style.zIndex).toBe('60')
+      expect(leading.style.zIndex).toBe('')
     })
   })
 

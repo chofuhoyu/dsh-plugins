@@ -70,9 +70,6 @@ function fakeContext(): {
     },
   })
   ctx.provide('shortcuts', shortcuts)
-  ctx.provide('layout', {
-    toggleSidebar: () => {},
-  })
   return { ctx, registrations, errors, shortcuts }
 }
 
@@ -116,12 +113,10 @@ describe('client apply', () => {
       getLocale: () => string
       resolveReason: (text: { en: string }) => string
       shortcuts: Pick<Shortcuts, 'observeFixedInput'>
-      toggleSidebar: () => void
     }
     const injected = inject()
     expect(injected.config).toEqual(config)
     expect(injected.shortcuts).toBe(shortcuts)
-    expect(injected.toggleSidebar).toBeTypeOf('function')
     expect(injected.getLocale()).toBe('zh-CN')
     expect(injected.resolveReason({ en: 'English' })).toBe('English')
     await ctx.fiber.dispose()
