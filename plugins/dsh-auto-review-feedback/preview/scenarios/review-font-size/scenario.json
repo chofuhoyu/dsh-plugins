@@ -1,7 +1,7 @@
 {
   "id": "review-font-size",
   "title": "自动审查卡片：原始字体与右侧批注",
-  "description": "在隔离的 DSH 里使用 16px 会话内容字号，在预览工作区创建一个空白会话并出现一条真实的 Auto review 待审批。预览适配器只返回两条固定的中文批注 JSON，不调用真实模型；审批卡片、全屏检查器和右侧批注栏都由真实插件渲染。",
+  "description": "在隔离的 DSH 里使用 16px 会话内容字号，在预览工作区创建一个空白会话并出现一条真实的 Auto review 待审批。主题不固定，跟随 DSH 的外观设置。预览适配器返回固定的中文批注 JSON，不调用真实模型；审批卡片、全屏检查器和右侧批注栏都由真实插件渲染。",
   "expect": "浏览器自动打开一个会话并显示紧凑的 Auto review 审批卡片：正文使用与 DSH 原始审批卡一致的 13px 字号，按钮 14px、标题 15px，所有说明文字都不小于 13px；审查意见完整显示，不需要在紧凑卡片里滚动，且文字下方与卡片底边留出约 10px 间距。点击「全屏检查」后，命令区右侧出现批注栏，显示两条批注；标题、正文、位置、引用片段等二级说明都为 13px，不再有原来 9–11px 的细小文字。",
   "steps": [
     "确认插件已构建（npm run build），再运行 npm run preview -- dsh-auto-review-feedback --scenario review-font-size --no-build",
@@ -15,7 +15,6 @@
     {
       "id": "ui-theme",
       "config": {
-        "preference": "light",
         "fontSize": 16
       }
     },
