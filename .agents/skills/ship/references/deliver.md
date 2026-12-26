@@ -180,7 +180,7 @@ curl -fsS https://dsh.ryohai.fun/healthz
 ### 8.6 不要做
 
 - 不要在 `tencent` 上手工修改 Deployment、Service 或 Ingress 来替代部署仓库提交；Flux 会覆盖它们。
-- 不要手工编辑 server 仓库的 `k3s/manifests/apps/dsh-relay-server/deployment.yaml` 镜像 pin；服务镜像发布只通过 `scripts/release-service.mjs`。
+- 不要手工编辑 server 仓库的 `k3s/manifests/apps/dsh-relay-server/deployment.yaml` 镜像 pin；日常服务镜像发布只通过 `scripts/release-service.mjs`，紧急回退按部署仓库迁移文档的显式 `git revert` 流程执行。
 - 不要用 `scp` 上传部署仓库，不要运行旧的 `deploy.zsh`/`deploy.ps1`。
 - 不要把 Gitee 当作日常 Git 远端、备份或权威历史；只在本节的生产同步中使用它，且只同步 `main`。
 

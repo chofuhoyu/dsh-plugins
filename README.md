@@ -234,10 +234,10 @@ node scripts/release-service.mjs dsh-relay-server \
 
 脚本在 `chofuhoyu/server` 仓库公共目录的锁内确认候选源提交就是当前 GitHub `main`，在 server
 `main` 生成 `[release] Pin dsh-relay-server to <短提交号>` 提交，推送 GitHub，再把同一提交同步
-到 Gitee 生产镜像 `rankrev/server`；Flux 从 Gitee 调和到 `tencent` 的 K3s。不要手工改 server
-部署清单里的镜像 pin。Gitee 只用于 `tencent` 生产拉取，不是权威源或备份；K3s 迁移完成前仍按
-部署仓库的 Compose/迁移流程执行。服务的 `version` 在服务自己的发布提交中维护，生产镜像仍以
-提交号标识；服务不创建发布 tag。
+到 Gitee 生产镜像 `rankrev/server`；Flux 从 Gitee 调和到 `tencent` 的 K3s。日常发布不要手工改
+server 部署清单里的镜像 pin；紧急回退按部署仓库迁移文档执行。Gitee 只用于 `tencent` 生产拉取，
+不是权威源或备份；K3s 迁移完成前仍按部署仓库的 Compose/迁移流程执行。服务的 `version` 在服务
+自己的发布提交中维护，生产镜像仍以提交号标识；服务不创建发布 tag。
 
 ## 新增插件
 

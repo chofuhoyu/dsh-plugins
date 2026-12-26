@@ -134,7 +134,7 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 - 不得从任务分支、未合并进 `origin/main` 的提交或脏工作区构建、推送生产镜像或部署生产环境。即使构建或测试已经在任务分支上通过，也不得提前推送；没有跳过合并的例外。
 - 只得为本次任务实际影响且有生产部署的组件构建镜像或更新部署声明，不得顺带重建、推送或部署无关服务。本仓库唯一定义了生产镜像的组件是 `services/dsh-relay-server`；只有修改其运行时源码、生产依赖或 Dockerfile 才构建该镜像。
 - 中继镜像以 `services/dsh-relay-server/` 为构建上下文，不得把仓库根目录或插件目录作为构建上下文。
-- 当前任务的部署需要时，可以执行 SSH、运行 `scripts/release-service.mjs`（它会取得 server 仓库锁、在 server `main` 生成服务 pin 提交并推送 GitHub、同步 Gitee）、在 `tencent` 上执行 Flux 调和命令和只读的 `kubectl` 检查、重启当前任务涉及的服务，以及修改服务器文件、配置或 `.env`；也可以清理当前任务涉及的远端数据或 volume。操作只限当前任务的组件和对象，不得影响无关服务。K3s 迁移完成后，不得用 Compose、`scp` 或手工修改服务器声明代替 Git 声明；服务镜像 pin 不得绕过 `release-service.mjs` 手工提交；迁移和回退按部署仓库的迁移文档执行。
+- 当前任务的部署需要时，可以执行 SSH、运行 `scripts/release-service.mjs`（它会取得 server 仓库锁、在 server `main` 生成服务 pin 提交并推送 GitHub、同步 Gitee）、在 `tencent` 上执行 Flux 调和命令和只读的 `kubectl` 检查、重启当前任务涉及的服务，以及修改服务器文件、配置或 `.env`；也可以清理当前任务涉及的远端数据或 volume。操作只限当前任务的组件和对象，不得影响无关服务。K3s 迁移完成后，不得用 Compose、`scp` 或手工修改服务器声明代替 Git 声明；服务的日常镜像 pin 只通过 `release-service.mjs` 提交，紧急回退按部署仓库迁移文档的显式 `git revert` 流程执行。
 - 不得删除、回滚、覆盖或重打已推送的镜像标签。不得在命令、日志或仓库中输出、提交任何凭据或机密。
 
 ### 索引、发布与提交
