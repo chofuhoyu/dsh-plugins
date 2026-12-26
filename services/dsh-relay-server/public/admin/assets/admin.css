@@ -585,7 +585,7 @@ select.input {
 .topbar {
   position: sticky; top: 0; z-index: 45;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  min-height: 76px;
+  min-height: 70px;
   padding: 12px clamp(18px, 2.9vw, 42px);
   background: rgba(243, 239, 228, 0.84);
   border-bottom: 1px solid rgba(23, 38, 31, 0.08);

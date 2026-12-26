@@ -39,9 +39,10 @@
 旧的 `deploy.zsh`/`deploy.ps1`/Compose 流程只保留为迁移前和回退路径。
 
 中继服务源码在本仓库的 `services/dsh-relay-server/`，不再作为独立仓库开发。它保持独立部署
-单元：有自己的 `package.json`、锁文件、测试、预览和 Dockerfile，不依赖 `plugins/` 或根目录
-的运行时代码。本仓库不引入 npm/pnpm workspace，服务包不得依赖或 import 插件包，插件包也不得
-引用服务目录。
+单元：有自己的 `package.json`、锁文件、测试、预览和 Dockerfile；生产运行时不依赖 `plugins/`、
+根目录运行时代码或其他服务。开发预览只共享 `scripts/preview/control/` 的控制页前端，这部分不进入
+生产镜像。本仓库不引入 npm/pnpm workspace，服务包不得依赖或 import 插件包，插件包也不得引用
+服务目录。
 
 中继服务的生产镜像是 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server`，只在
 `services/dsh-relay-server/` 的运行时源码、生产依赖或 Dockerfile 变化时构建。镜像以
@@ -59,11 +60,16 @@ pin 以来有变化，然后在 server `main` 生成 `[release] Pin dsh-relay-se
 ## 预览交付
 
 只有当前任务实际做了用户可见的改动时，才需要交付可运行的预览场景和预览链接；预览场景必须和
-改动一起提交。共享的 runner 与 `dsh-preview-kit` 在 `scripts/preview/`，永久保留在 main；场景放在
-`plugins/<name>/preview/scenarios/<id>/`，其中 manifest、入口模块和 fixture 也永久保留。
+改动一起提交。共享的 runner、控制页前端与 `dsh-preview-kit` 在 `scripts/preview/`，永久保留在
+main；场景放在 `plugins/<name>/preview/scenarios/<id>/`，其中 manifest、入口模块和 fixture 也
+永久保留。
 
 - 用根目录的 `npm run preview -- <plugin> --scenario <id>` 启动场景。没有 `--scenario` 时只启动
   控制页，不激活任何场景。控制页 URL 的 `?scenario=<id>` 是唯一另一种激活方式。
+- 控制页的 HTML、样式、浏览器端无刷新切换与 `/__preview` 的 GET/POST 控制端点处理只有一份实现，
+  位于 `scripts/preview/control/`；插件预览与中继预览各自只提供 controller 和视图适配。修改控制页
+  行为时改共享实现，两套预览必须同时使用它，不得在任一预览里复制或分叉控制页。中继预览从
+  `services/dsh-relay-server/preview/` 引用共享前端，因此只能在 monorepo 检出里运行。
 - 场景存在不等于场景生效。列举场景只读 manifest，不得自动 import、执行或选择“最新”的场景；
   切换场景必须创建新的隔离运行时，旧场景的运行状态不得复用。
 - 预览内容是版本化的场景库，不会在合入前删除。旧场景可以过期，更新或删除它们是一次显式的
@@ -89,8 +95,9 @@ pin 以来有变化，然后在 server `main` 生成 `[release] Pin dsh-relay-se
   与清理步骤不需要再次启动 preview。
 
 中继服务有独立的预览：在 `services/dsh-relay-server` 内运行
-`npm run preview -- --scenario <id>`，场景和规则见该目录的 `AGENTS.md`。根目录的
-`npm run preview` 只接受 `plugins/<name>`，不要用它启动中继预览。
+`npm run preview -- --scenario <id>`；它的网关与插件预览共享 `scripts/preview/control/` 的控制页
+前端，场景和规则见该目录的 `AGENTS.md`。根目录的 `npm run preview` 只接受 `plugins/<name>`，
+不要用它启动中继预览。
 
 DSH 二进制按 `DSH_BIN` → 已安装的 DSH Desktop 自带 CLI（macOS、Windows）→ `dsh` 的顺序解析；
 Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适用于较旧 DSH 的 `engines.dsh` 时，
@@ -148,3 +155,5 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 - 本仓库不创建发布 tag；中继服务也不创建。旧中继仓库的历史 tag 留在归档仓库。不得删除旧插件仓库、旧中继仓库和旧 tag，不得把插件或中继拆成独立仓库，不得在插件或服务目录里保留自己的 `.git`。
 - 插件包不得是 private，不得缺少 `name`、非空 `version`、指向本仓库的 `repository`/`directory` 或 `dsh.bundle.patch`。不得引入 npm/pnpm workspace、迁移锁文件，或使用 `workspace:` 运行时依赖。
 - 服务包保持 private，不声明 `dsh.bundle`，不进入市场索引；不得让服务依赖或 import 插件、根目录的运行时代码，也不得把服务文件放进插件发布包。
+  服务预览可以通过 `preview/` 共享 `scripts/preview/control/` 的控制页前端，但生产代码和镜像不得
+  引用它。

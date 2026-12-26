@@ -337,13 +337,53 @@ try {
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 工作区/)
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 会话/)
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
+  const homeHierarchy = await evaluate(`(() => {
+    const title = document.querySelector('#topbarTitle');
+    const kicker = document.querySelector('#topbarKicker');
+    const section = document.querySelector('#instancePickerTitle');
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    const description = document.querySelector('.view-head-copy p').getBoundingClientRect();
+    return {
+      bodyTitleCount: document.querySelectorAll('#viewRoot h1').length,
+      title: title?.textContent.trim() || '',
+      titleTag: title?.tagName || '',
+      titleSize: parseFloat(getComputedStyle(title).fontSize),
+      titleHidden: title?.hidden,
+      kicker: kicker?.textContent.trim() || '',
+      kickerHidden: kicker?.hidden,
+      kickerInstance: kicker?.classList.contains('is-instance'),
+      section: section?.textContent.trim() || '',
+      sectionSize: parseFloat(getComputedStyle(section).fontSize),
+      topbarHeight: topbar.height,
+      topbarBottom: topbar.bottom,
+      descriptionTop: description.top,
+    };
+  })()`)
+  assert.equal(homeHierarchy.bodyTitleCount, 0, 'the session body must not repeat the page title')
+  assert.equal(homeHierarchy.title, '会话')
+  assert.equal(homeHierarchy.titleTag, 'H1')
+  assert.ok(homeHierarchy.titleSize >= 32, 'the topbar page title keeps its large heading scale')
+  assert.equal(homeHierarchy.titleHidden, false)
+  assert.equal(homeHierarchy.kicker, 'SESSIONS', 'the English kicker stays as the page-title decoration')
+  assert.equal(homeHierarchy.kickerHidden, false)
+  assert.equal(homeHierarchy.kickerInstance, false)
+  assert.equal(homeHierarchy.section, 'DSH 实例')
+  assert.ok(homeHierarchy.sectionSize >= 24, 'instance section keeps its section heading scale')
+  assert.ok(homeHierarchy.descriptionTop - homeHierarchy.topbarBottom <= 24, 'the page description stays close to the topbar')
+  assert.ok(await evaluate(`(() => {
+    const first = document.querySelector('.directory-panel .remote-session')?.getBoundingClientRect();
+    return Boolean(first && first.top >= 0 && first.bottom <= innerHeight);
+  })()`), 'recent sessions should be visible without scrolling at desktop size')
   // The sidebar is a flat, newest-first session list across every workspace.
   assert.equal(await evaluate("document.querySelectorAll('#sideSessions .side-workspace').length"), 0)
   assert.deepEqual(
     await evaluate("[...document.querySelectorAll('#sideSessions .side-session')].map((item) => item.dataset.sessionId)"),
     ['ui-newest', 'ui-session', 'ui-loose', 'ui-older'],
   )
-  assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /所有会话[\s\S]*最新在前/)
+  assert.equal(
+    await evaluate("document.querySelector('#sideSessions .side-session-list')?.getAttribute('aria-label')"),
+    '全部会话，最新在前',
+  )
   // The home directory is also a flat, newest-first session list across every
   // workspace, with the workspace and path shown on each row.
   assert.deepEqual(
@@ -440,6 +480,16 @@ try {
   await evaluate("document.querySelector('a.nav-link[data-view=\"keys\"]').click()")
   await until(evaluate, "document.querySelector('.key-label-cell')?.innerText.includes('UI 待删除密钥')", 'enrollment key ledger')
   assert.equal(await evaluate('window.__spaMarker'), 'stay', 'keys view stays in the app')
+  const keysFrame = await evaluate(`(() => {
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    const description = document.querySelector('.view-head-copy p').getBoundingClientRect();
+    return { topbarHeight: topbar.height, topbarBottom: topbar.bottom, descriptionTop: description.top };
+  })()`)
+  assert.ok(Math.abs(keysFrame.topbarHeight - homeHierarchy.topbarHeight) <= 0.5, 'topbar height is consistent between pages')
+  assert.ok(
+    Math.abs((keysFrame.descriptionTop - keysFrame.topbarBottom) - (homeHierarchy.descriptionTop - homeHierarchy.topbarBottom)) <= 0.5,
+    'topbar-to-content spacing is consistent between pages',
+  )
   assert.equal(await evaluate("Boolean(document.querySelector('[data-action=\"revoke-key\"]'))"), false)
   assert.equal(await evaluate(`Boolean(document.querySelector('[data-action="delete-key"][data-id="${disposableKey.id}"]'))`), true)
   assert.equal(await evaluate(`Boolean(document.querySelector('[data-action="delete-key"][data-id="${enrollment.id}"]'))`), false)
@@ -532,7 +582,10 @@ try {
   assert.equal(await evaluate("document.querySelector('#sessionView').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#sessionStylesheet').media"), 'all')
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
-  assert.match(await evaluate("document.querySelector('#topbarSection').textContent"), /UI 测试实例/)
+  assert.match(await evaluate("document.querySelector('#topbarKicker').textContent"), /UI 测试实例/)
+  assert.equal(await evaluate("document.querySelector('#topbarKicker').classList.contains('is-instance')"), true)
+  assert.equal(await evaluate("document.querySelector('#topbarTitle').hidden"), true)
+  assert.equal(await evaluate("document.querySelector('#sessionTitle').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#statusPill').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#livePill').hidden"), true)
   await until(evaluate, "!document.querySelector('#composerPermission').hidden && document.querySelector('#permissionValue').textContent === '工作区可写'", 'session permission selector')
@@ -558,7 +611,7 @@ try {
   slowSecondCatalog = false
   const sidebarHeightLoaded = await sidebarCardHeight()
   assert.ok(Math.abs(sidebarHeightLoaded - sidebarHeightBefore) < 0.5, `sidebar card keeps its height after loading (before ${sidebarHeightBefore}, loaded ${sidebarHeightLoaded})`)
-  assert.equal(await evaluate("document.querySelector('#topbarSection').textContent"), 'UI 测试实例')
+  assert.equal(await evaluate("document.querySelector('#topbarKicker').textContent"), 'UI 测试实例')
   await evaluate(`(() => { const select = document.querySelector('#sideInstanceSelect'); select.value = ${JSON.stringify(enrolled.instanceId)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
   await until(evaluate, "document.querySelector('#sideSessions').innerText.includes('UI 工作区')", 'first instance back in sidebar')
   await evaluate("document.querySelector('[data-action=\"side-open-session\"][data-session-id=\"ui-session\"]').click()")
@@ -718,7 +771,7 @@ try {
   })()`)
   assert.ok(Math.abs(drawerCloseButton.width - drawerCloseButton.height) < 1, `mobile drawer close button must stay circular: ${JSON.stringify(drawerCloseButton)}`)
   await screenshot('mobile-drawer.png')
-  await evaluate("document.querySelector('a.side-all-link').click()")
+  await evaluate("document.querySelector('a.side-sessions-title').click()")
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card') && !document.body.classList.contains('nav-open')", 'mobile session home')
   await sleep(250)
   await screenshot('mobile-home.png')

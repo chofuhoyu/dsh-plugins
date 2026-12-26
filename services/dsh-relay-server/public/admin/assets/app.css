@@ -27,7 +27,7 @@
 .nav-link { min-height: 37px; padding: 0 11px; gap: 10px; border-radius: 12px; font-size: 12.5px; }
 .nav-link.active::before { left: -4px; height: 16px; }
 .nav-count { font-size: 9px; }
-.sidebar-spacer { flex: 1 1 12px; min-height: 12px; }
+.sidebar-spacer { flex: 0 0 12px; min-height: 12px; }
 .sidebar-relay-card { padding: 10px 12px 9px; border-radius: 14px; }
 .sidebar-card-label { font-family: var(--font-sans); font-size: 9px; letter-spacing: 0.06em; text-transform: none; }
 .sidebar-card-url { margin-top: 2px; font-size: 10.5px; }
@@ -36,8 +36,7 @@
 .sidebar-footnote { display: none; }
 
 .side-sessions {
-  display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0;
-  height: min(36vh, 430px);
+  display: flex; flex-direction: column; flex: 1 1 auto; min-height: 180px;
   margin-bottom: 13px; padding: 11px 9px 9px;
   border: 1px solid rgba(243, 237, 222, 0.12);
   border-radius: 18px;
@@ -56,15 +55,15 @@
 .side-sessions-mark { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--orange); box-shadow: 0 0 0 3px rgba(238, 107, 61, 0.16); }
 .side-sessions-tools { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .side-online-count { color: #90ac9d; font-family: var(--font-mono); font-size: 9px; white-space: nowrap; }
-.side-icon-btn {
+.side-new-btn {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 27px; height: 27px; padding: 0; flex: 0 0 auto;
-  border: 1px solid transparent; border-radius: 8px;
+  gap: 4px; height: 27px; padding: 0 8px; flex: 0 0 auto;
+  border: 1px solid rgba(243, 237, 222, 0.14); border-radius: 999px;
   background: transparent; color: #9cb7a8; cursor: pointer;
+  font: inherit; font-size: 10.5px; font-weight: 600;
   transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
-.side-icon-btn:hover { background: rgba(247, 243, 232, 0.08); color: #fff; border-color: rgba(247, 243, 232, 0.1); }
-.side-icon-btn.is-spinning svg { animation: spin 0.8s linear infinite; }
+.side-new-btn:hover { background: rgba(247, 243, 232, 0.08); color: #fff; border-color: rgba(247, 243, 232, 0.22); }
 
 .side-instance-select {
   width: 100%; height: 34px; padding: 0 27px 0 10px;
@@ -133,20 +132,6 @@
 .side-session-current { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; background: rgba(200, 225, 132, 0.18); color: var(--lime); font-size: 9px; font-weight: 650; }
 .side-session > svg { flex: 0 0 auto; color: #7f9c8d; }
 .side-session:hover > svg { color: #dce4d8; }
-.side-other-head { margin: 5px 3px 1px; padding-top: 8px; border-top: 1px solid rgba(243, 237, 222, 0.09); color: #87a393; font-size: 9.5px; font-weight: 600; letter-spacing: 0.04em; }
-.side-flat-head {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin: 0 3px 3px; padding: 0 2px 7px; border-bottom: 1px solid rgba(243, 237, 222, 0.08);
-  color: #96b1a4; font-size: 9.5px; font-weight: 600; line-height: 1.45;
-}
-.side-flat-head span:last-child { color: #789889; font-family: var(--font-mono); font-size: 8.5px; font-weight: 500; }
-.side-all-link {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  margin-top: 8px; padding: 8px 5px 2px; border-top: 1px solid rgba(243, 237, 222, 0.09);
-  color: #b8cdbf; font-size: 11px; font-weight: 550; text-decoration: none;
-}
-.side-all-link:hover { color: #fff; }
-
 .side-admin { margin-top: 1px; }
 
 /* --------------------------------------------------------------------------
@@ -154,15 +139,32 @@
    -------------------------------------------------------------------------- */
 
 .topbar-left { flex: 1 1 auto; min-width: 0; }
+.topbar { flex: 0 0 auto; }
 .topbar-context { flex: 1 1 auto; min-width: 0; }
+.topbar-kicker {
+  margin-bottom: 1px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.14em; color: var(--orange-deep); text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.topbar-kicker::before { content: ""; display: inline-block; width: 18px; height: 1px; margin-right: 8px; vertical-align: middle; background: currentColor; }
+.topbar-kicker.is-instance { font-family: var(--font-sans); font-size: 11px; font-weight: 550; letter-spacing: 0; color: var(--muted); text-transform: none; }
+.topbar-kicker.is-instance::before { display: none; }
+.topbar-title { margin: 0; font-size: clamp(28px, 2.4vw, 36px); line-height: 1.08; }
 .topbar-right { min-width: 0; }
-.topbar-context .session-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.topbar-context .session-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(20px, 1.7vw, 24px); }
 .topbar-right .relay-status { height: 34px; }
 .topbar-right .live-pill[hidden], .topbar-right .relay-status[hidden], .topbar-title[hidden] { display: none !important; }
 @media (max-width: 760px) {
   .topbar-right .relay-status { height: 32px; padding: 0 9px; gap: 5px; font-size: 10.5px; }
+  .topbar-kicker { display: none; }
+  .topbar-title { font-size: 24px; }
   .topbar-context .session-title { font-size: 19px; }
 }
+
+.view-wrap { padding-top: clamp(16px, 1.4vw, 20px); }
+.view-head { align-items: flex-start; margin-bottom: 18px; gap: 12px 20px; }
+.view-head-copy { max-width: 72ch; }
+.view-head p { margin: 0; font-size: 13px; line-height: 1.7; }
 
 /* --------------------------------------------------------------------------
    App/session frame glue
@@ -193,7 +195,7 @@ html.keyboard-open body.session-active .topbar { display: none; }
    Session-first home: online instance cards + workspace/session directory
    -------------------------------------------------------------------------- */
 
-.sessions-home { display: grid; gap: 18px; }
+.sessions-home { display: grid; gap: 16px; }
 .sessions-head { margin-bottom: 0; }
 .sessions-summary {
   display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px;
@@ -206,12 +208,12 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .instance-picker { display: grid; gap: 12px; }
 .section-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .section-kicker { margin: 0 0 3px; color: var(--orange-deep); font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.13em; }
-.section-line h2, .directory-panel-head h2 { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
+.section-line h2 { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
 .section-note { color: var(--muted); font-size: 11px; line-height: 1.6; }
-.instance-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 11px; }
+.instance-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 9px; }
 .instance-card {
-  display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 14px 14px 14px 13px;
-  border: 1px solid var(--line); border-radius: 19px;
+  display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 15px;
   background: rgba(255, 252, 245, 0.83); color: var(--ink); text-align: left; font: inherit; cursor: pointer;
   box-shadow: 0 14px 36px -31px rgba(19, 41, 32, 0.5);
   transition: transform 0.16s var(--ease), border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
@@ -220,16 +222,17 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .instance-card.is-active { border-color: #a9c17a; background: linear-gradient(135deg, #fffdf5 0%, #f0f5e2 100%); box-shadow: 0 16px 36px -27px rgba(32, 80, 55, 0.5), inset 3px 0 0 var(--forest); }
 .instance-card-avatar {
   flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  width: 42px; height: 42px; border-radius: 13px; background: var(--forest); color: #f6f1df;
-  font-family: var(--font-display); font-size: 22px; font-weight: 600; line-height: 1;
+  width: 33px; height: 33px; border-radius: 11px; background: var(--forest); color: #f6f1df;
+  font-family: var(--font-display); font-size: 18px; font-weight: 600; line-height: 1;
 }
 .instance-card:nth-child(3n+2) .instance-card-avatar { background: #2c5648; }
 .instance-card:nth-child(3n) .instance-card-avatar { background: #70523a; }
-.instance-card-copy { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
-.instance-card-copy strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); font-size: 13px; font-weight: 700; line-height: 1.4; }
+.instance-card-copy { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.instance-card-copy strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); font-size: 12.5px; font-weight: 700; line-height: 1.35; }
 .instance-card-copy span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-family: var(--font-mono); font-size: 9px; line-height: 1.5; }
-.instance-card-side { flex: 0 0 auto; display: grid; justify-items: end; gap: 7px; }
-.instance-card-go { display: inline-flex; align-items: center; gap: 4px; color: var(--forest); font-size: 10.5px; font-weight: 650; white-space: nowrap; }
+.instance-card-copy .instance-card-meta { display: flex; align-items: center; gap: 6px; color: var(--muted); font-family: var(--font-sans); font-size: 10px; line-height: 1.4; }
+.instance-card-meta i { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: #2b9a6d; box-shadow: 0 0 0 2px rgba(43, 154, 109, 0.12); }
+.instance-card-go { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; color: var(--forest); font-size: 10.5px; font-weight: 650; white-space: nowrap; }
 .instance-card.is-active .instance-card-go { color: var(--orange-deep); }
 .instance-card-offline { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 1px; }
 .instance-card-offline-label { color: var(--muted); font-size: 10.5px; }
@@ -247,16 +250,6 @@ html.keyboard-open body.session-active .topbar { display: none; }
   overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius);
   background: rgba(255, 252, 245, 0.86); box-shadow: var(--shadow);
 }
-.directory-panel-head {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  padding: 21px 24px 19px; border-bottom: 1px solid var(--line);
-  background:
-    radial-gradient(ellipse 55% 160% at 100% 0%, rgba(200, 225, 132, 0.18), transparent 70%),
-    rgba(255, 253, 247, 0.33);
-}
-.directory-panel-copy { min-width: 0; }
-.directory-panel-copy p:last-child { margin: 6px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
-.directory-panel-meta { display: flex; align-items: center; align-self: center; gap: 8px; }
 .directory-panel .remote-toolbar { display: none; }
 .directory-panel .directory-session-pane { padding: 19px 22px 22px; }
 .directory-panel .remote-session { border-radius: 14px; padding: 12px 13px; }
@@ -268,6 +261,17 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .workspace-search { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; margin: 0 0 11px; }
 .directory-session-pane > .workspace-search { margin-bottom: 12px; }
 .create-card .workspace-search { flex: 0 0 auto; }
+
+@media (min-width: 1025px) {
+  body.sessions-view { overflow: hidden; }
+  body.sessions-view .app-shell { height: 100dvh; min-height: 0; overflow: hidden; }
+  body.sessions-view .main-col { height: 100dvh; min-height: 0; overflow: hidden; }
+  body.sessions-view .view-wrap { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
+  body.sessions-view .sessions-home { flex: 1 1 auto; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
+  body.sessions-view .directory-panel { display: flex; flex-direction: column; min-height: 0; }
+  body.sessions-view .directory-panel > .directory-session-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  body.sessions-view .directory-panel > .empty-state { flex: 1 1 auto; }
+}
 
 /* --------------------------------------------------------------------------
    New session page: workspace, permission preset, and model selectors
@@ -381,16 +385,10 @@ html.keyboard-open body.session-active .topbar { display: none; }
   .create-layout { grid-template-columns: minmax(0, 1fr); }
   .create-workspace-list { max-height: 320px; }
 }
-@media (max-width: 1024px) {
-  .side-sessions { height: min(34vh, 360px); }
-}
 @media (max-width: 760px) {
   .sessions-home { gap: 14px; }
-  .instance-cards { grid-template-columns: minmax(0, 1fr); gap: 9px; }
-  .instance-card { padding: 12px 12px 12px 11px; border-radius: 17px; }
-  .instance-card-avatar { width: 38px; height: 38px; border-radius: 12px; font-size: 20px; }
-  .section-line h2, .directory-panel-head h2 { font-size: 22px; }
-  .section-note { display: none; }
+  .instance-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .section-line h2 { font-size: 22px; }
   .directory-panel { border-radius: 19px; }
   .directory-panel-head { padding: 17px 16px 15px; }
   .directory-panel .directory-session-pane { padding: 17px 15px 19px; }

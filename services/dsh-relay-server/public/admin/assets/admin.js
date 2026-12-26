@@ -1364,6 +1364,7 @@ async function navigate(target, { replace = false } = {}) {
 }
 
 function updateNav(view) {
+  document.body.classList.toggle('sessions-view', view === 'sessions');
   $all('.nav-link').forEach((link) => {
     const active = link.dataset.view === view;
     link.classList.toggle('active', active);
@@ -1371,16 +1372,28 @@ function updateNav(view) {
   });
   const sessionTitleLink = $('#sideSessionsTitle');
   if (sessionTitleLink) sessionTitleLink.classList.toggle('active', view === 'session' || view === 'sessions' || view === 'newSession');
+  const kicker = $('#topbarKicker');
+  const title = $('#topbarTitle');
   if (view === 'session') {
-    const section = $('#topbarSection');
-    if (section) section.textContent = state.activeSession?.instanceLabel || '会话';
+    if (title) title.hidden = true;
+    const label = state.activeSession?.instanceLabel || '';
+    if (kicker) {
+      kicker.textContent = label;
+      kicker.hidden = !label;
+      kicker.classList.add('is-instance');
+    }
     return;
   }
   const meta = VIEW_META[view] || VIEW_META.sessions;
-  const section = $('#topbarSection');
-  const title = $('#topbarTitle');
-  if (section) section.textContent = meta.title;
-  if (title) title.textContent = meta.title;
+  if (kicker) {
+    kicker.textContent = meta.kicker;
+    kicker.hidden = false;
+    kicker.classList.remove('is-instance');
+  }
+  if (title) {
+    title.textContent = meta.title;
+    title.hidden = false;
+  }
   document.title = `${meta.title} · DSH Relay Server`;
 }
 
@@ -1398,13 +1411,11 @@ function applySessionChrome(active) {
   const lastUpdated = $('#lastUpdated');
   const topbarTitle = $('#topbarTitle');
   const sessionTitle = $('#sessionTitle');
-  const kicker = $('#topbarKicker');
   if (livePill) livePill.hidden = active;
   if (statusPill) statusPill.hidden = !active;
   if (lastUpdated) lastUpdated.hidden = active;
   if (topbarTitle) topbarTitle.hidden = active;
   if (sessionTitle) sessionTitle.hidden = !active;
-  if (kicker) kicker.textContent = 'DSH Relay Server';
 }
 
 function leaveSessionRoute() {
@@ -1507,8 +1518,13 @@ function handleSessionInfo(event) {
     instanceId: typeof detail.instanceId === 'string' && detail.instanceId ? detail.instanceId : previous.instanceId,
     instanceLabel: typeof detail.instanceLabel === 'string' ? detail.instanceLabel : previous.instanceLabel,
   };
-  const section = $('#topbarSection');
-  if (section) section.textContent = state.activeSession.instanceLabel || '会话';
+  const kicker = $('#topbarKicker');
+  if (kicker) {
+    const label = state.activeSession.instanceLabel || '';
+    kicker.textContent = label;
+    kicker.hidden = !label;
+    kicker.classList.add('is-instance');
+  }
   renderSidebarDirectory();
   if (state.activeSession.instanceId && state.activeSession.instanceId !== state.directory.instanceId) {
     state.directory.instanceId = state.activeSession.instanceId;
@@ -1531,6 +1547,13 @@ function skeletonLine(width = '100%', height = 12) {
   return `<span class="skeleton skel-line" style="display:block;width:${esc(width)};height:${Number(height)}px"></span>`;
 }
 
+function renderViewHead(meta, { actions = '', className = '' } = {}) {
+  return `<div class="view-head ${className}">
+    <div class="view-head-copy"><p>${esc(meta.desc)}</p></div>
+    ${actions ? `<div class="view-actions">${actions}</div>` : ''}
+  </div>`;
+}
+
 function renderSkeleton(view) {
   const meta = VIEW_META[view] || VIEW_META.sessions;
   if (view === 'overview') {
@@ -1548,13 +1571,7 @@ function renderSkeleton(view) {
       </div>`;
   }
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-    </div>
+    ${renderViewHead(meta)}
     <div class="skeleton-page" aria-busy="true" aria-label="正在加载${esc(meta.title)}">
       <div class="skeleton" style="height:60px;border-radius:18px;margin-bottom:18px"></div>
       <div class="panel" style="overflow:hidden">
@@ -1569,13 +1586,7 @@ function renderSkeleton(view) {
 function renderViewError(view, error) {
   const meta = VIEW_META[view] || VIEW_META.sessions;
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-    </div>
+    ${renderViewHead(meta)}
     <div class="panel">
       <div class="empty-state">
         <span class="empty-icon orange">${icon('wifiOff', 25)}</span>
@@ -1689,17 +1700,17 @@ function renderDirectoryInstanceCard(instance) {
     instance.plugin_version ? `插件 ${instance.plugin_version}` : '',
     instance.dsh_version ? `DSH ${instance.dsh_version}` : '',
   ].filter(Boolean).join(' · ') || '版本未上报';
+  const primaryVersion = instance.plugin_version
+    ? `插件 ${instance.plugin_version}`
+    : (instance.dsh_version ? `DSH ${instance.dsh_version}` : '版本未上报');
   const initial = Array.from(labelOfInstance(instance).trim())[0] || 'D';
   return `<button type="button" class="instance-card ${active ? 'is-active' : ''}" data-action="select-directory-instance" data-id="${esc(instance.id)}" aria-pressed="${active ? 'true' : 'false'}">
     <span class="instance-card-avatar" aria-hidden="true">${esc(initial.toUpperCase())}</span>
     <span class="instance-card-copy">
       <strong title="${esc(labelOfInstance(instance))}">${esc(labelOfInstance(instance))}</strong>
-      <span>${esc(versions)}</span>
+      <span class="instance-card-meta" title="${esc(versions)}"><i aria-hidden="true"></i>在线 · ${esc(primaryVersion)}</span>
     </span>
-    <span class="instance-card-side">
-      <span class="status-pill tone-online">在线</span>
-      <span class="instance-card-go">${active ? '已进入' : '进入'}${icon('arrowRight', 12)}</span>
-    </span>
+    <span class="instance-card-go">${active ? '已进入' : '进入'}${icon('arrowRight', 12)}</span>
   </button>`;
 }
 
@@ -1991,14 +2002,7 @@ function renderNewSession() {
   const online = instances.filter((item) => item.online);
   const selectedInstance = instances.find((item) => item.id === dir.instanceId) || null;
   const back = `<a class="btn btn-ghost btn-sm" href="/">${icon('arrowRight', 15, 'flip-x')}<span>返回会话</span></a>`;
-  const head = `<div class="view-head new-session-head">
-    <div class="view-head-copy">
-      <p class="eyebrow">${esc(meta.kicker)}</p>
-      <h1>${esc(meta.title)}</h1>
-      <p>${esc(meta.desc)}</p>
-    </div>
-    <div class="view-actions">${back}</div>
-  </div>`;
+  const head = renderViewHead(meta, { className: 'new-session-head', actions: back });
   if (!state.instances) {
     return `<div class="new-session-page">${head}<div class="panel"><div class="empty-state"><span class="spinner" aria-hidden="true"></span><h3>正在读取实例…</h3></div></div></div>`;
   }
@@ -2284,18 +2288,11 @@ function renderSessions() {
   const offline = instances.filter((item) => !item.online);
   const selected = instances.find((item) => item.id === state.directory.instanceId) || null;
   const summaryText = instances.length === 0 ? '等待实例接入' : `${online.length} 台在线 · ${instances.length} 台已接入`;
-  const head = `
-    <div class="view-head sessions-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <span class="sessions-summary ${online.length ? '' : 'is-empty'}"><i aria-hidden="true"></i>${esc(summaryText)}</span>
-        <button type="button" class="btn btn-soft btn-sm" data-action="refresh-directory">${icon('refresh', 15)}<span>刷新目录</span></button>
-      </div>
-    </div>`;
+  const head = renderViewHead(meta, {
+    className: 'sessions-head',
+    actions: `<span class="sessions-summary ${online.length ? '' : 'is-empty'}"><i aria-hidden="true"></i>${esc(summaryText)}</span>
+      <button type="button" class="btn btn-soft btn-sm" data-action="refresh-directory">${icon('refresh', 15)}<span>刷新目录</span></button>`,
+  });
 
   if (instances.length === 0) {
     return `<div class="sessions-home">${head}
@@ -2312,7 +2309,7 @@ function renderSessions() {
 
   const picker = `<section class="instance-picker" aria-labelledby="instancePickerTitle">
     <div class="section-line">
-      <div class="section-heading"><p class="section-kicker">在线实例</p><h2 id="instancePickerTitle">选择在线实例</h2></div>
+      <div class="section-heading"><p class="section-kicker">在线实例</p><h2 id="instancePickerTitle">DSH 实例</h2></div>
       <span class="section-note">只有在线实例可以读取会话目录与新建会话</span>
     </div>
     ${online.length
@@ -2323,28 +2320,9 @@ function renderSessions() {
 
   let directory = '';
   if (selected?.online) {
-    directory = `<section class="directory-panel" aria-labelledby="directoryPanelTitle">
-      <header class="directory-panel-head">
-        <div class="directory-panel-copy">
-          <p class="section-kicker">实例会话</p>
-          <h2 id="directoryPanelTitle">${esc(labelOfInstance(selected))}</h2>
-          <p>按活跃时间浏览这个实例在所有工作区的会话，点击会话直接进入。</p>
-        </div>
-        <div class="directory-panel-meta"><span class="remote-presence is-online"><i aria-hidden="true"></i>在线 · 实时目录</span></div>
-      </header>
-      ${renderDirectoryBody(selected)}
-    </section>`;
+    directory = `<section class="directory-panel" aria-label="${esc(labelOfInstance(selected))} 的工作区与会话">${renderDirectoryBody(selected)}</section>`;
   } else if (selected && !selected.online) {
-    directory = `<section class="directory-panel" aria-labelledby="directoryPanelTitle">
-      <header class="directory-panel-head">
-        <div class="directory-panel-copy">
-          <p class="section-kicker">实例会话</p>
-          <h2 id="directoryPanelTitle">${esc(labelOfInstance(selected))}</h2>
-        </div>
-        <div class="directory-panel-meta"><span class="remote-presence"><i aria-hidden="true"></i>离线</span></div>
-      </header>
-      ${renderDirectoryBody(selected)}
-    </section>`;
+    directory = `<section class="directory-panel" aria-label="${esc(labelOfInstance(selected))} 的工作区与会话">${renderDirectoryBody(selected)}</section>`;
   }
   return `<div class="sessions-home">${head}${picker}${directory}</div>`;
 }
@@ -2503,9 +2481,7 @@ function renderSidebarDirectory() {
   const onlineCount = $('#sideOnlineCount');
   const instances = activeDirectoryInstances();
   const online = instances.filter((item) => item.online).length;
-  if (onlineCount) onlineCount.textContent = instances.length ? `${online} 在线` : '';
-  const refreshing = $('[data-action="refresh-directory"]');
-  if (refreshing) refreshing.classList.toggle('is-spinning', Boolean(state.directory.loading));
+  if (onlineCount) onlineCount.textContent = instances.length ? `${online} 台在线` : '';
   if (select) {
     const previous = select.value;
     const options = instances.map((item) => `<option value="${esc(item.id)}" ${item.id === state.directory.instanceId ? 'selected' : ''}>${esc(labelOfInstance(item))}${item.online ? '' : ' · 离线'}</option>`).join('');
@@ -2563,8 +2539,7 @@ function renderSidebarDirectory() {
     host.innerHTML = `<div class="side-state"><strong>还没有可显示的会话</strong><p>新建一个会话，它会出现在这里。</p><button type="button" class="side-state-action" data-action="new-remote-session" data-instance-id="${esc(selected.id)}">新建会话</button></div>`;
     return;
   }
-  host.innerHTML = `<div class="side-flat-head"><span>所有会话</span><span>${sessions.length} 个 · 最新在前</span></div>
-    <div class="side-session-list">${sessions.map(renderSidebarSession).join('')}</div>`;
+  host.innerHTML = `<div class="side-session-list" aria-label="全部会话，最新在前">${sessions.map(renderSidebarSession).join('')}</div>`;
 }
 
 function renderStorage() {
@@ -2633,16 +2608,7 @@ function renderStorage() {
   }).join('');
 
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <button type="button" class="btn btn-outline-danger btn-sm" data-action="clear-all-cache" ${cacheSessions === 0 ? 'disabled' : ''}>${icon('trash', 15)}<span>清除全部缓存</span></button>
-      </div>
-    </div>
+    ${renderViewHead(meta, { actions: `<button type="button" class="btn btn-outline-danger btn-sm" data-action="clear-all-cache" ${cacheSessions === 0 ? 'disabled' : ''}>${icon('trash', 15)}<span>清除全部缓存</span></button>` })}
     ${cards}
     <div class="settings-note storage-note">${icon('info', 16)}<p>中继会把每个会话的最新视图与已加载的分页消息保存在服务器 SQLite 中，打开会话时先显示缓存，再在实例在线时实时校正；实例离线时仍可查看已缓存的会话历史。清除缓存不会删除 DSH 中的原始会话，下一次在线同步会重新写入。</p></div>
     <div class="storage-instance-list">
@@ -3089,17 +3055,9 @@ function renderInstances() {
   const online = instances.filter((inst) => inst?.online && inst?.status !== 'revoked').length;
   const revoked = instances.filter((inst) => inst?.status === 'revoked').length;
   const offline = instances.length - online - revoked;
-  const head = `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <a class="btn btn-primary" href="/keys">${icon('plus', 16)}<span>生成连接密钥</span></a>
-      </div>
-    </div>`;
+  const head = renderViewHead(meta, {
+    actions: `<a class="btn btn-primary" href="/keys">${icon('plus', 16)}<span>生成连接密钥</span></a>`,
+  });
   if (!instances.length) {
     return `${head}
       <div class="summary-strip" aria-label="实例概况">
@@ -3370,16 +3328,7 @@ function renderKeys() {
   const filterButtons = [['all', '全部'], ['unused', '待使用'], ['used', '已使用'], ['expired', '已过期'], ['revoked', '已撤销']]
     .map(([value, label]) => `<button type="button" class="filter-chip ${state.filters.keysFilter === value ? 'is-active' : ''}" data-action="set-keys-filter" data-filter="${value}" aria-pressed="${state.filters.keysFilter === value}">${label} ${counts[value]}</button>`).join('');
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <span class="status-pill no-dot tone-info">${icon('key', 13)} 一次性凭证</span>
-      </div>
-    </div>
+    ${renderViewHead(meta, { actions: `<span class="status-pill no-dot tone-info">${icon('key', 13)} 一次性凭证</span>` })}
     <div class="keys-layout">
       <section class="create-key-panel" aria-labelledby="createKeyTitle">
         <span class="panel-kicker">NEW ENROLLMENT KEY</span>
@@ -3666,16 +3615,7 @@ function renderLinks() {
   const filterButtons = [['all', '全部'], ['active', '已启用'], ['disabled', '已停用']]
     .map(([value, label]) => `<button type="button" class="filter-chip ${state.filters.linksFilter === value ? 'is-active' : ''}" data-action="set-links-filter" data-filter="${value}" aria-pressed="${state.filters.linksFilter === value}">${label}</button>`).join('');
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <a class="btn btn-primary" href="/keys">${icon('plus', 16)}<span>生成连接密钥</span></a>
-      </div>
-    </div>
+    ${renderViewHead(meta, { actions: `<a class="btn btn-primary" href="/keys">${icon('plus', 16)}<span>生成连接密钥</span></a>` })}
     <div class="summary-strip" aria-label="会话链接概况">
       <div class="summary-item"><strong>${links.length}</strong><span>全部链接</span></div>
       <div class="summary-item"><strong class="summary-accent">${activeCount}</strong><span>已启用链接</span></div>
@@ -3984,16 +3924,7 @@ function renderAudit() {
   const extraOption = a.type && !Object.prototype.hasOwnProperty.call(AUDIT_META, a.type)
     ? `<option value="${esc(a.type)}" selected>${esc(a.type)}</option>` : '';
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <button type="button" class="btn btn-ghost btn-sm" data-action="refresh-audit">${icon('refresh', 15)}<span>刷新日志</span></button>
-      </div>
-    </div>
+    ${renderViewHead(meta, { actions: `<button type="button" class="btn btn-ghost btn-sm" data-action="refresh-audit">${icon('refresh', 15)}<span>刷新日志</span></button>` })}
     <section class="panel panel-flush audit-panel" aria-labelledby="auditTitle">
       <div class="panel-head">
         <div class="panel-heading">
@@ -4088,17 +4019,10 @@ function renderSettings() {
   const otherCount = sessions.filter((session) => !session.current).length;
 
   return `
-    <div class="view-head">
-      <div class="view-head-copy">
-        <p class="eyebrow">${esc(meta.kicker)}</p>
-        <h1>${esc(meta.title)}</h1>
-        <p>${esc(meta.desc)}</p>
-      </div>
-      <div class="view-actions">
-        <span id="settingsAccountBadge" class="status-pill tone-online">账号 ${esc(state.username || '')} · 管理员</span>
-        <span id="settingsPasskeyBadge" class="status-pill ${passkeyCount > 0 ? 'tone-online' : 'tone-offline'}">${passkeyCount} 个通行密钥</span>
-      </div>
-    </div>
+    ${renderViewHead(meta, {
+      actions: `<span id="settingsAccountBadge" class="status-pill tone-online">账号 ${esc(state.username || '')} · 管理员</span>
+        <span id="settingsPasskeyBadge" class="status-pill ${passkeyCount > 0 ? 'tone-online' : 'tone-offline'}">${passkeyCount} 个通行密钥</span>`,
+    })}
 
     <div class="settings-grid settings-single">
       <section class="panel settings-panel appearance-panel" aria-labelledby="appearanceTitle">
