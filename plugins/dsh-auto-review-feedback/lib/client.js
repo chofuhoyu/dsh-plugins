@@ -243,6 +243,7 @@ var zh = {
   "review.expand": "\u653E\u5927\u68C0\u67E5",
   "review.expandInline": "\u5168\u5C4F\u68C0\u67E5",
   "review.exitFullscreen": "\u9000\u51FA\u5168\u5C4F",
+  "review.showSidebar": "\u5C55\u5F00\u4FA7\u8FB9\u680F",
   "review.explainSeparators": "\u89E3\u91CA\u5206\u9694\u7B26",
   "review.copy": "\u590D\u5236\u539F\u59CB\u547D\u4EE4",
   "review.copyAction": "\u590D\u5236",
@@ -328,6 +329,7 @@ var en = {
   "review.expand": "Expand inspector",
   "review.expandInline": "Full-screen inspect",
   "review.exitFullscreen": "Exit full screen",
+  "review.showSidebar": "Show sidebar",
   "review.explainSeparators": "Explain separators",
   "review.copy": "Copy original command",
   "review.copyAction": "Copy",
@@ -1126,6 +1128,30 @@ var CODE_GUTTER_WIDTH = 44;
 var CODE_RIGHT_PADDING = 10;
 var CODE_PIN_RESERVE = 28;
 var CODE_SAFETY = 8;
+function resolveOverlayHost(element) {
+  const explicit = element.closest("[data-arf-overlay-host]");
+  if (explicit !== null) return explicit;
+  const content = element.closest("[data-conversation-content]");
+  const fallback = content ?? element.closest("[data-conversation-scroll]")?.parentElement ?? null;
+  if (fallback === null) return null;
+  const rootSlot = fallback.closest('[data-slot="root"]');
+  if (rootSlot === null) return fallback;
+  let frame = fallback;
+  while (frame.parentElement !== null && frame.parentElement !== rootSlot) frame = frame.parentElement;
+  if (frame.parentElement !== rootSlot) return fallback;
+  let column = fallback;
+  while (column.parentElement !== null && column.parentElement !== frame) column = column.parentElement;
+  return column.parentElement === frame ? column : fallback;
+}
+function hasSidebarOpenerOutside(rect) {
+  for (const opener of document.querySelectorAll("[data-sidebar-opener], [data-sidebar-toggle]")) {
+    const box = opener.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) continue;
+    const overlaps = box.right > rect.left && box.left < rect.right && box.bottom > rect.top && box.top < rect.bottom;
+    if (!overlaps) return true;
+  }
+  return false;
+}
 function noteId(key) {
   return `auto-review-feedback-note-${key.replace(/[^A-Za-z0-9_-]/g, "-")}`;
 }
@@ -1300,6 +1326,12 @@ function FullscreenIcon() {
 }
 function ExitFullscreenIcon() {
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M9 3 3 9M15 21l6-6M21 9l-6-6M3 15l6 6" }) });
+}
+function ShowSidebarIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("rect", { x: "3", y: "4", width: "18", height: "16", rx: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M9 4v16" })
+  ] });
 }
 function ShortcutHint({ hint }) {
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "arf-shortcut", "aria-hidden": "true", children: hint.keys.map((key, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("kbd", { className: key === "+" ? "arf-shortcut-separator" : void 0, children: key }, index)) });
@@ -1484,50 +1516,56 @@ function CommandReviewCard(props) {
       setOverlayRect(null);
       return;
     }
-    const resolveHost = () => {
-      const element = root.current;
-      if (element === null) return null;
-      const explicit = element.closest("[data-arf-overlay-host]");
-      if (explicit !== null) return explicit;
-      return element.closest("[data-conversation-scroll]")?.parentElement ?? null;
-    };
+    const element = root.current;
+    if (element === null) {
+      setOverlayRect(null);
+      return;
+    }
+    const host = resolveOverlayHost(element);
+    if (host === null) {
+      setOverlayRect(null);
+      return;
+    }
     const update = () => {
-      const container = resolveHost();
-      if (container === null) {
-        setOverlayRect(null);
-        return;
-      }
-      const rect = container.getBoundingClientRect();
+      const rect = host.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) {
         setOverlayRect(null);
         return;
       }
-      const computed = root.current === null ? null : window.getComputedStyle(root.current);
+      const computed = window.getComputedStyle(element);
       const readInset = (name) => {
-        const value = computed === null ? Number.NaN : Number.parseFloat(computed.getPropertyValue(name));
+        const value = Number.parseFloat(computed.getPropertyValue(name));
         return Number.isFinite(value) && value > 0 ? value : 0;
       };
       const sharedLeft = readInset("--dsh-frame-leading-clearance");
       const sharedTop = readInset("--dsh-frame-chrome-top");
+      const sidebar = host.closest("[data-sidebar-collapsed], [data-sidebar-drawer]");
+      const sidebarCollapsed = sidebar?.hasAttribute("data-sidebar-collapsed") === true;
+      const drawerOpen = sidebar?.hasAttribute("data-sidebar-drawer") === true && !sidebarCollapsed;
       setOverlayRect({
         left: rect.left,
         top: rect.top,
         width: rect.width,
         height: rect.height,
         insetLeft: Math.max(0, sharedLeft - rect.left),
-        insetTop: Math.max(0, sharedTop - rect.top)
+        insetTop: Math.max(0, sharedTop - rect.top),
+        drawerOpen,
+        reopenSidebar: sidebarCollapsed && !hasSidebarOpenerOutside(rect)
       });
     };
     update();
     window.addEventListener("resize", update);
-    if (typeof ResizeObserver === "undefined") return () => {
-      window.removeEventListener("resize", update);
-    };
-    const observer = new ResizeObserver(update);
-    const host = resolveHost();
-    if (host !== null) observer.observe(host);
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resizeObserver?.observe(host);
+    const attributeObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(update);
+    attributeObserver?.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-sidebar-collapsed", "data-sidebar-drawer", "data-sidebar-instant", "data-fullscreen"]
+    });
     return () => {
-      observer.disconnect();
+      resizeObserver?.disconnect();
+      attributeObserver?.disconnect();
       window.removeEventListener("resize", update);
     };
   }, [expanded]);
@@ -2155,10 +2193,28 @@ function CommandReviewCard(props) {
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "arf-window-title", children: t("review.title") }),
             /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "arf-window-subtitle", children: t("title.review") })
           ] }),
-          /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "arf-window-actions", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "arf-window-exit", onClick: collapseWindow, children: [
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ExitFullscreenIcon, {}),
-            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("review.exitFullscreen") })
-          ] }) })
+          /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "arf-window-actions", children: [
+            overlayRect?.reopenSidebar === true ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
+              "button",
+              {
+                type: "button",
+                className: "arf-window-reopen",
+                "aria-label": t("review.showSidebar"),
+                title: t("review.showSidebar"),
+                onClick: () => {
+                  props.toggleSidebar();
+                },
+                children: [
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ShowSidebarIcon, {}),
+                  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("review.showSidebar") })
+                ]
+              }
+            ) : null,
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("button", { type: "button", className: "arf-window-exit", onClick: collapseWindow, children: [
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(ExitFullscreenIcon, {}),
+              /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { children: t("review.exitFullscreen") })
+            ] })
+          ] })
         ] }) : null,
         /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
           "div",
@@ -2332,19 +2388,22 @@ function CommandReviewCard(props) {
       },
       children: [
         expanded ? null : renderCompactCard(),
-        expanded && typeof document !== "undefined" ? (0, import_react_dom.createPortal)(
+        expanded && overlayRect !== null && typeof document !== "undefined" ? (0, import_react_dom.createPortal)(
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
             "div",
             {
               className: "arf-overlay arf-review-surface",
               "data-arf-overlay": "",
-              style: overlayRect === null ? void 0 : {
+              style: {
                 left: overlayRect.left,
                 top: overlayRect.top,
                 width: overlayRect.width,
                 height: overlayRect.height,
                 right: "auto",
                 bottom: "auto",
+                // The sidebar drawer paints above the frame; let it cover the
+                // inspector while it is open instead of hiding behind the portal.
+                zIndex: overlayRect.drawerOpen ? 60 : void 0,
                 "--arf-chrome-inset-left": `${overlayRect.insetLeft}px`,
                 "--arf-chrome-inset-top": `${overlayRect.insetTop}px`
               },
@@ -3898,6 +3957,32 @@ body[data-ds-dark-theme] .arf-review-surface {
 }
 .arf-review-surface .arf-window-subtitle { margin: 2px 0 0; color: var(--arf-muted); font-size: var(--arf-font-size-secondary); }
 .arf-review-surface .arf-window-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.arf-review-surface .arf-window-reopen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--arf-card-border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--arf-card-bg) 78%, transparent);
+  color: var(--arf-text-2);
+  font: inherit;
+  font-size: calc(var(--arf-font-size) + 1px);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.arf-review-surface .arf-window-reopen:hover {
+  border-color: var(--arf-line-strong);
+  background: var(--arf-card-bg);
+  color: var(--arf-text);
+}
+.arf-review-surface .arf-window-reopen:focus-visible { outline: 2px solid var(--arf-accent); outline-offset: 2px; }
+.arf-review-surface .arf-window-reopen svg { flex: none; }
 .arf-review-surface .arf-window-exit {
   display: inline-flex;
   align-items: center;
@@ -3983,6 +4068,8 @@ body[data-ds-dark-theme] .arf-review-surface {
   .arf-review-surface .arf-shortcut { display: none; }
   .arf-review-surface .arf-window-header { gap: 10px; padding-top: calc(11px + var(--arf-chrome-inset-top, 0px) + env(safe-area-inset-top, 0px)); }
   .arf-review-surface .arf-window-title { margin-top: 2px; }
+  .arf-review-surface .arf-window-reopen { min-height: 30px; padding: 0 9px; }
+  .arf-review-surface .arf-window-reopen span { display: none; }
   .arf-review-surface .arf-window-exit { min-height: 30px; padding: 0 10px; }
   .arf-overlay .arf-inspector {
     grid-template-columns: minmax(0, 1fr);
@@ -4337,7 +4424,7 @@ function installStyles() {
 }
 
 // src/client/index.tsx
-var inject = ["slots", "locale", "shortcuts"];
+var inject = ["slots", "locale", "shortcuts", "layout"];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "auto-review-feedback: locale");
   ctx.effect(() => installStyles(), "auto-review-feedback: styles");
@@ -4391,7 +4478,10 @@ async function install(ctx, getLocale, signal) {
           config,
           getLocale,
           resolveReason: (reason) => ctx.locale.resolveText(reason),
-          shortcuts: ctx.shortcuts
+          shortcuts: ctx.shortcuts,
+          toggleSidebar: () => {
+            ctx.layout.toggleSidebar();
+          }
         })
       }, AutoReviewFeedbackPanel);
       return entryDispose;

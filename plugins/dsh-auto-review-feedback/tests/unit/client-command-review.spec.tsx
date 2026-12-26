@@ -110,6 +110,26 @@ function annotationsResponse(command: string, quotes: readonly string[]): Respon
   })
 }
 
+function mockRect(
+  element: HTMLElement,
+  rect: { readonly left: number; readonly top: number; readonly width: number; readonly height: number },
+): void {
+  Object.defineProperty(element, 'getBoundingClientRect', {
+    configurable: true,
+    value: () => ({
+      x: rect.left,
+      y: rect.top,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+      right: rect.left + rect.width,
+      bottom: rect.top + rect.height,
+      toJSON: () => ({}),
+    } as DOMRect),
+  })
+}
+
 function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matched = makeMatched()) {
   const shortcutHarness = createShortcutHarness()
   const props: AutoReviewFeedbackPanelProps = {
@@ -119,15 +139,25 @@ function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matc
     resolveReason: reason => reason.en,
     t,
     shortcuts: shortcutHarness.shortcuts,
+    toggleSidebar: () => {},
     useChat: useChatWithCommand('echo one'),
     ...overrides,
   }
   const view = render(
-    <div data-conversation-scroll="">
-      <AutoReviewFeedbackPanel {...props} />
-      <FeedbackToastView />
+    <div data-slot="root">
+      <div data-test-frame="">
+        <div data-test-center="">
+          <div data-conversation-content="">
+            <div data-conversation-scroll="">
+              <AutoReviewFeedbackPanel {...props} />
+              <FeedbackToastView />
+            </div>
+          </div>
+        </div>
+      </div>
     </div>,
   )
+  mockRect(document.querySelector<HTMLElement>('[data-test-center]')!, { left: 280, top: 0, width: 1160, height: 900 })
   return { ...view, shortcutHarness, matched }
 }
 
@@ -220,20 +250,7 @@ describe('command inspector card', () => {
     renderPanel({ useChat: useChatWithCommand('echo ok') })
     const host = document.querySelector('[data-conversation-scroll]') as HTMLElement
     host.setAttribute('data-arf-overlay-host', '')
-    Object.defineProperty(host, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => ({
-        x: 0,
-        y: 0,
-        left: 0,
-        top: 0,
-        width: 1000,
-        height: 800,
-        right: 1000,
-        bottom: 800,
-        toJSON: () => ({}),
-      } as DOMRect),
-    })
+    mockRect(host, { left: 0, top: 0, width: 1000, height: 800 })
     const rootElement = document.querySelector('.arf-root') as HTMLElement
     rootElement.style.setProperty('--dsh-frame-leading-clearance', '160px')
     rootElement.style.setProperty('--dsh-frame-chrome-top', '36px')
@@ -245,6 +262,73 @@ describe('command inspector card', () => {
       expect(overlay?.style.top).toBe('0px')
       expect(overlay?.style.getPropertyValue('--arf-chrome-inset-left')).toBe('160px')
       expect(overlay?.style.getPropertyValue('--arf-chrome-inset-top')).toBe('36px')
+    })
+  })
+
+  it('fills the conversation column instead of the slot wrapper around its scroll port', async () => {
+    routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.left).toBe('280px')
+      expect(overlay?.style.top).toBe('0px')
+      expect(overlay?.style.width).toBe('1160px')
+      expect(overlay?.style.height).toBe('900px')
+    })
+  })
+
+  it('shows a sidebar opener in the inspector when DSH cannot show its own', async () => {
+    routeFetch()
+    const toggleSidebar = vi.fn()
+    renderPanel({ useChat: useChatWithCommand('echo ok'), toggleSidebar })
+    const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
+    frame.setAttribute('data-sidebar-collapsed', '')
+    const center = document.querySelector<HTMLElement>('[data-test-center]')!
+    mockRect(center, { left: 0, top: 0, width: 1440, height: 900 })
+    const rootElement = document.querySelector('.arf-root') as HTMLElement
+    rootElement.style.setProperty('--dsh-frame-leading-clearance', '160px')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.left).toBe('0px')
+      expect(overlay?.style.width).toBe('1440px')
+      expect(overlay?.style.getPropertyValue('--arf-chrome-inset-left')).toBe('160px')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
+    expect(toggleSidebar).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps DSH sidebar openers that are already outside the overlay', async () => {
+    routeFetch()
+    const { container } = renderPanel({ useChat: useChatWithCommand('echo ok') })
+    const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
+    frame.setAttribute('data-sidebar-collapsed', '')
+    const center = document.querySelector<HTMLElement>('[data-test-center]')!
+    mockRect(center, { left: 0, top: 34, width: 1440, height: 866 })
+    const opener = document.createElement('button')
+    opener.setAttribute('data-sidebar-toggle', '')
+    mockRect(opener, { left: 12, top: 0, width: 28, height: 28 })
+    container.appendChild(opener)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelector('[data-arf-overlay]')).not.toBeNull() })
+    expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
+  })
+
+  it('lets an open sidebar drawer paint over the inspector', async () => {
+    routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') })
+    const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
+    frame.setAttribute('data-sidebar-drawer', '')
+    const center = document.querySelector<HTMLElement>('[data-test-center]')!
+    mockRect(center, { left: 0, top: 0, width: 800, height: 900 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.zIndex).toBe('60')
     })
   })
 

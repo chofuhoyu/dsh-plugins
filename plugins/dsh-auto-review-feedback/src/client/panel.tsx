@@ -25,6 +25,8 @@ export interface AutoReviewFeedbackInjected {
   readonly resolveReason: (reason: NonNullable<ApprovalLike['displayReason']>) => string
   /** DSH's window-wide keyboard input, shared with every page region. */
   readonly shortcuts: Pick<Shortcuts, 'observeFixedInput'>
+  /** Expand the collapsed left sidebar through DSH's layout service. */
+  readonly toggleSidebar: () => void
 }
 
 /**

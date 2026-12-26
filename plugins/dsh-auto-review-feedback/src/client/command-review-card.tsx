@@ -59,6 +59,49 @@ const CODE_RIGHT_PADDING = 10
 const CODE_PIN_RESERVE = 28
 const CODE_SAFETY = 8
 
+interface OverlayGeometry {
+  readonly left: number
+  readonly top: number
+  readonly width: number
+  readonly height: number
+  readonly insetLeft: number
+  readonly insetTop: number
+  readonly drawerOpen: boolean
+  readonly reopenSidebar: boolean
+}
+
+/**
+ * Resolve the column that owns the conversation. DSH wraps the conversation
+ * card in zero-size slot elements, so the scroll port's parent is not a
+ * usable host; walk the renderer's root frame to the center column instead.
+ */
+function resolveOverlayHost(element: HTMLElement): HTMLElement | null {
+  const explicit = element.closest<HTMLElement>('[data-arf-overlay-host]')
+  if (explicit !== null) return explicit
+  const content = element.closest<HTMLElement>('[data-conversation-content]')
+  const fallback = content ?? element.closest<HTMLElement>('[data-conversation-scroll]')?.parentElement ?? null
+  if (fallback === null) return null
+  const rootSlot = fallback.closest<HTMLElement>('[data-slot="root"]')
+  if (rootSlot === null) return fallback
+  let frame = fallback
+  while (frame.parentElement !== null && frame.parentElement !== rootSlot) frame = frame.parentElement
+  if (frame.parentElement !== rootSlot) return fallback
+  let column = fallback
+  while (column.parentElement !== null && column.parentElement !== frame) column = column.parentElement
+  return column.parentElement === frame ? column : fallback
+}
+
+/** Whether DSH already shows a sidebar opener outside the overlay. */
+function hasSidebarOpenerOutside(rect: DOMRect): boolean {
+  for (const opener of document.querySelectorAll<HTMLElement>('[data-sidebar-opener], [data-sidebar-toggle]')) {
+    const box = opener.getBoundingClientRect()
+    if (box.width <= 0 || box.height <= 0) continue
+    const overlaps = box.right > rect.left && box.left < rect.right && box.bottom > rect.top && box.top < rect.bottom
+    if (!overlaps) return true
+  }
+  return false
+}
+
 function noteId(key: string): string {
   return `auto-review-feedback-note-${key.replace(/[^A-Za-z0-9_-]/g, '-')}`
 }
@@ -240,6 +283,10 @@ function ExitFullscreenIcon(): ReactNode {
   return <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3 3 9M15 21l6-6M21 9l-6-6M3 15l6 6" /></svg>
 }
 
+function ShowSidebarIcon(): ReactNode {
+  return <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
+}
+
 function ShortcutHint({ hint }: { readonly hint: ApprovalShortcutHint }): ReactNode {
   return (
     <span className="arf-shortcut" aria-hidden="true">
@@ -280,14 +327,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   const [expanded, setExpanded] = useState(false)
   const [explainOperators, setExplainOperators] = useState(false)
   const [operatorHint, setOperatorHint] = useState<{ readonly text: string; readonly left: number; readonly top: number; readonly below: boolean } | null>(null)
-  const [overlayRect, setOverlayRect] = useState<{
-    readonly left: number
-    readonly top: number
-    readonly width: number
-    readonly height: number
-    readonly insetLeft: number
-    readonly insetTop: number
-  } | null>(null)
+  const [overlayRect, setOverlayRect] = useState<OverlayGeometry | null>(null)
   const [aborted, setAborted] = useState(approval.signal?.aborted === true)
   const [settled, setSettled] = useState(!approval.answerable)
   const root = useRef<HTMLDivElement | null>(null)
@@ -460,30 +500,34 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       setOverlayRect(null)
       return
     }
-    const resolveHost = (): HTMLElement | null => {
-      const element = root.current
-      if (element === null) return null
-      const explicit = element.closest<HTMLElement>('[data-arf-overlay-host]')
-      if (explicit !== null) return explicit
-      return element.closest<HTMLElement>('[data-conversation-scroll]')?.parentElement ?? null
+    const element = root.current
+    if (element === null) {
+      setOverlayRect(null)
+      return
+    }
+    const host = resolveOverlayHost(element)
+    if (host === null) {
+      setOverlayRect(null)
+      return
     }
     const update = (): void => {
-      const container = resolveHost()
-      if (container === null) { setOverlayRect(null); return }
-      const rect = container.getBoundingClientRect()
+      const rect = host.getBoundingClientRect()
       if (rect.width <= 0 || rect.height <= 0) {
         setOverlayRect(null)
         return
       }
       // Keep the full-screen surface under the window chrome while its text
       // clears the macOS traffic-light band and the Windows caption row.
-      const computed = root.current === null ? null : window.getComputedStyle(root.current)
+      const computed = window.getComputedStyle(element)
       const readInset = (name: string): number => {
-        const value = computed === null ? Number.NaN : Number.parseFloat(computed.getPropertyValue(name))
+        const value = Number.parseFloat(computed.getPropertyValue(name))
         return Number.isFinite(value) && value > 0 ? value : 0
       }
       const sharedLeft = readInset('--dsh-frame-leading-clearance')
       const sharedTop = readInset('--dsh-frame-chrome-top')
+      const sidebar = host.closest<HTMLElement>('[data-sidebar-collapsed], [data-sidebar-drawer]')
+      const sidebarCollapsed = sidebar?.hasAttribute('data-sidebar-collapsed') === true
+      const drawerOpen = sidebar?.hasAttribute('data-sidebar-drawer') === true && !sidebarCollapsed
       setOverlayRect({
         left: rect.left,
         top: rect.top,
@@ -491,16 +535,25 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
         height: rect.height,
         insetLeft: Math.max(0, sharedLeft - rect.left),
         insetTop: Math.max(0, sharedTop - rect.top),
+        drawerOpen,
+        reopenSidebar: sidebarCollapsed && !hasSidebarOpenerOutside(rect),
       })
     }
     update()
     window.addEventListener('resize', update)
-    if (typeof ResizeObserver === 'undefined') return () => { window.removeEventListener('resize', update) }
-    const observer = new ResizeObserver(update)
-    const host = resolveHost()
-    if (host !== null) observer.observe(host)
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update)
+    resizeObserver?.observe(host)
+    // Sidebar visibility lives on the frame; native fullscreen lives on the
+    // document element. Both change the safe insets without resizing the host.
+    const attributeObserver = typeof MutationObserver === 'undefined' ? null : new MutationObserver(update)
+    attributeObserver?.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-drawer', 'data-sidebar-instant', 'data-fullscreen'],
+    })
     return () => {
-      observer.disconnect()
+      resizeObserver?.disconnect()
+      attributeObserver?.disconnect()
       window.removeEventListener('resize', update)
     }
   }, [expanded])
@@ -1143,6 +1196,20 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               <p className="arf-window-subtitle">{t('title.review')}</p>
             </div>
             <div className="arf-window-actions">
+              {overlayRect?.reopenSidebar === true
+                ? (
+                  <button
+                    type="button"
+                    className="arf-window-reopen"
+                    aria-label={t('review.showSidebar')}
+                    title={t('review.showSidebar')}
+                    onClick={() => { props.toggleSidebar() }}
+                  >
+                    <ShowSidebarIcon />
+                    <span>{t('review.showSidebar')}</span>
+                  </button>
+                )
+                : null}
               <button type="button" className="arf-window-exit" onClick={collapseWindow}>
                 <ExitFullscreenIcon />
                 <span>{t('review.exitFullscreen')}</span>
@@ -1294,18 +1361,21 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       onCompositionEndCapture={() => { composing.current = false; compositionEnded.current = true }}
     >
       {expanded ? null : renderCompactCard()}
-      {expanded && typeof document !== 'undefined'
+      {expanded && overlayRect !== null && typeof document !== 'undefined'
         ? createPortal(
           <div
             className="arf-overlay arf-review-surface"
             data-arf-overlay=""
-            style={overlayRect === null ? undefined : {
+            style={{
               left: overlayRect.left,
               top: overlayRect.top,
               width: overlayRect.width,
               height: overlayRect.height,
               right: 'auto',
               bottom: 'auto',
+              // The sidebar drawer paints above the frame; let it cover the
+              // inspector while it is open instead of hiding behind the portal.
+              zIndex: overlayRect.drawerOpen ? 60 : undefined,
               '--arf-chrome-inset-left': `${overlayRect.insetLeft}px`,
               '--arf-chrome-inset-top': `${overlayRect.insetTop}px`,
             } as CSSProperties}

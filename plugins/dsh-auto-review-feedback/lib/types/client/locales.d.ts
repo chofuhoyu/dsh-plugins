@@ -61,6 +61,7 @@ export declare const zh: {
     readonly 'review.expand': "放大检查";
     readonly 'review.expandInline': "全屏检查";
     readonly 'review.exitFullscreen': "退出全屏";
+    readonly 'review.showSidebar': "展开侧边栏";
     readonly 'review.explainSeparators': "解释分隔符";
     readonly 'review.copy': "复制原始命令";
     readonly 'review.copyAction': "复制";

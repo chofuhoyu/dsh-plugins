@@ -67,6 +67,7 @@ function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matc
     resolveReason: reason => reason.en,
     t,
     shortcuts: shortcutHarness.shortcuts,
+    toggleSidebar: () => {},
     ...overrides,
   }
   const view = render(
