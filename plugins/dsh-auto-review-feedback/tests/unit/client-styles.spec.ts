@@ -127,7 +127,7 @@ describe('auto review feedback card geometry', () => {
     expect(button).toContain('height: 36px;')
     expect(button).toContain('border-radius: var(--dsw-radius-md, 12px);')
     expect(button).toContain('padding: 0 14px;')
-    expect(button).toContain('font-size: 14px;')
+    expect(button).toContain('font-size: var(--arf-font-size);')
     expect(block('.arf-btn:disabled')).toContain('opacity: 0.4;')
     expect(block('.arf-btn-outline')).toContain('box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px)')
   })
@@ -136,10 +136,23 @@ describe('auto review feedback card geometry', () => {
     const shortcut = block('.arf-shortcut')
     expect(shortcut).toContain('display: inline-flex;')
     expect(shortcut).toContain('color: var(--dsw-alias-label-tertiary, #6b7280);')
-    expect(shortcut).toContain('font-size: 12px;')
+    expect(shortcut).toContain('font-size: var(--arf-font-size-secondary);')
     expect(shortcut).toContain('font-weight: 400;')
     expect(STYLES).toContain('.arf-shortcut kbd { font: inherit; }')
     expect(STYLES).toContain('.arf-btn-primary .arf-shortcut { color: inherit; opacity: 0.7; }')
+  })
+
+  it('derives every review-feedback text size from the native DSH content font settings', () => {
+    expect(STYLES).toContain('--arf-font-size: var(--dsh-content-font-size, 14px);')
+    expect(STYLES).toContain('--arf-font-size-secondary: var(--dsh-content-font-size-secondary, calc(var(--dsh-content-font-size, 14px) - 1px));')
+    expect(STYLES).toContain('--arf-code-font-size: max(var(--dsh-code-font-size, 11px), var(--arf-font-size-secondary));')
+    expect(STYLES).not.toMatch(/font-size:\s*[0-9.]+px/)
+    expect(REVIEW_STYLES).not.toMatch(/font-size:\s*[0-9.]+px/)
+  })
+
+  it('keeps a readable gap under a reviewer reason card even without a disclosure footer', () => {
+    expect(blockIn(REVIEW_STYLES, '.arf-review-surface .arf-verdict-reason')).toContain('padding: 7px 11px 10px;')
+    expect(blockIn(REVIEW_STYLES, '.arf-review-surface .arf-verdict--overflow .arf-verdict-reason')).toContain('padding-bottom: 0;')
   })
 })
 

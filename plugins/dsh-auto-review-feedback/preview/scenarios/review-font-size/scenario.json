@@ -1,0 +1,32 @@
+{
+  "id": "review-font-size",
+  "title": "自动审查卡片跟随原生字号",
+  "description": "在隔离的 DSH 里把会话内容字号设为 20px、代码字号设为 16px，在预览工作区创建一个空白会话并出现一条真实的 Auto review 待审批。审批卡片只渲染真实插件的客户端代码，翻译与批注调用关闭，不产生模型请求。",
+  "expect": "浏览器自动打开一个会话并显示 Auto review 审批卡片。卡片内所有文字都跟随原生会话字号：审查意见、标签、输入框、按钮和提示为 20px，次要文字为 18px，代码与行号为至少 18px；审查意见即使没有展开按钮，也与卡片底边留有约 10px 的间距。调整设置里的字号后，整个卡片会等比例重新排版。",
+  "steps": [
+    "确认插件已构建（npm run build），再运行 npm run preview -- dsh-auto-review-feedback --scenario review-font-size --no-build",
+    "打开控制页给出的目标 DSH 链接；页面会自动打开一个带有待审批的会话",
+    "确认底部 Auto review 风格卡片中，审查意见、正文、按钮、输入框等文字不再是最初的小字号，而是跟随 20px 的会话内容字号",
+    "确认审查意见文字下方与卡片边框之间有明显留白，不再贴底",
+    "在 DSH「设置 → 外观 → 字号大小」把字号从 20px 调整到 22px，确认整个卡片随之变大；再调回 14px，确认卡片随之缩小"
+  ],
+  "patch": [
+    {
+      "id": "ui-theme",
+      "config": {
+        "preference": "light",
+        "fontSize": 20,
+        "codeFontSize": 16
+      }
+    },
+    {
+      "id": "auto-review-feedback",
+      "config": {
+        "translate": false,
+        "translationProvider": "off",
+        "annotate": false,
+        "forwardMode": "never"
+      }
+    }
+  ]
+}
