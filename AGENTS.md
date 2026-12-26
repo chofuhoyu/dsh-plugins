@@ -28,9 +28,12 @@
 | 关联项目 | 关系 | 仓库 |
 |---|---|---|
 | `chofuhoyu/server` | `services/dsh-relay-server` 的声明式部署仓库 | <https://github.com/chofuhoyu/server> |
+| `rankrev/server` (Gitee) | `chofuhoyu/server` 的 tencent 生产镜像；只用于生产拉取，不是权威源或备份 | <https://gitee.com/rankrev/server> |
 
-关联项目是独立仓库，不在本仓库中。该仓库的部署脚本按平台选择：`deploy.zsh` 用于 macOS/Linux 机器，
-`deploy.ps1`（`pwsh`）用于 Windows 机器。
+关联项目是独立仓库，不在本仓库中。`chofuhoyu/server` 的 GitHub `main` 是权威部署声明；
+私有 Gitee 仓库 `rankrev/server` 只作为 `tencent` 的生产拉取镜像，由本机 `/ship` 在推送 GitHub
+之后把同一个 commit 单向同步过去。K3s 迁移完成后，`tencent` 由 Flux 读取 Gitee 并调和到
+单节点 K3s；旧的 `deploy.zsh`/`deploy.ps1`/Compose 流程只保留为迁移前和回退路径。
 
 中继服务源码在本仓库的 `services/dsh-relay-server/`，不再作为独立仓库开发。它保持独立部署
 单元：有自己的 `package.json`、锁文件、测试、预览和 Dockerfile，不依赖 `plugins/` 或根目录
@@ -42,8 +45,11 @@
 `services/dsh-relay-server/` 为构建上下文，只包含服务自身运行时需要的文件；`preview/`、
 `test/`、`doc/` 和仓库其他内容不得进入镜像。
 
-中继镜像推送到 TCR 后，在关联部署仓库 `chofuhoyu/server` 固定该提交的镜像标签并部署到
-`tencent`；生产状态以该仓库声明的 Compose 状态为准。
+中继镜像推送到 TCR 后，在关联部署仓库 `chofuhoyu/server` 的
+`k3s/manifests/apps/dsh-relay-server/deployment.yaml` 固定该提交的镜像标签，推送 GitHub
+`main`，再把同一提交同步到 Gitee 生产镜像 `rankrev/server`；Flux 从 Gitee 调和到
+`tencent`。K3s 迁移完成后，生产状态以该仓库 GitHub `main` 的 `k3s/manifests/` 声明和 Flux
+调和结果为准；迁移完成前仍以 Compose 状态为准，按该仓库的迁移文档执行。
 
 ## 预览交付
 
@@ -123,7 +129,7 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 - 不得从任务分支、未合并进 `origin/main` 的提交或脏工作区构建、推送生产镜像或部署生产环境。即使构建或测试已经在任务分支上通过，也不得提前推送；没有跳过合并的例外。
 - 只得为本次任务实际影响且有生产部署的组件构建镜像或更新部署声明，不得顺带重建、推送或部署无关服务。本仓库唯一定义了生产镜像的组件是 `services/dsh-relay-server`；只有修改其运行时源码、生产依赖或 Dockerfile 才构建该镜像。
 - 中继镜像以 `services/dsh-relay-server/` 为构建上下文，不得把仓库根目录或插件目录作为构建上下文。
-- 当前任务的部署需要时，可以执行 SSH/SCP、运行部署仓库的部署脚本、远程执行 `docker compose`、重启服务，以及修改服务器文件、配置或 `.env`；也可以清理当前任务涉及的远端数据或 volume。操作只限当前任务的组件和对象，不得影响无关服务。
+- 当前任务的部署需要时，可以执行 SSH、向 GitHub 推送部署仓库、把同一提交同步到 Gitee 生产镜像、在 `tencent` 上执行 Flux 调和命令和只读的 `kubectl` 检查、重启当前任务涉及的服务，以及修改服务器文件、配置或 `.env`；也可以清理当前任务涉及的远端数据或 volume。操作只限当前任务的组件和对象，不得影响无关服务。K3s 迁移完成后，不得用 Compose、`scp` 或手工修改服务器声明代替 Git 声明；迁移和回退按部署仓库的迁移文档执行。
 - 不得删除、回滚、覆盖或重打已推送的镜像标签。不得在命令、日志或仓库中输出、提交任何凭据或机密。
 
 ### 索引、发布与提交

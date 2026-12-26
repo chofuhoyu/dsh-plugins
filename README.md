@@ -224,8 +224,12 @@ npm run preview -- --scenario pending-review
 
 中继服务通过生产镜像发布，不发布市场插件、不刷新索引、不升插件版本。修改
 `services/dsh-relay-server/` 的运行时源码、生产依赖或 Dockerfile 后，按 `/ship` 流程从已合入
-`main` 的提交构建镜像并推送到 TCR，然后更新 `chofuhoyu/server` 的镜像标签并部署到生产环境。
-服务的 `version` 在服务自己的发布提交中维护，生产镜像仍以提交号标识；服务不创建发布 tag。
+`main` 的提交构建镜像并推送到 TCR，然后在 `chofuhoyu/server` 把
+`k3s/manifests/apps/dsh-relay-server/deployment.yaml` 的镜像标签固定到新提交，推送 GitHub
+`main`，再把同一 commit 同步到 Gitee 生产镜像 `rankrev/server`；Flux 从 Gitee 调和到
+`tencent` 的 K3s。Gitee 只用于 `tencent` 生产拉取，不是权威源或备份；K3s 迁移完成前仍按
+部署仓库的 Compose/迁移流程执行。服务的 `version` 在服务自己的发布提交中维护，生产镜像仍以
+提交号标识；服务不创建发布 tag。
 
 ## 新增插件
 
