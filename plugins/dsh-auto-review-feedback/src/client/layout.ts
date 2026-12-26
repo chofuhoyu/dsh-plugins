@@ -3,11 +3,11 @@
 /** The reviewer reason is shown in full up to this many rendered lines. */
 export const REVIEW_LINE_LIMIT = 3
 
-/** The card footprint may use at most this share of the conversation scrollport. */
-export const CARD_VIEWPORT_RATIO = 0.5
+/** The compact card may use most of the conversation scrollport so its content stays visible. */
+export const CARD_VIEWPORT_RATIO = 0.8
 
 /** Largest whole-pixel footprint that still fits under a scrollport height. */
-export function halfViewportHeight(viewportHeight: number): number {
+export function footprintHeight(viewportHeight: number): number {
   if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) return 0
   return Math.floor(viewportHeight * CARD_VIEWPORT_RATIO)
 }

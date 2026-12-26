@@ -45,9 +45,9 @@ describe('auto review feedback card geometry', () => {
     expect(strip).toContain('padding: 10px 16px;')
   })
 
-  it('caps the whole card footprint at half the measured conversation viewport', () => {
+  it('caps the whole card footprint at most of the measured conversation viewport', () => {
     const root = block('.arf-root')
-    expect(root).toContain('--arf-footprint-max: min(440px, 50dvh);')
+    expect(root).toContain('--arf-footprint-max: min(640px, 80dvh);')
     expect(root).toContain('max-height: var(--arf-footprint-max);')
     expect(root).toContain('box-sizing: border-box;')
     const card = block('.arf-card')

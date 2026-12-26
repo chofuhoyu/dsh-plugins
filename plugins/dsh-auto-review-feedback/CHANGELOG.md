@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.8 — 2026-12-27
+
+- Kept the compact Auto review card fully visible at scaled or short viewports by allowing it to use most of the conversation viewport.
+- Let full-screen inspection cover a collapsed sidebar rail while keeping DSH's sidebar and New Session controls, and keep the conversation column unobstructed while the sidebar is visible.
+- Animated the inspector edges with DSH's sidebar transition in both directions.
+
 ## 0.6.7 — 2026-12-26
 
 - Matched the review card typography to DSH's original Auto review approval card: 13px body and labels, 14px actions, and a 15px title, with no smaller tier. The conversation font-size setting now nudges the body size only within 13–15px, and code stays at least as large as body copy, so the card reads comfortably on 4K screens without turning into an oversized layout.

@@ -67,6 +67,8 @@ function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matc
     resolveReason: reason => reason.en,
     t,
     shortcuts: shortcutHarness.shortcuts,
+    toggleSidebar: () => {},
+    startSession: () => {},
     ...overrides,
   }
   const view = render(
@@ -502,7 +504,7 @@ describe('auto review feedback panel interactions', () => {
     expect(visibleReason().classList.contains('arf-reason-text--clamped')).toBe(true)
   })
 
-  it('sets the footprint ceiling to half of the actual conversation viewport', () => {
+  it('sets the footprint ceiling to most of the actual conversation viewport', () => {
     renderPanel()
     const root = document.querySelector<HTMLElement>('.arf-root')
     const scrollport = document.querySelector<HTMLElement>('[data-conversation-scroll]')
@@ -514,11 +516,11 @@ describe('auto review feedback panel interactions', () => {
     })
 
     act(() => { window.dispatchEvent(new Event('resize')) })
-    expect(root.style.getPropertyValue('--arf-footprint-max')).toBe('500px')
+    expect(root.style.getPropertyValue('--arf-footprint-max')).toBe('800px')
 
     viewportHeight = 900
     act(() => { window.dispatchEvent(new Event('resize')) })
-    expect(root.style.getPropertyValue('--arf-footprint-max')).toBe('450px')
+    expect(root.style.getPropertyValue('--arf-footprint-max')).toBe('720px')
   })
 
   it('observes conversation viewport changes with ResizeObserver', () => {
@@ -540,7 +542,7 @@ describe('auto review feedback panel interactions', () => {
     expect(notify).toBeTypeOf('function')
     Object.defineProperty(scrollport, 'clientHeight', { configurable: true, value: 1000 })
     act(() => { notify?.([], {} as ResizeObserver) })
-    expect(root.style.getPropertyValue('--arf-footprint-max')).toBe('500px')
+    expect(root.style.getPropertyValue('--arf-footprint-max')).toBe('800px')
     unmount()
     expect(disconnect).toHaveBeenCalled()
   })

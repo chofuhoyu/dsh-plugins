@@ -23,7 +23,7 @@ const FONT_TOKENS = `
 
 const LEGACY_STYLES = `
 .arf-root {
-  --arf-footprint-max: min(440px, 50dvh);
+  --arf-footprint-max: min(640px, 80dvh);
   display: flex;
   flex-direction: column;
   align-items: center;

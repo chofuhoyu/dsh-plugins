@@ -243,6 +243,8 @@ var zh = {
   "review.expand": "\u653E\u5927\u68C0\u67E5",
   "review.expandInline": "\u5168\u5C4F\u68C0\u67E5",
   "review.exitFullscreen": "\u9000\u51FA\u5168\u5C4F",
+  "review.openSidebar": "\u6253\u5F00\u4FA7\u8FB9\u680F",
+  "review.newSession": "\u65B0\u5EFA\u4F1A\u8BDD",
   "review.explainSeparators": "\u89E3\u91CA\u5206\u9694\u7B26",
   "review.copy": "\u590D\u5236\u539F\u59CB\u547D\u4EE4",
   "review.copyAction": "\u590D\u5236",
@@ -328,6 +330,8 @@ var en = {
   "review.expand": "Expand inspector",
   "review.expandInline": "Full-screen inspect",
   "review.exitFullscreen": "Exit full screen",
+  "review.openSidebar": "Open sidebar",
+  "review.newSession": "New session",
   "review.explainSeparators": "Explain separators",
   "review.copy": "Copy original command",
   "review.copyAction": "Copy",
@@ -614,8 +618,8 @@ function globalApprovalShortcut(input, state, platform) {
 
 // src/client/layout.ts
 var REVIEW_LINE_LIMIT = 3;
-var CARD_VIEWPORT_RATIO = 0.5;
-function halfViewportHeight(viewportHeight) {
+var CARD_VIEWPORT_RATIO = 0.8;
+function footprintHeight(viewportHeight) {
   if (!Number.isFinite(viewportHeight) || viewportHeight <= 0) return 0;
   return Math.floor(viewportHeight * CARD_VIEWPORT_RATIO);
 }
@@ -1126,6 +1130,42 @@ var CODE_GUTTER_WIDTH = 44;
 var CODE_RIGHT_PADDING = 10;
 var CODE_PIN_RESERVE = 28;
 var CODE_SAFETY = 8;
+var OVERLAY_SIDEBAR_TRANSITION = [
+  "left",
+  "top",
+  "width",
+  "height"
+].map((property) => `${property} var(--ds-transition-duration-slow) var(--ds-ease-in-out)`).join(", ");
+function overlaySidebarWidth(frame) {
+  const match = /^(\d+(?:\.\d+)?)px/.exec(frame.style.gridTemplateColumns.trim());
+  if (match === null) return null;
+  const value = Number.parseFloat(match[1] ?? "");
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+function resolveOverlayHosts(element) {
+  const explicit = element.closest("[data-arf-overlay-host]");
+  const content = element.closest("[data-conversation-content]");
+  const fallback = content ?? element.closest("[data-conversation-scroll]")?.parentElement ?? null;
+  let frame = null;
+  let column = null;
+  if (fallback !== null) {
+    const rootSlot = fallback.closest('[data-slot="root"]');
+    if (rootSlot !== null) {
+      let candidate = fallback;
+      while (candidate.parentElement !== null && candidate.parentElement !== rootSlot) candidate = candidate.parentElement;
+      if (candidate.parentElement === rootSlot) {
+        frame = candidate;
+        let center = fallback;
+        while (center.parentElement !== null && center.parentElement !== frame) center = center.parentElement;
+        if (center.parentElement === frame) column = center;
+      }
+    }
+  }
+  if (explicit !== null) return { frame, column: explicit, explicit: true };
+  const resolved = column ?? fallback;
+  if (resolved === null) return null;
+  return { frame, column: resolved, explicit: false };
+}
 function noteId(key) {
   return `auto-review-feedback-note-${key.replace(/[^A-Za-z0-9_-]/g, "-")}`;
 }
@@ -1301,6 +1341,19 @@ function FullscreenIcon() {
 function ExitFullscreenIcon() {
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("svg", { viewBox: "0 0 24 24", width: "13", height: "13", fill: "none", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { d: "M9 3 3 9M15 21l6-6M21 9l-6-6M3 15l6 6" }) });
 }
+function SidebarIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("svg", { viewBox: "0 0 16 16", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "1", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { vectorEffect: "non-scaling-stroke", d: "M13.5 1.5H2.5C1.94772 1.5 1.5 1.94772 1.5 2.5V13.5C1.5 14.0523 1.94772 14.5 2.5 14.5H13.5C14.0523 14.5 14.5 14.0523 14.5 13.5V2.5C14.5 1.94772 14.0523 1.5 13.5 1.5Z" }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { vectorEffect: "non-scaling-stroke", d: "M5.5 1.5V14.5" })
+  ] });
+}
+function NewSessionIcon() {
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("svg", { viewBox: "0 0 16 16", width: "16", height: "16", fill: "none", stroke: "currentColor", strokeWidth: "1", "aria-hidden": "true", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { vectorEffect: "non-scaling-stroke", d: "M2.37091 11.2501C1.58745 9.89288 1.32067 8.29835 1.61969 6.76006C1.91872 5.22177 2.76342 3.8433 3.99826 2.87846C5.2331 1.91362 6.77494 1.42737 8.33988 1.50925C9.90482 1.59113 11.3875 2.23562 12.5149 3.32406C13.6425 4.41269 14.3387 5.87206 14.4754 7.4334C14.612 8.99474 14.18 10.5529 13.2587 11.8209C12.3375 13.0888 10.9891 13.9813 9.46194 14.3337C8.18691 14.628 6.85895 14.5294 5.64989 14.0605C5.1712 13.8748 4.76962 13.4932 4.26534 13.3967C3.67413 13.2835 2.95257 13.5598 2.03794 14.3337" }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { vectorEffect: "non-scaling-stroke", d: "M8 5V11" }),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("path", { vectorEffect: "non-scaling-stroke", d: "M5 8H11" })
+  ] });
+}
 function ShortcutHint({ hint }) {
   return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "arf-shortcut", "aria-hidden": "true", children: hint.keys.map((key, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("kbd", { className: key === "+" ? "arf-shortcut-separator" : void 0, children: key }, index)) });
 }
@@ -1354,7 +1407,7 @@ function CommandReviewCard(props) {
     const update = () => {
       const height = scrollport.clientHeight > 0 ? scrollport.clientHeight : scrollport.getBoundingClientRect().height;
       if (height <= 0) return;
-      element.style.setProperty("--arf-footprint-max", `${Math.floor(height * 0.5)}px`);
+      element.style.setProperty("--arf-footprint-max", `${footprintHeight(height)}px`);
     };
     update();
     if (typeof ResizeObserver === "undefined") {
@@ -1484,50 +1537,93 @@ function CommandReviewCard(props) {
       setOverlayRect(null);
       return;
     }
-    const resolveHost = () => {
-      const element = root.current;
-      if (element === null) return null;
-      const explicit = element.closest("[data-arf-overlay-host]");
-      if (explicit !== null) return explicit;
-      return element.closest("[data-conversation-scroll]")?.parentElement ?? null;
+    const element = root.current;
+    if (element === null) {
+      setOverlayRect(null);
+      return;
+    }
+    const hosts = resolveOverlayHosts(element);
+    if (hosts === null) {
+      setOverlayRect(null);
+      return;
+    }
+    let raisedLeading = null;
+    const setRaisedLeading = (next) => {
+      if (raisedLeading !== null && raisedLeading !== next) {
+        raisedLeading.style.removeProperty("z-index");
+        raisedLeading = null;
+      }
+      if (next !== null) {
+        raisedLeading = next;
+        next.style.setProperty("z-index", "2147483001");
+      }
     };
     const update = () => {
-      const container = resolveHost();
-      if (container === null) {
+      const columnRect = hosts.column.getBoundingClientRect();
+      if (columnRect.width <= 0 || columnRect.height <= 0) {
         setOverlayRect(null);
         return;
       }
-      const rect = container.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
+      const sidebarCollapsed = hosts.frame?.hasAttribute("data-sidebar-collapsed") === true;
+      const drawerOpen = hosts.frame?.hasAttribute("data-sidebar-drawer") === true && !sidebarCollapsed;
+      const animating = hosts.frame?.hasAttribute("data-animating") === true;
+      const columnRight = columnRect.left + columnRect.width;
+      let left = columnRect.left;
+      let width = columnRect.width;
+      if (!hosts.explicit && hosts.frame !== null) {
+        const frameRect = hosts.frame.getBoundingClientRect();
+        if (sidebarCollapsed) {
+          left = frameRect.left;
+          width = Math.max(0, columnRight - left);
+        } else {
+          const targetSidebar = overlaySidebarWidth(hosts.frame);
+          if (targetSidebar !== null) {
+            left = frameRect.left + targetSidebar;
+            width = Math.max(0, columnRight - left);
+          }
+        }
+      }
+      if (width <= 0) {
         setOverlayRect(null);
         return;
       }
-      const computed = root.current === null ? null : window.getComputedStyle(root.current);
+      const computed = window.getComputedStyle(element);
       const readInset = (name) => {
-        const value = computed === null ? Number.NaN : Number.parseFloat(computed.getPropertyValue(name));
+        const value = Number.parseFloat(computed.getPropertyValue(name));
         return Number.isFinite(value) && value > 0 ? value : 0;
       };
       const sharedLeft = readInset("--dsh-frame-leading-clearance");
       const sharedTop = readInset("--dsh-frame-chrome-top");
+      const leading = document.querySelector("[data-shell-leading]");
+      setRaisedLeading(drawerOpen ? null : leading);
+      const fallbackChrome = !hosts.explicit && sidebarCollapsed && leading === null && !document.documentElement.hasAttribute("data-windows-titlebar");
       setOverlayRect({
-        left: rect.left,
-        top: rect.top,
-        width: rect.width,
-        height: rect.height,
-        insetLeft: Math.max(0, sharedLeft - rect.left),
-        insetTop: Math.max(0, sharedTop - rect.top)
+        left,
+        top: columnRect.top,
+        width,
+        height: columnRect.height,
+        insetLeft: Math.max(0, sharedLeft - left),
+        insetTop: Math.max(0, sharedTop - columnRect.top),
+        drawerOpen,
+        fallbackChrome,
+        animating
       });
     };
     update();
     window.addEventListener("resize", update);
-    if (typeof ResizeObserver === "undefined") return () => {
-      window.removeEventListener("resize", update);
-    };
-    const observer = new ResizeObserver(update);
-    const host = resolveHost();
-    if (host !== null) observer.observe(host);
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    resizeObserver?.observe(hosts.column);
+    if (hosts.frame !== null) resizeObserver?.observe(hosts.frame);
+    const attributeObserver = typeof MutationObserver === "undefined" ? null : new MutationObserver(update);
+    attributeObserver?.observe(document.documentElement, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-sidebar-collapsed", "data-sidebar-drawer", "data-sidebar-instant", "data-animating", "data-fullscreen"]
+    });
     return () => {
-      observer.disconnect();
+      setRaisedLeading(null);
+      resizeObserver?.disconnect();
+      attributeObserver?.disconnect();
       window.removeEventListener("resize", update);
     };
   }, [expanded]);
@@ -2147,6 +2243,34 @@ function CommandReviewCard(props) {
       "data-arf-card": inOverlay ? "window" : "inline",
       children: [
         inOverlay ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("header", { className: "arf-window-header", children: [
+          overlayRect?.fallbackChrome === true ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "arf-window-leading", children: [
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "arf-window-icon",
+                "aria-label": t("review.openSidebar"),
+                title: t("review.openSidebar"),
+                onClick: () => {
+                  props.toggleSidebar();
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(SidebarIcon, {})
+              }
+            ),
+            /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
+              "button",
+              {
+                type: "button",
+                className: "arf-window-icon",
+                "aria-label": t("review.newSession"),
+                title: t("review.newSession"),
+                onClick: () => {
+                  props.startSession();
+                },
+                children: /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(NewSessionIcon, {})
+              }
+            )
+          ] }) : null,
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { children: [
             /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "arf-window-kicker", children: [
               /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: "arf-dot", "aria-hidden": "true" }),
@@ -2332,19 +2456,23 @@ function CommandReviewCard(props) {
       },
       children: [
         expanded ? null : renderCompactCard(),
-        expanded && typeof document !== "undefined" ? (0, import_react_dom.createPortal)(
+        expanded && overlayRect !== null && typeof document !== "undefined" ? (0, import_react_dom.createPortal)(
           /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(
             "div",
             {
               className: "arf-overlay arf-review-surface",
               "data-arf-overlay": "",
-              style: overlayRect === null ? void 0 : {
+              style: {
                 left: overlayRect.left,
                 top: overlayRect.top,
                 width: overlayRect.width,
                 height: overlayRect.height,
                 right: "auto",
                 bottom: "auto",
+                // The sidebar drawer paints above the frame; let it cover the
+                // inspector while it is open instead of hiding behind the portal.
+                zIndex: overlayRect.drawerOpen ? 60 : void 0,
+                transition: overlayRect.animating ? OVERLAY_SIDEBAR_TRANSITION : void 0,
                 "--arf-chrome-inset-left": `${overlayRect.insetLeft}px`,
                 "--arf-chrome-inset-top": `${overlayRect.insetTop}px`
               },
@@ -2451,7 +2579,7 @@ function LegacyAutoReviewFeedbackPanel(props) {
     if (scrollport === null) return;
     const update = () => {
       const height = scrollport.clientHeight > 0 ? scrollport.clientHeight : scrollport.getBoundingClientRect().height;
-      const footprint = halfViewportHeight(height);
+      const footprint = footprintHeight(height);
       if (footprint > 0) element.style.setProperty("--arf-footprint-max", `${footprint}px`);
     };
     update();
@@ -3025,12 +3153,12 @@ body[data-ds-dark-theme] .arf-review-surface {
 .arf-review-surface *::after { box-sizing: border-box; }
 
 .arf-root.arf-review-surface {
-  --arf-footprint-max: min(440px, 50dvh);
+  --arf-footprint-max: min(640px, 80dvh);
   max-height: var(--arf-footprint-max);
   padding: 10px calc(var(--dsh-composer-side-clearance, 16px) + 16px) 18px;
 }
 .arf-root.arf-review-surface.arf-root--expanded { max-height: none; padding: 0; }
-.arf-root.arf-review-surface.arf-root--reading { max-height: calc(var(--arf-footprint-max) * 1.68); }
+.arf-root.arf-review-surface.arf-root--reading { max-height: calc(var(--arf-footprint-max) * 1.05); }
 .arf-root.arf-review-surface.arf-root--reading .arf-card { max-height: calc(var(--arf-footprint-max) * 1.68 - 20px); }
 
 .arf-review-surface .arf-card {
@@ -3898,6 +4026,27 @@ body[data-ds-dark-theme] .arf-review-surface {
 }
 .arf-review-surface .arf-window-subtitle { margin: 2px 0 0; color: var(--arf-muted); font-size: var(--arf-font-size-secondary); }
 .arf-review-surface .arf-window-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.arf-review-surface .arf-window-leading { display: flex; flex: none; align-items: center; gap: 8px; }
+.arf-review-surface .arf-window-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--arf-text-2);
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.arf-review-surface .arf-window-icon:hover {
+  background: color-mix(in srgb, var(--arf-text) 10%, transparent);
+  color: var(--arf-text);
+}
+.arf-review-surface .arf-window-icon:focus-visible { outline: 2px solid var(--arf-accent); outline-offset: 2px; }
+.arf-review-surface .arf-window-icon svg { flex: none; }
 .arf-review-surface .arf-window-exit {
   display: inline-flex;
   align-items: center;
@@ -4029,7 +4178,7 @@ var FONT_TOKENS = `
 `;
 var LEGACY_STYLES = `
 .arf-root {
-  --arf-footprint-max: min(440px, 50dvh);
+  --arf-footprint-max: min(640px, 80dvh);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -4337,7 +4486,7 @@ function installStyles() {
 }
 
 // src/client/index.tsx
-var inject = ["slots", "locale", "shortcuts"];
+var inject = ["slots", "locale", "shortcuts", "layout", "uiWorkspace"];
 function apply(ctx) {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), "auto-review-feedback: locale");
   ctx.effect(() => installStyles(), "auto-review-feedback: styles");
@@ -4391,7 +4540,14 @@ async function install(ctx, getLocale, signal) {
           config,
           getLocale,
           resolveReason: (reason) => ctx.locale.resolveText(reason),
-          shortcuts: ctx.shortcuts
+          shortcuts: ctx.shortcuts,
+          toggleSidebar: () => {
+            ctx.layout.toggleSidebar();
+          },
+          startSession: () => {
+            const workspace = ctx.get("uiWorkspace");
+            workspace?.startSession?.();
+          }
         })
       }, AutoReviewFeedbackPanel);
       return entryDispose;

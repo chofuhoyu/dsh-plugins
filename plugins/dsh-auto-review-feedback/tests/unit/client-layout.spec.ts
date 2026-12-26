@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { exceedsLineLimit, halfViewportHeight, resolveLineHeight } from '../../src/client/layout.js'
+import { exceedsLineLimit, footprintHeight, resolveLineHeight } from '../../src/client/layout.js'
 
 describe('approval card layout limits', () => {
-  it('uses at most half of the measured conversation viewport and rounds down', () => {
-    expect(halfViewportHeight(1001)).toBe(500)
-    expect(halfViewportHeight(900)).toBe(450)
-    expect(halfViewportHeight(0)).toBe(0)
-    expect(halfViewportHeight(-10)).toBe(0)
-    expect(halfViewportHeight(Number.NaN)).toBe(0)
+  it('uses most of the measured conversation viewport and rounds down', () => {
+    expect(footprintHeight(1001)).toBe(800)
+    expect(footprintHeight(900)).toBe(720)
+    expect(footprintHeight(0)).toBe(0)
+    expect(footprintHeight(-10)).toBe(0)
+    expect(footprintHeight(Number.NaN)).toBe(0)
   })
 
   it('folds only when rendered text is taller than the allowed line count', () => {

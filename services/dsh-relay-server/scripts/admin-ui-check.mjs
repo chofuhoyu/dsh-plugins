@@ -180,6 +180,7 @@ const enrollResponse2 = await fetch(`${base}/relay/_api/enroll`, {
 })
 const enrolled2 = await enrollResponse2.json()
 assert.equal(enrollResponse2.status, 200)
+let slowSecondCatalog = false
 const plugin2 = new NodeWebSocket(`${base.replace(/^http/, 'ws')}/relay/_plugin/ws`)
 plugin2.on('message', async (raw) => {
   const message = JSON.parse(raw.toString())
@@ -193,9 +194,10 @@ plugin2.on('message', async (raw) => {
     let result
     try {
       if (message.method === 'catalog.list') {
+        if (slowSecondCatalog) await sleep(1200)
         result = {
           workspaces: [{ id: 'ws-remote', title: '远端工作区', path: '/work/remote', sessions: [
-            { sessionId: 'ui-remote-session', title: '第二实例会话', updatedAt: Date.now(), running: false, blank: false, agentAvailable: true },
+            { sessionId: 'ui-remote-session', title: '第二实例会话', updatedAt: now - 5000, running: false, blank: false, agentAvailable: true },
           ] }],
           otherSessions: [],
           createOptions: {
@@ -327,6 +329,11 @@ try {
   assert.equal(app.store.getAdminAccount()?.username, initialAdminUsername)
   assert.equal(await evaluate('location.pathname'), '/', 'sign-in lands on the session directory')
   await until(evaluate, "document.querySelector('.instance-card') && document.querySelector('.directory-panel .remote-session')", 'session-first home')
+  // The instance with the newest session comes first in both selectors and is
+  // the default directory, even though the other instance enrolled later.
+  assert.equal(await evaluate("document.querySelector('.instance-card')?.dataset.id"), enrolled.instanceId)
+  assert.equal(await evaluate("document.querySelector('.instance-card.is-active')?.dataset.id"), enrolled.instanceId)
+  assert.equal(await evaluate("document.querySelector('#sideInstanceSelect option')?.value"), enrolled.instanceId)
   if (await evaluate(`!document.querySelector('.instance-card.is-active[data-id="${enrolled.instanceId}"]')`)) {
     await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled.instanceId}"]').click()`)
   }
@@ -618,8 +625,17 @@ try {
 
   // The persistent sidebar directory switches instances and enters another
   // session in place; the chat socket is remounted by the app router.
+  const sidebarCardHeight = () => evaluate("document.querySelector('.side-sessions').getBoundingClientRect().height")
+  const sidebarHeightBefore = await sidebarCardHeight()
+  slowSecondCatalog = true
   await evaluate(`(() => { const select = document.querySelector('#sideInstanceSelect'); select.value = ${JSON.stringify(enrolled2.instanceId)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
+  await until(evaluate, "document.querySelector('#sideSessions').innerText.includes('正在读取工作区与会话')", 'sidebar loading state')
+  const sidebarHeightLoading = await sidebarCardHeight()
+  assert.ok(Math.abs(sidebarHeightLoading - sidebarHeightBefore) < 0.5, `sidebar card keeps its height while loading (before ${sidebarHeightBefore}, loading ${sidebarHeightLoading})`)
   await until(evaluate, "document.querySelector('#sideSessions').innerText.includes('远端工作区')", 'second instance in sidebar')
+  slowSecondCatalog = false
+  const sidebarHeightLoaded = await sidebarCardHeight()
+  assert.ok(Math.abs(sidebarHeightLoaded - sidebarHeightBefore) < 0.5, `sidebar card keeps its height after loading (before ${sidebarHeightBefore}, loaded ${sidebarHeightLoaded})`)
   assert.equal(await evaluate("document.querySelector('#topbarKicker').textContent"), 'UI 测试实例')
   await evaluate(`(() => { const select = document.querySelector('#sideInstanceSelect'); select.value = ${JSON.stringify(enrolled.instanceId)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
   await until(evaluate, "document.querySelector('#sideSessions').innerText.includes('UI 工作区')", 'first instance back in sidebar')
