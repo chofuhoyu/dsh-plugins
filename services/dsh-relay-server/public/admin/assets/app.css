@@ -140,27 +140,29 @@
 
 .topbar-left { flex: 1 1 auto; min-width: 0; }
 .topbar-context { flex: 1 1 auto; min-width: 0; }
-.topbar-app {
-  display: block; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
-  letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase;
+.topbar-kicker {
+  margin-bottom: 1px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.14em; color: var(--orange-deep); text-transform: uppercase;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.topbar-kicker {
-  margin-bottom: 1px; font-family: var(--font-sans); font-size: 11px; font-weight: 550;
-  letter-spacing: 0; color: var(--muted); text-transform: none;
-}
-.topbar-title { font-size: 22px; }
+.topbar-kicker::before { content: ""; display: inline-block; width: 18px; height: 1px; margin-right: 8px; vertical-align: middle; background: currentColor; }
+.topbar-kicker.is-instance { font-family: var(--font-sans); font-size: 11px; font-weight: 550; letter-spacing: 0; color: var(--muted); text-transform: none; }
+.topbar-kicker.is-instance::before { display: none; }
+.topbar-title { margin: 0; font-size: clamp(28px, 2.4vw, 36px); line-height: 1.08; }
 .topbar-right { min-width: 0; }
-.topbar-context .session-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.topbar-context .session-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: clamp(20px, 1.7vw, 24px); }
 .topbar-right .relay-status { height: 34px; }
 .topbar-right .live-pill[hidden], .topbar-right .relay-status[hidden], .topbar-title[hidden] { display: none !important; }
 @media (max-width: 760px) {
   .topbar-right .relay-status { height: 32px; padding: 0 9px; gap: 5px; font-size: 10.5px; }
-  .topbar-app { display: none; }
+  .topbar-kicker { display: none; }
+  .topbar-title { font-size: 24px; }
   .topbar-context .session-title { font-size: 19px; }
 }
 
-.view-head { margin-bottom: 20px; }
+.view-head { align-items: center; margin-bottom: 18px; gap: 12px 20px; }
+.view-head-copy { max-width: 72ch; }
+.view-head p { margin: 0; font-size: 13px; line-height: 1.7; }
 
 /* --------------------------------------------------------------------------
    App/session frame glue

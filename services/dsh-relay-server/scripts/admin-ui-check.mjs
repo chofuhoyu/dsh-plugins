@@ -336,30 +336,32 @@ try {
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 会话/)
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
   const homeHierarchy = await evaluate(`(() => {
-    const title = document.querySelector('#viewRoot h1');
+    const title = document.querySelector('#topbarTitle');
+    const kicker = document.querySelector('#topbarKicker');
     const section = document.querySelector('#instancePickerTitle');
     return {
-      titleCount: document.querySelectorAll('#viewRoot h1').length,
+      bodyTitleCount: document.querySelectorAll('#viewRoot h1').length,
       title: title?.textContent.trim() || '',
+      titleTag: title?.tagName || '',
       titleSize: parseFloat(getComputedStyle(title).fontSize),
+      titleHidden: title?.hidden,
+      kicker: kicker?.textContent.trim() || '',
+      kickerHidden: kicker?.hidden,
+      kickerInstance: kicker?.classList.contains('is-instance'),
       section: section?.textContent.trim() || '',
       sectionSize: parseFloat(getComputedStyle(section).fontSize),
-      eyebrow: document.querySelector('.view-head .eyebrow')?.textContent.trim() || '',
-      topbarApp: document.querySelector('#topbarApp')?.textContent.trim() || '',
-      topbarAppHidden: document.querySelector('#topbarApp')?.hidden,
-      topbarTitle: Boolean(document.querySelector('#topbarTitle')),
     };
   })()`)
-  assert.equal(homeHierarchy.titleCount, 1, 'session home keeps one page title')
+  assert.equal(homeHierarchy.bodyTitleCount, 0, 'the session body must not repeat the page title')
   assert.equal(homeHierarchy.title, '会话')
-  assert.ok(homeHierarchy.titleSize >= 36, 'page title keeps its large heading scale')
+  assert.equal(homeHierarchy.titleTag, 'H1')
+  assert.ok(homeHierarchy.titleSize >= 32, 'the topbar page title keeps its large heading scale')
+  assert.equal(homeHierarchy.titleHidden, false)
+  assert.equal(homeHierarchy.kicker, 'SESSIONS', 'the English kicker stays as the page-title decoration')
+  assert.equal(homeHierarchy.kickerHidden, false)
+  assert.equal(homeHierarchy.kickerInstance, false)
   assert.equal(homeHierarchy.section, 'DSH 实例')
   assert.ok(homeHierarchy.sectionSize >= 24, 'instance section keeps its section heading scale')
-  assert.equal(homeHierarchy.eyebrow, 'SESSIONS', 'the English eyebrow stays as decoration')
-  assert.equal(homeHierarchy.topbarApp, 'DSH Relay Server')
-  assert.equal(homeHierarchy.topbarAppHidden, false)
-  assert.equal(homeHierarchy.topbarTitle, false, 'the topbar must not repeat the page title')
-  assert.equal(await evaluate("document.querySelector('#topbarKicker').hidden"), true)
   assert.ok(await evaluate(`(() => {
     const first = document.querySelector('.directory-panel .remote-session')?.getBoundingClientRect();
     return Boolean(first && first.top >= 0 && first.bottom <= innerHeight);
@@ -525,6 +527,9 @@ try {
   assert.equal(await evaluate("document.querySelector('#sessionStylesheet').media"), 'all')
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
   assert.match(await evaluate("document.querySelector('#topbarKicker').textContent"), /UI 测试实例/)
+  assert.equal(await evaluate("document.querySelector('#topbarKicker').classList.contains('is-instance')"), true)
+  assert.equal(await evaluate("document.querySelector('#topbarTitle').hidden"), true)
+  assert.equal(await evaluate("document.querySelector('#sessionTitle').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#statusPill').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#livePill').hidden"), true)
   await until(evaluate, "!document.querySelector('#composerPermission').hidden && document.querySelector('#permissionValue').textContent === '工作区可写'", 'session permission selector')

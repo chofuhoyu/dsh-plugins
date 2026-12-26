@@ -1372,22 +1372,27 @@ function updateNav(view) {
   });
   const sessionTitleLink = $('#sideSessionsTitle');
   if (sessionTitleLink) sessionTitleLink.classList.toggle('active', view === 'session' || view === 'sessions' || view === 'newSession');
-  const app = $('#topbarApp');
   const kicker = $('#topbarKicker');
+  const title = $('#topbarTitle');
   if (view === 'session') {
-    if (app) app.hidden = true;
+    if (title) title.hidden = true;
     const label = state.activeSession?.instanceLabel || '';
     if (kicker) {
       kicker.textContent = label;
       kicker.hidden = !label;
+      kicker.classList.add('is-instance');
     }
     return;
   }
   const meta = VIEW_META[view] || VIEW_META.sessions;
-  if (app) app.hidden = false;
   if (kicker) {
-    kicker.textContent = '';
-    kicker.hidden = true;
+    kicker.textContent = meta.kicker;
+    kicker.hidden = false;
+    kicker.classList.remove('is-instance');
+  }
+  if (title) {
+    title.textContent = meta.title;
+    title.hidden = false;
   }
   document.title = `${meta.title} · DSH Relay Server`;
 }
@@ -1404,20 +1409,13 @@ function applySessionChrome(active) {
   const livePill = $('#livePill');
   const statusPill = $('#statusPill');
   const lastUpdated = $('#lastUpdated');
-  const topbarApp = $('#topbarApp');
+  const topbarTitle = $('#topbarTitle');
   const sessionTitle = $('#sessionTitle');
-  const kicker = $('#topbarKicker');
   if (livePill) livePill.hidden = active;
   if (statusPill) statusPill.hidden = !active;
   if (lastUpdated) lastUpdated.hidden = active;
-  if (topbarApp) topbarApp.hidden = active;
+  if (topbarTitle) topbarTitle.hidden = active;
   if (sessionTitle) sessionTitle.hidden = !active;
-  if (kicker) {
-    if (!active) {
-      kicker.textContent = '';
-      kicker.hidden = true;
-    }
-  }
 }
 
 function leaveSessionRoute() {
@@ -1525,6 +1523,7 @@ function handleSessionInfo(event) {
     const label = state.activeSession.instanceLabel || '';
     kicker.textContent = label;
     kicker.hidden = !label;
+    kicker.classList.add('is-instance');
   }
   renderSidebarDirectory();
   if (state.activeSession.instanceId && state.activeSession.instanceId !== state.directory.instanceId) {
@@ -1550,11 +1549,7 @@ function skeletonLine(width = '100%', height = 12) {
 
 function renderViewHead(meta, { actions = '', className = '' } = {}) {
   return `<div class="view-head ${className}">
-    <div class="view-head-copy">
-      <p class="eyebrow">${esc(meta.kicker)}</p>
-      <h1>${esc(meta.title)}</h1>
-      <p>${esc(meta.desc)}</p>
-    </div>
+    <div class="view-head-copy"><p>${esc(meta.desc)}</p></div>
     ${actions ? `<div class="view-actions">${actions}</div>` : ''}
   </div>`;
 }
