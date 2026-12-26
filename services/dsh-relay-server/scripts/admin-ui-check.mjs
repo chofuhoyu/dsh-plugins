@@ -453,6 +453,12 @@ try {
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"workspace-write\"]').checked"), false)
   assert.equal(await evaluate("document.querySelector('input[name=\"modelKey\"][value=\"\"]').checked"), true)
+  assert.equal(await evaluate("document.querySelector('.create-model-grid .create-model-choice').getAttribute('title')"), '通用模型')
+  assert.equal(await evaluate("document.querySelector('.create-model-follow .create-model-choice').getAttribute('title')"), '不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。')
+  assert.equal(await evaluate("document.querySelector('.create-model-choice .create-choice-copy > span:not(.sr-only)') === null"), true)
+  const columnBottoms = await evaluate("[...document.querySelectorAll('.create-column')].map(column => Math.round(column.querySelector('.create-card:last-child').getBoundingClientRect().bottom))")
+  assert.equal(columnBottoms.length, 2)
+  assert.equal(columnBottoms[0], columnBottoms[1])
   await screenshot('desktop-new-session.png')
   await evaluate(`(() => {
     const input = document.querySelector('#createWorkspaceSearch');
