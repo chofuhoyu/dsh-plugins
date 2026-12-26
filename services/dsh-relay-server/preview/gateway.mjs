@@ -1,122 +1,128 @@
 import { createServer, request as httpRequest } from 'node:http'
+import { join, relative } from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
+
+import { escapeHtml, sourceChip, stepsHtml } from '../../../scripts/preview/control/page.mjs'
+import { createPreviewControl, isPreviewControlPath } from '../../../scripts/preview/control/server.mjs'
 
 const HOP_BY_HOP = new Set([
   'connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailer', 'transfer-encoding', 'upgrade',
 ])
 
-function escapeHtml(value) {
-  return String(value ?? '')
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;')
+function relayPhase(state) {
+  if (!state) return 'idle'
+  if (state.error) return 'error'
+  if (state.starting || !state.upstreamOrigin) return 'starting'
+  return 'ready'
 }
 
-function stepsHtml(steps) {
-  if (!steps?.length) return ''
-  return `<ol class="steps">${steps.map(step => `<li>${escapeHtml(step)}</li>`).join('')}</ol>`
+function relayRuntimeHtml(active) {
+  const rows = []
+  if (active.runtimeDir) rows.push(['运行时目录', active.runtimeDir])
+  const warning = active.warning
+    ? `<div class="warning-text">${escapeHtml(active.warning)}</div>`
+    : ''
+  const details = rows.length === 0
+    ? ''
+    : `<details class="fold">
+      <summary>运行详情</summary>
+      <dl class="kv">${rows.map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd><code>${escapeHtml(value)}</code></dd>`).join('')}</dl>
+    </details>`
+  if (!warning && !details) return ''
+  return `<div class="runtime">
+      <div class="runtime-line">${sourceChip('运行时')}</div>
+      ${warning}
+      ${details}
+    </div>`
 }
 
-function scenarioCard(scenario, active) {
-  const isActive = active?.scenarioId === scenario.id && !active?.error
-  const href = `/__preview?scenario=${encodeURIComponent(scenario.id)}`
-  return `<article class="scenario${isActive ? ' active' : ''}">
-    <div class="scenario-head">
-      <div><h2>${escapeHtml(scenario.title)}</h2><code>${escapeHtml(scenario.id)}</code></div>
-      ${isActive ? '<span class="badge">当前场景</span>' : ''}
-    </div>
-    ${scenario.description ? `<p>${escapeHtml(scenario.description)}</p>` : ''}
-    ${scenario.expect ? `<p class="expect"><strong>预期：</strong>${escapeHtml(scenario.expect)}</p>` : ''}
-    ${stepsHtml(scenario.steps)}
-    <a class="button secondary" href="${href}">${isActive ? '重新打开' : '激活此场景'}</a>
-  </article>`
-}
+function relayModel({ meta, catalog, active, actionError }) {
+  const phase = relayPhase(active)
+  const activeScenario = catalog.scenarios.find(item => item.id === active?.scenarioId)
+  const targets = (Array.isArray(active?.targets) ? active.targets : [])
+    .filter(target => target && typeof target.path === 'string' && target.path !== '')
+    .map((target, index) => ({
+      label: String(target.label ?? '打开'),
+      href: String(target.path),
+      primary: index === 0,
+      newTab: false,
+    }))
+  const current = active
+    ? {
+        phase,
+        scenarioId: active.scenarioId,
+        title: activeScenario?.title || active.scenarioId || '未知场景',
+        missing: !activeScenario,
+        error: active.error,
+        startingCopy: '正在准备隔离的 relay server、fake DSH 和数据库。完成后这里会出现场景入口。',
+        readyNote: '隔离的 relay server 正在运行',
+        targets,
+        canStop: true,
+        extraHtml: phase === 'ready' ? relayRuntimeHtml(active) : '',
+      }
+    : {
+        phase: 'idle',
+        idleTitle: '选择一个场景开始',
+        idleCopy: '尚未选择场景。真实 relay server 尚未启动；选择一个场景后才会创建隔离的数据库和 fake DSH。',
+      }
 
-function targetsHtml(targets) {
-  if (!Array.isArray(targets) || targets.length === 0) return ''
-  return `<div class="pill-row">${targets.map(target => (
-    `<a class="button" href="${escapeHtml(target.path)}">${escapeHtml(target.label)}</a>`
-  )).join('')}</div>`
-}
-
-function page({ meta, catalog, active }) {
-  const scenarios = catalog.scenarios
-  const activeScenario = scenarios.find(item => item.id === active?.scenarioId)
-  return `<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>dsh-relay-server Preview</title>
-  <style>
-    :root { color-scheme: light dark; --bg: #f3f6f4; --card: #fff; --ink: #17231f; --muted: #64726c; --line: #d6e1dc; --accent: #1f7357; --soft: #e6f3ed; --danger: #a33b32; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #121815; --card: #1c2521; --ink: #eef5f0; --muted: #a9b9b1; --line: #33443c; --accent: #88d3b8; --soft: #20362d; --danger: #ff9b91; } }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    main { max-width: 1020px; margin: 0 auto; padding: 32px 20px 64px; }
-    h1 { margin: 0 0 6px; font-size: 24px; }
-    h2 { margin: 0; font-size: 17px; }
-    code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-    a { color: var(--accent); }
-    .meta { color: var(--muted); font-size: 13px; display: grid; gap: 4px; margin-top: 12px; }
-    .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 20px; align-items: start; margin-top: 24px; }
-    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
-    .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
-    .active-panel { border-color: var(--accent); }
-    .badge { display: inline-block; border-radius: 999px; padding: 2px 9px; background: var(--soft); color: var(--accent); font-size: 12px; white-space: nowrap; }
-    .button { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 7px 13px; border-radius: 9px; background: var(--accent); color: var(--card); text-decoration: none; font-weight: 600; margin-top: 12px; }
-    .button.secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .pill-row .button { margin-top: 0; }
-    .muted { color: var(--muted); }
-    .error { color: var(--danger); white-space: pre-wrap; overflow-wrap: anywhere; }
-    .expect { padding: 10px 12px; background: var(--soft); border-radius: 9px; }
-    .steps { margin: 10px 0 0; padding-left: 22px; }
-    .scenario { border-top: 1px solid var(--line); padding: 16px 0; }
-    .scenario:first-of-type { border-top: 0; padding-top: 0; }
-    .scenario.active { background: var(--soft); margin: 0 -12px; padding: 16px 12px; border-radius: 10px; border-top-color: transparent; }
-    .scenario-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
-    .note { font-size: 13px; color: var(--muted); margin-top: 18px; }
-  </style>
-</head>
-<body>
-<main>
-  <header>
-    <h1>dsh-relay-server · Preview</h1>
-    <div class="muted">真实 relay server、真实页面和真实协议；只有 DSH 实例和其中的会话数据是假的。</div>
-    <div class="meta">
-      <div>分支：<strong>${escapeHtml(meta.branch)}</strong> · 服务端 ${escapeHtml(meta.version)}</div>
-      <div>worktree：<code>${escapeHtml(meta.root)}</code></div>
-      <div>场景库：<code>${escapeHtml(meta.scenarioRoot)}</code></div>
-    </div>
-  </header>
-  <div class="grid">
-    <section class="panel active-panel">
-      <h2>当前预览</h2>
-      ${active?.error
-        ? `<p class="error">${escapeHtml(active.error)}</p>`
-        : activeScenario
-          ? `<p><strong>${escapeHtml(activeScenario.title)}</strong></p>
-             <p class="muted">场景 <code>${escapeHtml(activeScenario.id)}</code></p>
-             ${active.warning ? `<p class="error">${escapeHtml(active.warning)}</p>` : ''}
-             ${targetsHtml(active.targets)}
-             <div class="pill-row"><a class="button secondary" href="/__preview?scenario=${encodeURIComponent(activeScenario.id)}&restart=1">重启此场景</a></div>`
-          : '<p class="muted">尚未选择场景。真实 relay server 尚未启动；选择一个场景后才会创建隔离的数据库和 fake DSH。</p>'}
-    </section>
-    <section class="panel">
-      <h2>场景库</h2>
-      <p class="muted">场景来自当前 worktree。这里只读取 manifest；未选中的场景不会加载。</p>
-      ${scenarios.length === 0 ? '<p class="muted">当前分支没有场景。</p>' : scenarios.map(item => scenarioCard(item, active)).join('')}
-      ${catalog.problems.length > 0 ? `<div class="error"><p>以下场景无效：</p>${catalog.problems.map(item => `<div><code>${escapeHtml(item.id)}</code>：${escapeHtml(item.message)}</div>`).join('')}</div>` : ''}
-    </section>
-  </div>
-  <p class="note">这个控制页只监听本机回环地址，不属于生产 relay server；生产镜像只包含 src/ 与 public/。</p>
-</main>
-</body>
-</html>`
+  return {
+    documentTitle: 'dsh-relay-server · DSH Preview',
+    eyebrow: 'DSH Relay Preview',
+    localPill: '127.0.0.1 · 本机控制页',
+    title: 'dsh-relay-server',
+    lede: '用当前分支的 relay server 和场景运行一个隔离预览。只有你显式选中的场景才会启动；其他场景只是这里的 manifest 条目。',
+    facts: [
+      {
+        label: '服务',
+        html: `<strong>dsh-relay-server</strong> <span class="version">${escapeHtml(meta.version)}</span> ${sourceChip('package.json', { manifest: true, title: '当前分支的服务 manifest：services/dsh-relay-server/package.json' })}`,
+      },
+      {
+        label: '分支',
+        html: `<code>${escapeHtml(meta.branch)}</code> ${sourceChip('git worktree')}`,
+      },
+    ],
+    current,
+    scenarios: catalog.scenarios.map(scenario => {
+      const manifestPath = relative(meta.root, join(scenario.dir, 'scenario.json')).replaceAll('\\', '/')
+      return {
+        id: scenario.id,
+        title: scenario.title,
+        description: scenario.description,
+        manifestTitle: `当前分支的场景 manifest：${manifestPath}`,
+        detailsSummary: '预期与步骤',
+        sections: [
+          {
+            label: '预期',
+            source: 'manifest · expect',
+            html: scenario.expect
+              ? `<p>${escapeHtml(scenario.expect)}</p>`
+              : '<p class="muted">manifest 未填写预期结果。</p>',
+          },
+          {
+            label: '操作步骤',
+            source: 'manifest · steps',
+            html: stepsHtml(scenario.steps),
+          },
+        ],
+      }
+    }),
+    problems: catalog.problems,
+    actionError,
+    library: {
+      noteHtml: '标题、说明、预期与步骤来自当前分支的 <code>scenario.json</code>。未激活的场景只被读取，不会执行。',
+      emptyHtml: '当前分支还没有 relay 预览场景。场景放在 <code>preview/scenarios/&lt;id&gt;/</code>。',
+    },
+    env: {
+      rows: [
+        ['worktree', meta.root],
+        ['场景库', meta.scenarioRoot],
+      ],
+      noteHtml: `标注说明：${sourceChip('package.json', { manifest: true })} 是当前分支的服务 manifest；${sourceChip('scenario.json', { manifest: true })} 是当前分支的场景 manifest（每个场景目录一份）；${sourceChip('运行时')} 是这次 relay 预览产生的状态、地址与路径。`,
+    },
+    footer: '这个控制页由 relay preview 网关提供，只监听本机回环地址；它不属于生产 relay server，也不存在于生产环境。',
+  }
 }
 
 function injectCookie(header, token) {
@@ -156,18 +162,15 @@ function upwardUrl(upstream, path) {
 }
 
 /**
- * Loopback preview gateway. It serves the control page and proxies the real
- * relay server. The browser never holds the seeded admin session cookie; the
- * gateway injects it for both HTTP and WebSocket requests.
+ * Loopback preview gateway. It serves the shared control page and proxies the
+ * real relay server. The browser never holds the seeded admin session cookie;
+ * the gateway injects it for both HTTP and WebSocket requests.
  */
 export function createPreviewGateway({ controller }) {
-  let activation = Promise.resolve()
-
-  const activate = (id, restart) => {
-    const next = activation.then(() => controller.activate(id, { restart }))
-    activation = next.catch(() => {})
-    return next
-  }
+  const control = createPreviewControl({
+    controller,
+    view: { phase: relayPhase, model: relayModel },
+  })
 
   const wss = new WebSocketServer({ noServer: true })
   const server = createServer((request, response) => {
@@ -188,7 +191,7 @@ export function createPreviewGateway({ controller }) {
 
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1')
-    if (url.pathname === '/__preview') {
+    if (isPreviewControlPath(url.pathname)) {
       rejectUpgrade(socket, 404, 'Not Found')
       return
     }
@@ -236,10 +239,7 @@ export function createPreviewGateway({ controller }) {
 
   async function handle(request, response) {
     const url = new URL(request.url ?? '/', 'http://127.0.0.1')
-    if (url.pathname === '/__preview') {
-      await handleControl(request, response, url)
-      return
-    }
+    if (await control.handle(request, response)) return
     const upstream = controller.getUpstream()
     if (!upstream) {
       if (url.pathname === '/' && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -275,39 +275,6 @@ export function createPreviewGateway({ controller }) {
       }
     })
     request.pipe(upstreamRequest)
-  }
-
-  async function handleControl(request, response, url) {
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      response.writeHead(405, { allow: 'GET, HEAD', 'content-type': 'text/plain; charset=utf-8' })
-      response.end('method not allowed')
-      return
-    }
-    const id = url.searchParams.get('scenario') || ''
-    const restart = url.searchParams.get('restart') === '1'
-    let active = controller.getActive()
-    if (id) {
-      if (!active || active.scenarioId !== id || active.error || restart) {
-        try {
-          await activate(id, restart)
-          response.writeHead(303, { location: `/__preview?scenario=${encodeURIComponent(id)}`, 'cache-control': 'no-store' })
-          response.end()
-          return
-        } catch (error) {
-          controller.setActive({
-            scenarioId: id,
-            error: error instanceof Error ? error.message : String(error),
-          })
-        }
-      }
-      active = controller.getActive()
-    }
-    const catalog = controller.scan()
-    const state = controller.getActive()
-    const html = page({ meta: controller.meta(), catalog, active: state })
-    response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-    if (request.method === 'HEAD') response.end()
-    else response.end(html)
   }
 
   return {

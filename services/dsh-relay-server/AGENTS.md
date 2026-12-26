@@ -4,19 +4,24 @@
 
 本服务位于 `dsh-plugins` monorepo 的 `services/dsh-relay-server/`，是独立部署的私有 npm 包，
 不是市场插件。保持自己的 `package.json`、锁文件、测试、预览和 Dockerfile；不引入 workspace，
-不依赖 `plugins/` 或仓库根目录的运行时代码。生产镜像以本目录为构建上下文，只包含 `src/`、
-`public/` 和运行时依赖；`preview/`、`test/`、`doc/` 不进入镜像。中继通过镜像提交号发布，
-不刷新插件市场索引。
+生产运行时不依赖 `plugins/`、仓库根目录的运行时代码或其他服务。生产镜像以本目录为构建上下文，
+只包含 `src/`、`public/` 和运行时依赖；`preview/`、`test/`、`doc/` 不进入镜像。中继通过镜像
+提交号发布，不刷新插件市场索引。
 
 ## 预览交付
 
 只有当前任务实际做了用户可见的改动时，才需要交付可运行的 relay preview 场景和预览链接；场景
-必须和改动一起提交。共享的网关、fake DSH、控制页和场景扫描器在 `preview/` 永久保留；场景在
-`preview/scenarios/<id>/` 也永久保留。
+必须和改动一起提交。网关、fake DSH 和场景扫描器在 `preview/` 永久保留；控制页前端在仓库根
+`scripts/preview/control/`，与插件预览共用。场景在 `preview/scenarios/<id>/` 也永久保留。
 
 - `npm run preview -- --scenario <id>` 启动一个场景；没有 `--scenario` 时只启动控制页。
   `/__preview?scenario=<id>` 是另一种显式激活方式。不得自动加载、自动选择或把旧场景叠加到
   当前场景上。
+- 控制页的 HTML、样式、浏览器端无刷新切换与 `/__preview` 的 GET/POST 控制端点处理使用
+  `scripts/preview/control/` 的共享实现，并支持关闭当前场景；关闭只停止当前 relay server 和
+  fake DSH，保留网关和控制页。不得在 `preview/` 复制或分叉控制页；修改控制页行为只改共享实现，
+  插件预览和中继预览同时生效。预览因此依赖 monorepo 检出，`preview/` 与共享控制页都不得进入
+  生产镜像。
 - 场景存在不等于场景生效。列举场景只读 `scenario.json`；只有选中场景才 import 它的入口模块，
   并且每次激活都创建隔离的数据库和 fake DSH，不复用旧场景的运行状态。
 - 预览必须运行真实 relay server 的 `src/` 与 `public/`，只伪造 DSH 一侧、会话数据和外部连接。

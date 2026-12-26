@@ -108,7 +108,10 @@ async function main() {
     }),
     scan: () => scanScenarios(SCENARIO_ROOT),
     getActive: () => active,
-    setActive: (value) => { active = value },
+    async stop() {
+      active = undefined
+      await stopCurrent()
+    },
     getUpstream: () => active?.upstreamOrigin
       ? { origin: active.upstreamOrigin, sessionToken: active.sessionToken }
       : undefined,
