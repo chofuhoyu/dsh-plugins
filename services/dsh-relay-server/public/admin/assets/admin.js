@@ -1968,12 +1968,12 @@ function renderCreateModelList(models, query, selectedKey, submitting) {
     <div class="create-model-provider">${esc(group.name)}</div>
     <div class="create-model-grid">${group.models.map((choice) => {
       const selected = choice.key === selectedKey;
-      return `<label class="create-choice create-model-choice ${selected ? 'is-selected' : ''}">
+      return `<label class="create-choice create-model-choice ${selected ? 'is-selected' : ''}"${choice.description ? ` title="${esc(choice.description)}"` : ''}>
         <input type="radio" name="modelKey" value="${esc(choice.key)}" data-provider="${esc(choice.provider)}" data-model="${esc(choice.model)}" ${selected ? 'checked' : ''} ${submitting ? 'disabled' : ''}>
         <span class="create-choice-indicator" aria-hidden="true"></span>
         <span class="create-choice-copy">
           <strong>${esc(choice.name)}${choice.badge ? `<em class="create-model-badge tone-${esc(choice.badge.tone)}">${esc(choice.badge.text)}</em>` : ''}</strong>
-          ${choice.description ? `<span>${esc(choice.description)}</span>` : ''}
+          ${choice.description ? `<span class="sr-only">${esc(choice.description)}</span>` : ''}
         </span>
       </label>`;
     }).join('')}</div>
@@ -2074,10 +2074,10 @@ function renderNewSession() {
     : `<div class="form-alert warning">${icon('info', 16)}<span>${legacyPlugin ? '当前实例的 dsh-relay 插件版本较旧，暂时无法在创建时选择审查模式。' : '当前 DSH 实例没有提供可用的审查模式目录，创建后将沿用 DSH 默认设置。'}</span></div>`;
   const followModel = creation.modelKey === '';
   const followModelCard = models.available
-    ? `<div class="create-model-follow"><label class="create-choice create-model-choice ${followModel ? 'is-selected' : ''}">
+    ? `<div class="create-model-follow"><label class="create-choice create-model-choice ${followModel ? 'is-selected' : ''}" title="不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。">
         <input type="radio" name="modelKey" value="" ${followModel ? 'checked' : ''} ${creation.submitting ? 'disabled' : ''}>
         <span class="create-choice-indicator" aria-hidden="true"></span>
-        <span class="create-choice-copy"><strong>跟随本机排班与默认模型</strong><span>不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。</span></span>
+        <span class="create-choice-copy"><strong>跟随本机排班与默认模型</strong><span class="sr-only">不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。</span></span>
       </label></div>`
     : '';
   const modelContent = !models.available
@@ -2136,8 +2136,8 @@ function renderNewSession() {
       <footer class="create-actions">
         <div class="create-actions-copy">${icon('info', 16)}<span>新会话不携带当前上下文，也不会修改现有会话。${selectedWorkspace ? `创建于「${esc(directoryWorkspaceTitle(selectedWorkspace))}」。` : ''}</span></div>
         <div class="create-actions-buttons">
-          <a class="btn btn-ghost" href="/">取消</a>
-          <button type="submit" class="btn btn-primary" id="createSubmitBtn" ${formDisabled || !selectedWorkspace ? 'disabled' : ''}>
+          <a class="btn btn-ghost-on-dark" href="/">取消</a>
+          <button type="submit" class="btn btn-on-dark" id="createSubmitBtn" ${formDisabled || !selectedWorkspace ? 'disabled' : ''}>
             ${formDisabled ? '<span class="spinner spinner-sm" aria-hidden="true"></span><span>正在创建…</span>' : `${icon('messagePlus', 16)}<span>创建并进入会话</span>`}
           </button>
         </div>
@@ -3576,23 +3576,26 @@ function renderLinksTable(links) {
     else if (link.disabled_at) statusPill = '<span class="status-pill tone-revoked">已停用</span>';
     else if (link.instanceOnline) statusPill = '<span class="status-pill tone-online">在线</span>';
     else statusPill = '<span class="status-pill tone-offline">DSH 离线</span>';
-    const gen = Math.max(1, Math.round(num(link.generation, 1)));
+    const resetCount = Math.max(0, Math.round(num(link.generation, 1)) - 1);
+    const sessionId = String(link.session_id ?? '');
     return `
       <tr class="${disabled ? 'row-muted row-disabled' : ''}">
         <td data-label="会话 / 令牌">
           <div class="link-title-cell">
             <span class="link-mark">${icon('link', 14)}</span>
-            <div class="grow">
+            <div class="link-title-main">
               <strong title="${esc(title)}">${esc(title)}</strong>
-              <span>会话 ${esc(shortId(link.session_id, 12))}${disabled && link.disabled_at ? ` · 停用于 ${esc(fmtShort(link.disabled_at))}` : ''}</span>
+              <div class="link-session-line">
+                <code class="link-session-id" title="完整会话 ID">${esc(sessionId || '—')}</code>
+                ${sessionId ? `<button type="button" class="inline-icon-btn" data-copy="${esc(sessionId)}" aria-label="复制会话 ID" title="复制会话 ID">${icon('copy', 13)}</button>` : ''}
+              </div>
               <div class="token-line" data-token="${esc(token)}">
                 <code class="token-mono ${revealed ? 'is-revealed' : ''}" data-token-mono title="${revealed ? '当前显示完整访问令牌' : '访问令牌已脱敏'}">${esc(revealed ? token : maskToken(token))}</code>
-                <span class="generation-badge" title="当前链接的旋转代数">G${gen}</span>
                 <span class="token-actions">
-                  <button type="button" class="inline-icon-btn" data-action="toggle-token" data-token="${esc(token)}" aria-label="${revealed ? '隐藏访问令牌' : '显示完整访问令牌'}" aria-pressed="${revealed}" title="${revealed ? '隐藏令牌' : '显示令牌'}">${icon(revealed ? 'eyeOff' : 'eye', 14)}</button>
-                  <button type="button" class="inline-icon-btn" data-copy="${esc(token)}" aria-label="复制访问令牌" title="复制访问令牌">${icon('copy', 14)}</button>
-                  <button type="button" class="inline-icon-btn" data-copy="${esc(url)}" aria-label="复制完整会话链接" title="复制完整会话链接">${icon('external', 14)}</button>
-                  ${!disabled && safeUrl ? `<a class="inline-icon-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="在新窗口打开会话链接" title="在新窗口打开">${icon('arrowUpRight', 14)}</a>` : ''}
+                  <button type="button" class="inline-icon-btn" data-action="toggle-token" data-token="${esc(token)}" aria-label="${revealed ? '隐藏访问令牌' : '显示完整访问令牌'}" aria-pressed="${revealed}" title="${revealed ? '隐藏令牌' : '显示令牌'}">${icon(revealed ? 'eyeOff' : 'eye', 15)}</button>
+                  <button type="button" class="inline-icon-btn" data-copy="${esc(token)}" aria-label="复制访问令牌" title="复制访问令牌">${icon('copy', 15)}</button>
+                  <button type="button" class="inline-icon-btn" data-copy="${esc(url)}" aria-label="复制完整会话链接" title="复制完整会话链接">${icon('link', 15)}</button>
+                  ${!disabled && safeUrl ? `<a class="inline-icon-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="在新窗口打开会话链接" title="在新窗口打开">${icon('arrowUpRight', 15)}</a>` : ''}
                 </span>
               </div>
             </div>
@@ -3604,7 +3607,11 @@ function renderLinksTable(links) {
         <td data-label="最近访问">
           <div class="cell-stack">
             <span class="cell-strong">${relTag(link.last_access_at, '尚未访问')}</span>
-            <span class="cell-sub">${link.rotated_at ? `重置于 ${esc(fmtShort(link.rotated_at))}` : `创建于 ${esc(fmtShort(link.created_at))}`}</span>
+            <span class="cell-sub">${esc(disabled && link.disabled_at
+              ? `停用于 ${fmtShort(link.disabled_at)}`
+              : link.rotated_at
+                ? `重置于 ${fmtShort(link.rotated_at)}`
+                : `创建于 ${fmtShort(link.created_at)}`)}${resetCount ? ` · 已重置 ${resetCount} 次` : ''}</span>
           </div>
         </td>
         <td data-label="操作" class="cell-actions">
@@ -3696,7 +3703,7 @@ function renderLinks() {
         <div class="filter-chips" role="group" aria-label="按状态筛选会话链接">${filterButtons}</div>
       </div>
       <div id="linksTableHost">${renderLinksTable(getFilteredLinks())}</div>
-      ${links.length ? `<div class="instances-note">${icon('shield', 15)}<span>会话链接等同于访问凭证，任何获得链接的人都可以查看会话并提交回复。请仅通过可信渠道发送，并在怀疑泄露时立即重置。${disabledCount ? ` 当前有 ${disabledCount} 条已失效链接。` : ''}</span></div>` : ''}
+      ${links.length ? `<div class="instances-note">${icon('shield', 15)}<span>会话链接不是免登录凭证：打开链接仍需使用管理员通行密钥登录。请仅通过可信渠道发送，并在怀疑泄露时立即重置令牌。${disabledCount ? ` 当前有 ${disabledCount} 条已失效链接。` : ''}</span></div>` : ''}
     </section>`;
 }
 
