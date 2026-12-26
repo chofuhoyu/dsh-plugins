@@ -97,6 +97,11 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 
 ### 分支、worktree 与合并
 
+- DSH 为当前会话创建或指定的 worktree 就是本任务 worktree。每个 agent 只待在自己的
+  会话 worktree 上，不得因为它所在分支暂时落后 `main` 就另建 worktree 或转到其他目录工作。
+  `main` 的前进来自多个 agent 并行开发，不存在“过时的 worktree”；需要同步时只在当前任务分支中
+  整合 `main`。交付与清理也必须覆盖这个会话 worktree 和分支，不能把它当作其他任务或预先存在的
+  对象排除在外。
 - 在 worktree 中开发时，代码、测试与发布版本改动只在当前任务及其关联项目的任务 worktree 分支里进行。不要手工编辑主检出或其他会话的 worktree，不得在 `plugins/<name>` 里创建 linked worktree。只有用户显式调用 `/ship` 或 `/ship-noclean` 时，才按对应 skill 在主检出的本地 `main` 上合入任务分支并从主检出推送。
 - 不得在创建、进入、退出或清理 worktree 时省略向用户汇报：涉及哪个仓库、worktree 路径、分支，以及是否还有未提交或未合并的改动。
 - 任务只涉及关联项目时，不得默认创建或改动 `dsh-plugins` 的 worktree；关联项目的开发和修改也只在它自己的任务 worktree 里进行，交付时按对应 skill 在其主检出的本地 `main` 上合入。
