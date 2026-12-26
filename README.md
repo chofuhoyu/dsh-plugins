@@ -186,19 +186,39 @@ npm run preview -- --scenario pending-review
 用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z`
 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
-1. 在 `plugins/<name>/package.json` 修改 `version`；有 `CHANGELOG.md` 的插件同步更新。
-2. 提交版本变更，主题用 `[release] Bump <name> to <version>`。
-3. 推送 `main`。
-4. 运行 `./scripts/check-repo.sh` 和
+功能分支不修改版本号。版本号和独立 release commit 由交付脚本根据当前本地 `main` 的版本生成，
+所以并行 ship 不会给同一个版本号各写一次。脚本在任务 worktree 中断言任务分支包含当前
+`main`（保留 `git merge main` 产生的 merge 提交，不 rebase），在已经通过检查的任务分支顶端
+生成只改动发布文件的提交，然后把 `main` 快进到它并从主检出推送。
+
+1. 在任务 worktree 里把当前 `main` 合进任务分支，并在任务 worktree 完成本任务的检查。
+2. 调用交付脚本；有 `CHANGELOG.md` 的插件用 `--note`（可重复）或 `--notes-file` 提供变更说明：
+
+   ```sh
+   node scripts/release-plugin.mjs <插件目录名> --note "Add ..."
+   ```
+
+   脚本把该插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md` 更新到新版本，
+   生成主题为 `[release] Bump <name> to <version>` 的提交，然后快进并推送 `main`。默认只升 `z`；
+   只有用户明确要求时才传 `--part minor` 或 `--part major`。
+3. 脚本成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit，再运行
+   `./scripts/check-repo.sh` 和
    `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`。
-5. 把重新生成的 `index.json` 单独提交，例如 `[index] Refresh the market index`，然后推送 `main`。
+4. 把重新生成的 `index.json` 单独提交，例如 `[index] Refresh the market index`，再把任务分支
+   快进合入 `main` 并推送。
+
+如果脚本提示 `main` 不是任务分支的祖先，先把最新 `main` 合并进任务分支、重跑检查，再调用脚本。
+脚本通过一个很短的跨 worktree 锁串行取号和生成提交，不需要也请勿添加覆盖整段交付的互斥锁。
+检查或推送失败时按 `/ship` 的规则停下处理，不要手工补版本号。
 
 本仓库不创建发布 tag；索引按默认分支的当前版本枚举。生成器读远端默认分支，所以推送版本提交
 之后再生成索引。`index.json` 的 `source.commit` 通常指向这次的版本提交，而不是紧接着的索引
 提交；不要手工修改它。
 
-同一个会话里发布多个插件时，分别提交每个插件的 `[release]` 版本变更，推送 `main` 后统一
-生成一次索引，把 `index.json` 提交并推送。
+同一个会话里发布多个插件时，每个插件分别调用一次脚本；每次成功后先把任务分支快进到
+`main`，再发布下一个插件，最后统一生成一次索引，把 `index.json` 提交并推送。
+
+脚本的回归测试在根目录运行 `npm run test:release`。
 
 ## 发布中继服务
 

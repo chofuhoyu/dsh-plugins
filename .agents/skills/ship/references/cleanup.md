@@ -6,7 +6,7 @@
 
 全部适用条件必须满足，否则不要删除任何对象：
 
-- `deliver.md` 的交付已经完整成功：每个相关仓库的任务分支已合入本地 `main` 并从主检出推送到 `origin/main`（本地 `main` 与 `origin/main` 一致）；`dsh-plugins` 索引已刷新，索引提交已随任务分支合入本地 `main` 并推送（如有推进）；受影响生产镜像已推送（如有）；需要部署时部署仓库的声明已合入并推送、生产环境已成功部署并验证通过；相关 worktree 没有未提交改动。
+- `deliver.md` 的交付已经完整成功：每个相关仓库的任务分支已合入本地 `main`，本次任务的提交已从主检出推送到 `origin/main`；`dsh-plugins` 索引已刷新，索引提交已随任务分支合入本地 `main` 并推送（如有推进）；受影响生产镜像已推送（如有）；需要部署时部署仓库的声明已合入并推送、生产环境已成功部署并验证通过；相关 worktree 没有未提交改动。其他并行 ship 可以让本地 `main` 暂时领先于 `origin/main`，这不妨碍本次任务清理，只要本次任务的提交已经进入 `origin/main`。
 - 当前任务的授权仍有效，且用户没有明确要求保留 worktree。`/ship` 默认包含清理；`/ship-noclean` 明确不包含。
 
 ## 只删除本任务的对象
@@ -25,12 +25,12 @@
 
 对每个目标仓库：
 
-1. `git fetch origin`，确认任务分支已经完整合入本地 `main` 和 `origin/main`（`git -C <主检出> merge-base --is-ancestor <分支> main` 与 `git -C <主检出> merge-base --is-ancestor <分支> origin/main` 都成功），worktree 干净，并再次确认 `main` 不是目标。`dsh-plugins` 的主检出应停留在本地 `main`、工作区干净并与 `origin/main` 一致。
+1. `git fetch origin`，确认任务分支已经完整合入本地 `main` 和 `origin/main`（`git -C <主检出> merge-base --is-ancestor <分支> main` 与 `git -C <主检出> merge-base --is-ancestor <分支> origin/main` 都成功），worktree 干净，并再次确认 `main` 不是目标。`dsh-plugins` 的主检出应停留在本地 `main`、工作区干净；本地 `main` 可以因其他并行 ship 在途而领先于 `origin/main`，不要 reset、回退或清理这些在途提交。
 2. 如果远程存在同名任务分支，确认它指向本次任务已交付的提交；若它不是本任务的，停下报告，不要删。
 3. **从该仓库的主检出或其它不在待删目录内的位置**执行删除，不要在待删 worktree 的目录里运行 `git worktree remove`。用 `git -C <主检出> worktree remove <worktree 路径>`，不要加 `--force`。
 4. 删除本地任务分支：`git -C <主检出> branch -d <分支>`，不要用 `-D`。任务分支已经合入本地 `main`，正常应能直接删除；若仍被拒绝，停下报告，不要强制删除。
 5. 若远程任务分支存在，使用非强制的 `git push origin --delete <分支>` 删除。没有远程任务分支就跳过并注明。不要删除任何 tag。
-6. 用 `git worktree list`、`git branch --list <分支>`、`git ls-remote --heads origin <分支>` 和 `git -C <主检出> status --short --branch` 核实目标已不存在，本地 `main` 仍与 `origin/main` 一致，且其它 worktree、分支、tag 未受影响。
+6. 用 `git worktree list`、`git branch --list <分支>`、`git ls-remote --heads origin <分支>` 和 `git -C <主检出> status --short --branch` 核实目标已不存在，本次任务的提交仍在本地 `main` 和 `origin/main` 中，且其它 worktree、分支、tag 未受影响。本地 `main` 暂时领先于 `origin/main` 是其他并行 ship 的在途状态，不是清理失败。
 
 先清理关联项目的目标，最后清理当前 `dsh-plugins` worktree，避免当前工作目录提前消失。若某个对象删除失败，停下并报告哪些已删除、哪些仍保留及原因；不要用更强的删除方式继续。
 

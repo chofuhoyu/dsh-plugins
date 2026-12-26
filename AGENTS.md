@@ -16,6 +16,7 @@
 | `plugins.txt` | 索引的源列表，每行一个 npm 包名或 HTTPS URL；Git 源只列本仓库 URL 一次。 |
 | `scripts/build-index.sh` | 用 DSH 的参考生成器重新生成 `index.json`。 |
 | `scripts/check-repo.sh` | 生成索引前的仓库检查。 |
+| `scripts/release-plugin.mjs` | 交付时从本地 `main` 串行取插件版本号，在任务分支顶端生成 release commit，并快进、推送 `main`。 |
 | `plugins/<name>/` | 插件源码、测试、README 和 locale 等；每个目录是一个独立 npm 包。 |
 | `services/<name>/` | 独立部署的服务源码；中继服务在 `services/dsh-relay-server`，不是市场插件。 |
 
@@ -106,10 +107,12 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 ### 分支、worktree 与合并
 
 - DSH 为当前会话创建或指定的 worktree 就是本任务 worktree。每个 agent 只待在自己的会话 worktree 上，不得因为它所在分支暂时落后 `main` 就另建 worktree 或转到其他目录工作。`main` 的前进来自多个 agent 并行开发，不存在“过时的 worktree”；需要同步时只在当前任务分支中整合 `main`。交付与清理也必须覆盖这个会话 worktree 和分支，不能把它当作其他任务或预先存在的对象排除在外。
-- 在 worktree 中开发时，代码、测试与发布版本改动只在当前任务及其关联项目的任务 worktree 分支里进行。不要手工编辑主检出或其他会话的 worktree，不得在 `plugins/<name>` 里创建 linked worktree。只有用户显式调用 `/ship` 或 `/ship-noclean` 时，才按对应 skill 在主检出的本地 `main` 上合入任务分支并从主检出推送。
+- 本地 `main` 可以领先或落后于 `origin/main`；领先是其他并行 ship 的在途状态，不是异常。需要同步时在任务 worktree 以 `git merge main` 把当前本地 `main` 整合进任务分支，保留 merge 提交，不 rebase、不回退本地 `main`。
+- 在 worktree 中开发时，代码、测试与文档改动只在当前任务及其关联项目的任务 worktree 分支里进行。插件版本号不在功能分支中手改；用户调用 ship skill 时，由 `scripts/release-plugin.mjs` 生成独立 release commit。不要手工编辑主检出或其他会话的 worktree，不得在 `plugins/<name>` 里创建 linked worktree。只有用户显式调用 `/ship` 或 `/ship-noclean` 时，才按对应 skill 在主检出的本地 `main` 上合入任务分支并从主检出推送。
+- 主检出只用于快进、只读确认和推送；不得在共享主检出运行 build、测试或其他会改写工作树、受跟踪产物的命令。检查在任务 worktree 进行。
 - 不得在创建、进入、退出或清理 worktree 时省略向用户汇报：涉及哪个仓库、worktree 路径、分支，以及是否还有未提交或未合并的改动。
 - 任务只涉及关联项目时，不得默认创建或改动 `dsh-plugins` 的 worktree；关联项目的开发和修改也只在它自己的任务 worktree 里进行，交付时按对应 skill 在其主检出的本地 `main` 上合入。
-- 合并前不得跳过对 `origin/main` 自本任务分叉以来新增提交的业务兼容性检查。Git 没有文本冲突不代表可以合并；不得绕过或忽略新功能。
+- 合并前不得跳过对当前 `main` 自本任务分叉以来新增提交（包括本地 `main` 上尚未推送的在途提交）的业务兼容性检查。Git 没有文本冲突不代表可以合并；不得绕过或忽略新功能。
 - 双方业务逻辑不能共存时不得擅自覆盖、回退、禁用或删除另一方的功能，也不得整文件选择 ours/theirs、reset 或丢弃别人的提交。应停下说明冲突并询问用户。
 - 不得 force push，不得 rebase 已推送的分支，不得跳过提交 hook 或检查。推送被拒绝时不得硬推或盲目重试；不得对任何远端分支使用强制更新。
 - 不得在交付未完整成功或工作区不干净时清理。不得对 worktree 使用 `--force`，不得用 `-D` 或等价方式强制删除本地分支；删除失败就停下报告。
@@ -130,7 +133,7 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 - 不得在代码和版本提交推送到 `origin/main` 之前生成索引。生成失败时不得提交不完整的索引，不得绕过生成器自行补写生成物。
 - 不得手工修改生成器写出的 `index.json` 内容；只提交生成结果和生成器写出的配套产物（如有）。不得提交缓存、`node_modules` 或构建产物。
 - 提交主题不得偏离 `[scope] English imperative sentence`；正文必须说明改了什么、为什么改。不得使用 `git commit -a`、`git add -f` 或跳过 hook。
-- 插件发布时默认不得升版本号的 `y` 或 `x`；只有用户明确要求才可升，升 `y` 时归零 `z`。版本号只升最后一位 `z`，存在 `CHANGELOG.md` 时不得漏更，不得给未改动的插件发版。中继服务的版本在服务的发布提交中维护，生产镜像仍以提交号标识。
+- 插件版本号和 `[release] Bump <name> to <version>` 提交由 `scripts/release-plugin.mjs` 在交付时生成：它从当前本地 `main` 取版本号，在已测任务分支顶端只改发布文件后快进 `main` 并推送；功能分支不得包含版本修改。版本号默认只升最后一位 `z`，只有用户明确要求才可升 `y` 或 `x`；存在 `CHANGELOG.md` 时不得漏更，不得给未改动的插件发版。中继服务的版本在服务的发布提交中维护，生产镜像仍以提交号标识。
 - 本仓库不创建发布 tag；中继服务也不创建。旧中继仓库的历史 tag 留在归档仓库。不得删除旧插件仓库、旧中继仓库和旧 tag，不得把插件或中继拆成独立仓库，不得在插件或服务目录里保留自己的 `.git`。
 - 插件包不得是 private，不得缺少 `name`、非空 `version`、指向本仓库的 `repository`/`directory` 或 `dsh.bundle.patch`。不得引入 npm/pnpm workspace、迁移锁文件，或使用 `workspace:` 运行时依赖。
 - 服务包保持 private，不声明 `dsh.bundle`，不进入市场索引；不得让服务依赖或 import 插件、根目录的运行时代码，也不得把服务文件放进插件发布包。
