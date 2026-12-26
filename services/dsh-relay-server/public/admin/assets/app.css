@@ -37,7 +37,7 @@
 
 .side-sessions {
   display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0;
-  max-height: min(36vh, 430px);
+  height: min(36vh, 430px);
   margin-bottom: 13px; padding: 11px 9px 9px;
   border: 1px solid rgba(243, 237, 222, 0.12);
   border-radius: 18px;
@@ -382,7 +382,7 @@ html.keyboard-open body.session-active .topbar { display: none; }
   .create-workspace-list { max-height: 320px; }
 }
 @media (max-width: 1024px) {
-  .side-sessions { max-height: min(34vh, 360px); }
+  .side-sessions { height: min(34vh, 360px); }
 }
 @media (max-width: 760px) {
   .sessions-home { gap: 14px; }
