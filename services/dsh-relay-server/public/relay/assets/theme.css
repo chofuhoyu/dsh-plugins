@@ -589,7 +589,7 @@ html:where([data-color-scheme="dark"]) {
 :where([data-color-scheme="dark"]) .relay-status[data-state="live"] .status-dot {
   background: var(--ok);
 }
-:where([data-color-scheme="dark"]) .relay-status[data-state="live"] .status-dot::after {
+:where([data-color-scheme="dark"]) .relay-status .status-pulse::after {
   border-color: color-mix(in srgb, var(--ok) 48%, transparent);
 }
 :where([data-color-scheme="dark"]) .relay-status[data-state="offline"] .status-dot {
