@@ -245,6 +245,8 @@ function previewEnv(pluginDir, dshHome, runtimeDir, workspaceDir, scenarioDir) {
     NO_COLOR: '1',
     DSH_PREVIEW_PLUGIN_DIR: pluginDir,
     DSH_PREVIEW_WORKSPACE_DIR: workspaceDir,
+    // Preview must not drain or register against the user's real Windows toast state.
+    DSH_NOTIFY_LOCAL_STATE_DIR: join(dshHome, 'notify-local'),
   })
   if (scenarioDir) {
     Object.assign(env, {

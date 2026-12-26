@@ -18,7 +18,7 @@ function Escape-Xml([string]$value) {
 }
 
 $xml = @"
-<toast activationType="protocol" launch="$(Escape-Xml $launch)">
+<toast activationType="background" launch="$(Escape-Xml $launch)">
   <visual>
     <binding template="ToastGeneric">
       <text>$(Escape-Xml $title)</text>

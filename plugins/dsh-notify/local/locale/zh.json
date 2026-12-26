@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "本地通知",
-    "description": "通过 macOS 与 Windows 的系统通知中心显示 DSH 通知，点击通知会打开需要处理的会话。在「设置 → 通知 → 本地通知」中查看权限并发送测试通知。macOS 与浏览器 profile 使用 Web Notifications；Windows Desktop 通过 PowerShell WinRT toast 显示，并注册 dsh-notify-local 协议处理程序把点击带回。需要已安装的 DSH Desktop（Windows）以及系统通知权限。"
+    "description": "通过 macOS 与 Windows 的系统通知中心显示 DSH 通知，点击通知会打开需要处理的会话。在「设置 → 通知 → 本地通知」中查看权限并发送测试通知。macOS 与浏览器 profile 使用 Web Notifications；Windows Desktop 通过独立的“DSH Notify”应用身份发送 WinRT toast，并由当前用户的 COM 激活器把点击带回。需要已安装的 DSH Desktop（Windows）以及系统通知权限。"
   }
 }

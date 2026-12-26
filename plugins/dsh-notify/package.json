@@ -38,7 +38,6 @@
     "local.js",
     "host/**/*.js",
     "host/**/*.ps1",
-    "host/**/*.vbs",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

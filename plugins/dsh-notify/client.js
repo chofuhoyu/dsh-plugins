@@ -1916,7 +1916,7 @@ window.__ModuleLoader__.load({
         'route.title': 'Routing and behaviour',
         'route.desc': 'Choose which events reach the local channel in Settings → Notifications. Clicking a notification opens that session.',
         'route.click': 'The click opens the session in the DSH page that displayed the notification. In DSH Desktop the window is brought back to the front as well.',
-        'route.os': 'If the system still hides notifications, allow DeepSeek Harness (Desktop) or the current browser in the system notification settings.',
+        'route.os': 'If the system still hides notifications, allow DSH Notify (Windows Desktop), or DeepSeek Harness (macOS Desktop) / the current browser, in the system notification settings.',
         'route.frontmost': 'On macOS, a banner shown while the DSH window is already in front may not deliver its click to the page; handle the waiting item directly in DSH in that case.',
       }
 
@@ -1958,7 +1958,7 @@ window.__ModuleLoader__.load({
         'route.title': '路由与行为',
         'route.desc': '在「设置 → 通知」中选择哪些事件发送到本地渠道。点击通知会打开对应会话。',
         'route.click': '点击通知会在显示它的 DSH 页面中打开对应会话；桌面版还会把窗口带回前台。',
-        'route.os': '如果系统仍不显示通知，请在系统通知设置中允许 DeepSeek Harness（桌面版）或当前浏览器。',
+        'route.os': '如果系统仍不显示通知，请在系统通知设置中允许 DSH Notify（Windows 桌面版），或 DeepSeek Harness（macOS 桌面版）/ 当前浏览器。',
         'route.frontmost': 'macOS 在 DSH 窗口已处于前台时显示的系统横幅可能不会把点击交给页面；这种情况下请直接在 DSH 窗口中处理。',
       }
 

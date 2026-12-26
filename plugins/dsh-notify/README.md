@@ -73,25 +73,31 @@ Bark 的标题和正文模板支持以下变量；未知变量原样保留，不
 
 - **macOS 的 DSH Desktop 与 DSH Web**：页面调用 Web Notifications API，由 Electron 或浏览器的原生通知桥接显示通知。macOS 上使用 `UNUserNotificationCenter`（Electron 44 的当前实现）。点击后除了打开会话，DSH Desktop 还会通过 `dsh://open` 把主窗口带回前台。
 - **Windows 的 DSH Web**：页面调用同一套 Notifications API，由当前浏览器显示系统通知。点击后在浏览器中打开对应会话；通知的身份是浏览器，而不是 DSH 应用。浏览器 profile 需要安全上下文（`http://127.0.0.1`、`http://localhost` 或 HTTPS）；用局域网明文 HTTP 打开时浏览器可能不提供 Notifications API。
-- **Windows 的 DSH Desktop**：Host 通过 Windows PowerShell 5.1 调用 Windows 内置的 WinRT toast API，用已安装 DSH Desktop 的 AppUserModelID（从打包清单读取，回退 `com.deepseek.dsh`）显示原生 toast。DSH Desktop 渲染进程使用 Electron 的默认 AppUserModelID，它可能与安装器写入开始菜单快捷方式的 AUMID 不一致，导致 Windows 静默丢弃 toast；桌面端因此改由 Host 显示原生 toast。系统通知权限由 Windows 的“通知 → DeepSeek Harness”控制。
+- **Windows 的 DSH Desktop**：Host 通过 Windows PowerShell 5.1 调用 Windows 内置的 WinRT toast API，以本渠道自己的 AppUserModelID `dsh-notify-local`（在系统通知设置里显示为 **DSH Notify**）显示原生 toast。不能借用 DSH shell 的 AUMID：Windows 会把该 AUMID 的 toast 激活交给 DSH shell 自己的 COM 激活器，而它不认识本渠道发出的 toast；`activationType="protocol"` 在未打包的桌面应用上也不会可靠派发，部分 Windows 11 环境还会直接弹出“获取打开此链接的应用”。点击改由本插件注册的当前用户 COM 激活器接收。系统通知权限由 Windows 的“通知 → DSH Notify”控制。
 
-系统通知需要操作系统允许 DeepSeek Harness（桌面版）或当前浏览器发送通知。macOS 27 上旧的 `NSUserNotification` 接口已经不会为第三方应用显示横幅，因此本组件使用当前的通知接口链路。Windows Desktop 的安装包需要提供已注册的开始菜单快捷方式；从免安装目录或源码直接启动、没有该快捷方式的实例可能无法显示 toast，这种情况下可以改用浏览器中的 DSH Web。
+系统通知需要操作系统允许 DSH Notify（Windows 桌面版）、DeepSeek Harness（macOS 桌面版）或当前浏览器发送通知。macOS 27 上旧的 `NSUserNotification` 接口已经不会为第三方应用显示横幅，因此本组件使用当前的通知接口链路。Windows Desktop 不需要开始菜单快捷方式：渠道会在第一次显示通知前用当前用户权限注册自己的 AUMID、图标和 COM 激活器。
 
 通知只在有 DSH 页面连接时显示。关闭全部 DSH 页面后，通知中心没有可以接收通知的页面，该渠道会在通知记录中记为 `no-local-client`，不会排队等待下一次打开。多个页面同时打开时，每个通知只交给其中一个页面尝试显示：已授权、已聚焦、可见的页面优先；没有任何已授权页面时，渠道会报告 `permission-required` 或 `permission-denied`。
 
 macOS 上，Electron 的 `UNUserNotificationCenter` 后端有一个已知上游限制：DSH 窗口已经处于前台时显示的系统横幅，点击回调可能不会交给通知所有者。此时通知仍会显示，但点击可能只关闭横幅，不会跳转会话；直接在 DSH 窗口里处理即可。DSH 不在前台时的通知点击不受这个限制。官方 DSH Desktop 使用签名并公证的应用包；Electron 42 起 macOS 通知需要带有效签名的应用包，因此从源码以未签名模式启动的桌面开发实例可能不显示系统通知。
 
-Windows Desktop 第一次显示通知时会做三件事：在 `127.0.0.1` 的随机端口启动点击回环服务；把端口和随机令牌写入 `%LOCALAPPDATA%\dsh-notify-local\state.json`；在 `HKCU\Software\Classes\dsh-notify-local` 注册指向插件内 `windows-click.vbs` 的协议处理程序。协议处理程序由 `wscript.exe` 隐藏启动，读取状态文件，把会话 id 用 POST 发回本机服务。组件停止时会删除状态文件，但保留协议注册，因此 DSH 退出后点击遗留通知仍能通过 `dsh://open` 打开或聚焦 DSH，只是不再跳转会话。移除注册表项可用：
+Windows Desktop 第一次显示通知前会准备点击链路：创建 `%LOCALAPPDATA%\dsh-notify-local\actions` 作为点击收件箱；把包内的 `windows-activator.ps1` 复制到 `%LOCALAPPDATA%\dsh-notify-local\windows-activator.ps1`；在 `HKCU\Software\Classes\AppUserModelId\dsh-notify-local` 写入 DisplayName（`DSH Notify`）、CustomActivator 和 IconUri；在 `HKCU\Software\Classes\CLSID\{7B6E4D3A-2C5F-4E8A-9D1B-6A0C3F2E8D74}\LocalServer32` 注册当前用户的 COM 本地服务。服务通过 `conhost --headless` 隐藏启动 Windows PowerShell（没有 headless 控制台时退回 `-WindowStyle Hidden`），运行稳定的 activator 副本并把点击参数写入收件箱。Host 还会启动一份跟随自己进程的 activator 作为热服务，点击无需冷启动；Host 退出后，Windows 的 DcomLaunch 仍会按注册命令拉起 activator，空闲 10 分钟后退出。升级不会让注册命令指向被替换的插件安装目录。旧版本在 `HKCU\Software\Classes\dsh-notify-local` 留下的协议处理程序会在注册时删除，早期的 `state.json` 与回环点击服务不再使用。
+
+组件停止时会结束热服务并停止读取收件箱，但保留 COM 注册和稳定 activator 副本，因此 DSH 退出后点击遗留通知仍会写入点击目标，由下一次运行的 Host 取走。移除注册项和状态目录可用：
 
 ```powershell
-reg delete "HKCU\Software\Classes\dsh-notify-local" /f
+reg delete "HKCU\Software\Classes\AppUserModelId\dsh-notify-local" /f
+reg delete "HKCU\Software\Classes\CLSID\{7B6E4D3A-2C5F-4E8A-9D1B-6A0C3F2E8D74}" /f
+Remove-Item "$env:LOCALAPPDATA\dsh-notify-local" -Recurse -Force
 ```
+
+预览和测试可以用 `DSH_NOTIFY_LOCAL_STATE_DIR` 覆盖这个状态目录；预览会把它指向隔离 DSH home 下的 `notify-local`，不会读写当前用户真实的收件箱。
 
 ### 点击行为
 
 通知携带通知中心的 `target`，其中包括会话 id。点击通知时：
 
-macOS 与 DSH Web 中，页面的 Notification `click` 回调直接处理点击。Windows Desktop 中，点击由协议处理程序回传到本机服务，Host 再把点击目标放进页面的长轮询。两条路径随后都：
+macOS 与 DSH Web 中，页面的 Notification `click` 回调直接处理点击。Windows Desktop 中，toast 使用后台激活，Windows 把 `launch` 里的 URI 交给 AUMID 注册的 COM 激活器；activator 把参数原子写入收件箱，Host 读取文件、把点击目标放进页面的长轮询并抬起主窗口。两条路径随后都：
 
 1. 尝试聚焦当前 DSH 页面。
 2. 在 DSH Desktop 中额外请求 Host 执行 `dsh://open`，让主窗口从最小化或后台恢复到前台。
@@ -119,7 +125,7 @@ macOS 与 DSH Web 中，页面的 Notification `click` 回调直接处理点击�
 - `not-supported`：当前客户端或 Host 不支持所用的通知路径
 - `display-failed`：浏览器拒绝创建通知
 - `toast-failed`：Windows 原生 toast 没有确认显示
-- `toast-setup-failed`：Windows 点击回环服务或协议处理程序无法准备
+- `toast-setup-failed`：Windows 点击收件箱、COM 激活器或当前用户注册无法准备
 - `disposed`：组件正在停止
 
 长轮询在 20 秒后以 `204` 结束并由页面立即重试；通知交给页面后最多等待 5 秒确认；等待页面出现最多 3 秒。Windows Desktop 的点击目标也经过同一个长轮询，携带 `click.target`，不需要页面确认。Linux 不在当前支持范围内。页面只在当前 Hub 的 `notify` 服务包含 `local` 渠道时运行投递循环；关闭 `notify-local` 组件后，循环会在下一次轮询发现路由不存在时停止，并在页面重新聚焦时再次检查，不会持续请求。

@@ -11,7 +11,8 @@
 
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installLocalNotifications } from '../local.js'
@@ -19,7 +20,13 @@ import { focusPrimaryWindow } from '../host/local/focus.js'
 import { createLocalRoutes, LOCAL_ROUTE_PREFIX } from '../host/local/http.js'
 import { LocalChannel } from '../host/local/local-channel.js'
 import { LocalNotifier } from '../host/local/notifier.js'
-import { WINDOWS_PROTOCOL, WindowsNativeToasts } from '../host/local/windows.js'
+import {
+  parseActivation,
+  WINDOWS_ACTIVATOR_CLSID,
+  WINDOWS_AUMID,
+  WINDOWS_PROTOCOL,
+  WindowsNativeToasts,
+} from '../host/local/windows.js'
 
 // The broker's timers are unref'd so the Host can shut down freely; keep this
 // top-level test process alive while those timers settle.
@@ -500,37 +507,129 @@ function createPluginHarness(options = {}) {
 
 // -- Windows native toast bridge -------------------------------------------
 
-{
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
-  const calls = []
-  const clicked = []
-  let focused = 0
-  const run = async (command, args, options) => {
-    const script = args[args.indexOf('-File') + 1] ?? ''
-    calls.push({ command, args, options, script })
-    if (script.endsWith('windows-register.ps1')) return { stdout: 'protocol registered\n', stderr: '' }
-    if (script.endsWith('windows-toast.ps1')) return { stdout: 'toast shown\n', stderr: '' }
-    throw new Error(`unexpected helper: ${script}`)
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+
+async function until(predicate, message, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await wait(10)
   }
-  const windows = new WindowsNativeToasts({
+  assert.ok(predicate(), message)
+}
+
+function fakeWindowsRun(options = {}) {
+  const calls = []
+  const run = async (command, args, execOptions) => {
+    const scriptIndex = Array.isArray(args) ? args.indexOf('-File') : -1
+    const script = scriptIndex >= 0 ? args[scriptIndex + 1] ?? '' : ''
+    calls.push({ command, args, options: execOptions, script })
+    if (command === 'reg' && args[0] === 'add' && options.failAdd === true) {
+      throw Object.assign(new Error('reg failed'), { stderr: 'ERROR: Access is denied.' })
+    }
+    if (script.endsWith('windows-toast.ps1')) {
+      return { stdout: options.toastOutput ?? 'toast shown\n', stderr: '' }
+    }
+    return { stdout: '', stderr: '' }
+  }
+  return { calls, run }
+}
+
+function fakeWindowsSpawn() {
+  const calls = []
+  const spawnProcess = (command, args, options) => {
+    const child = new EventEmitter()
+    child.pid = 41000 + calls.length
+    child.killed = false
+    child.kill = () => { child.killed = true }
+    child.unref = () => {}
+    calls.push({ command, args, options, child })
+    return child
+  }
+  return { calls, spawnProcess }
+}
+
+function windowsOptions(dir, relay, spawned, overrides = {}) {
+  return {
     platform: 'win32',
     aumid: 'test.aumid',
+    clsid: '{11111111-1111-1111-1111-111111111111}',
+    displayName: 'Test Notify',
+    onClick: () => {},
+    focus: () => Promise.resolve({ ok: true }),
+    run: relay.run,
+    spawnProcess: spawned.spawnProcess,
+    powershell: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    conhostPath: process.execPath,
+    stateDir: dir,
+    pollMs: 15,
+    ...overrides,
+  }
+}
+
+{
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
+  const icon = join(dir, 'icon.png')
+  await writeFile(icon, 'icon')
+  const relay = fakeWindowsRun()
+  const spawned = fakeWindowsSpawn()
+  const clicked = []
+  let focused = 0
+  const warnings = []
+  const windows = new WindowsNativeToasts(windowsOptions(dir, relay, spawned, {
+    iconPath: icon,
     onClick: target => { clicked.push(target) },
     focus: () => { focused += 1; return Promise.resolve({ ok: true }) },
-    run,
-    stateDir: dir,
-  })
+    logger: { warn(message) { warnings.push(String(message)) } },
+  }))
+
+  assert.equal(WINDOWS_AUMID, 'dsh-notify-local')
+  assert.notEqual(WINDOWS_AUMID, 'com.deepseek.dsh')
+  assert.ok(/^\{[0-9A-F-]{36}\}$/.test(WINDOWS_ACTIVATOR_CLSID))
+  assert.equal(WINDOWS_PROTOCOL, 'dsh-notify-local')
+  assert.ok(existsSync(windows.actionsPath()))
+  assert.deepEqual(parseActivation('dsh-notify-local://open?session=session-1'), { sessionId: 'session-1' })
+  assert.deepEqual(parseActivation('dsh-notify-local://open'), {})
+  assert.equal(parseActivation('https://example.test/?session=session-1'), undefined)
+  assert.equal(parseActivation('not a url'), undefined)
 
   assert.deepEqual(await windows.show({
     title: 'Toast title',
     body: 'Toast body',
     target: { sessionId: 'session-1', callId: 'call-1' },
   }), { ok: true })
-  assert.equal(calls.length, 2)
-  assert.equal(calls[0].script, windows.scripts.register)
-  assert.ok(calls[0].args.includes(WINDOWS_PROTOCOL))
-  assert.equal(calls[1].script, windows.scripts.toast)
-  const payload = JSON.parse(Buffer.from(calls[1].args[calls[1].args.indexOf('-Payload') + 1], 'base64').toString('utf8'))
+
+  const regs = relay.calls.filter(call => call.command === 'reg')
+  assert.equal(regs.length, 5)
+  assert.deepEqual(regs[0].args, ['delete', 'HKCU\\Software\\Classes\\dsh-notify-local', '/f'])
+  assert.ok(regs[1].args.includes('HKCU\\Software\\Classes\\AppUserModelId\\test.aumid'))
+  assert.ok(regs[1].args.includes('DisplayName') && regs[1].args.includes('Test Notify'))
+  assert.ok(regs[2].args.includes('CustomActivator') && regs[2].args.includes('{11111111-1111-1111-1111-111111111111}'))
+  assert.ok(regs[3].args.includes('IconUri') && regs[3].args.includes(icon))
+  assert.ok(regs[4].args[1].startsWith('HKCU\\Software\\Classes\\CLSID\\{11111111-1111-1111-1111-111111111111}\\LocalServer32'))
+  const serverCommand = regs[4].args[regs[4].args.indexOf('/d') + 1]
+  assert.ok(serverCommand.includes('--headless'))
+  assert.ok(serverCommand.includes(windows.activatorPath()))
+  assert.ok(serverCommand.includes(windows.actionsPath()))
+  assert.ok(serverCommand.includes(windows.powershell))
+  assert.ok(existsSync(windows.activatorPath()), 'the registry command names a stable activator copy')
+
+  assert.equal(spawned.calls.length, 1)
+  assert.equal(spawned.calls[0].command, process.execPath)
+  assert.ok(spawned.calls[0].args.includes('--headless'))
+  assert.ok(spawned.calls[0].args.includes(windows.activatorPath()))
+  assert.ok(spawned.calls[0].args.includes(windows.actionsPath()))
+  assert.equal(spawned.calls[0].args[spawned.calls[0].args.indexOf('-WatchPid') + 1], String(process.pid))
+  assert.equal(spawned.calls[0].options.windowsHide, true)
+  assert.equal(spawned.calls[0].options.stdio, 'ignore')
+
+  const toastCalls = relay.calls.filter(call => call.script.endsWith('windows-toast.ps1'))
+  assert.equal(toastCalls.length, 1)
+  assert.equal(toastCalls[0].command, windows.powershell)
+  const payload = JSON.parse(Buffer.from(
+    toastCalls[0].args[toastCalls[0].args.indexOf('-Payload') + 1],
+    'base64',
+  ).toString('utf8'))
   assert.deepEqual(payload, {
     aumid: 'test.aumid',
     title: 'Toast title',
@@ -538,95 +637,181 @@ function createPluginHarness(options = {}) {
     launch: `${WINDOWS_PROTOCOL}://open?session=session-1`,
   })
 
-  const state = JSON.parse(await readFile(join(dir, 'state.json'), 'utf8'))
-  assert.equal(state.port, windows.port)
-  assert.ok(typeof state.token === 'string' && state.token.length >= 32)
-  const invalidToken = await fetch(`http://127.0.0.1:${state.port}/click?token=wrong`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: 'session-1' }),
-  })
-  assert.equal(invalidToken.status, 403)
-  const invalidSession = await fetch(`http://127.0.0.1:${state.port}/click?token=${state.token}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: '' }),
-  })
-  assert.equal(invalidSession.status, 400)
-  const clickedResponse = await fetch(`http://127.0.0.1:${state.port}/click?token=${state.token}`, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId: 'session-1' }),
-  })
-  assert.equal(clickedResponse.status, 202)
+  // A COM activation is an activation file; the Host forwards it to the page
+  // poll and raises DSH.
+  const firstAction = join(windows.actionsPath(), '001-action')
+  await writeFile(firstAction, 'dsh-notify-local://open?session=session-1')
+  await until(() => clicked.length === 1, 'an activation file delivers its session target')
   assert.deepEqual(clicked, [{ sessionId: 'session-1' }])
   assert.equal(focused, 1)
+  assert.equal(existsSync(firstAction), false, 'a consumed activation file is removed')
 
-  const beforeTest = calls.length
+  const secondAction = join(windows.actionsPath(), '002-action')
+  await writeFile(secondAction, 'dsh-notify-local://open')
+  await until(() => focused === 2, 'an activation without a session only raises DSH')
+  assert.equal(clicked.length, 1)
+  assert.equal(existsSync(secondAction), false)
+
+  // Dot-prefixed files are the activator's in-progress writes.
+  const temporary = join(windows.actionsPath(), '.003.tmp')
+  await writeFile(temporary, 'dsh-notify-local://open?session=partial')
+  await wait(80)
+  assert.equal(clicked.length, 1)
+  assert.equal(focused, 2)
+  assert.equal(existsSync(temporary), true)
+  await rm(temporary, { force: true })
+
+  const foreignAction = join(windows.actionsPath(), '004-action')
+  await writeFile(foreignAction, 'https://example.test/?session=session-2')
+  await until(() => !existsSync(foreignAction), 'a foreign URI is discarded')
+  const invalidSession = join(windows.actionsPath(), '005-action')
+  await writeFile(invalidSession, `dsh-notify-local://open?session=${'x'.repeat(600)}`)
+  await until(() => !existsSync(invalidSession), 'an oversized session id is discarded')
+  assert.equal(clicked.length, 1)
+  assert.equal(focused, 2)
+
+  const callsBeforeSecondShow = relay.calls.length
   assert.deepEqual(await windows.show({ title: 'Test', body: '', target: {} }), { ok: true })
+  assert.equal(relay.calls.filter(call => call.command === 'reg').length, 5, 'setup runs once per Host process')
+  const testToast = relay.calls.slice(callsBeforeSecondShow).find(call => call.script.endsWith('windows-toast.ps1'))
   const testPayload = JSON.parse(Buffer.from(
-    calls[beforeTest].args[calls[beforeTest].args.indexOf('-Payload') + 1],
+    testToast.args[testToast.args.indexOf('-Payload') + 1],
     'base64',
   ).toString('utf8'))
-  assert.equal(testPayload.launch, 'dsh://open')
+  assert.equal(testPayload.aumid, 'test.aumid')
+  assert.equal(testPayload.launch, `${WINDOWS_PROTOCOL}://open`)
 
+  const warm = spawned.calls[0].child
   await windows.dispose()
-  await assert.rejects(readFile(join(dir, 'state.json')))
+  assert.equal(warm.killed, true, 'the warm activator is stopped with the Host')
+  assert.ok(relay.calls.some(call => call.command === 'taskkill'
+    && call.args.includes(String(warm.pid)) && call.args.includes('/T')))
+  const afterDispose = join(dir, 'actions', '006-action')
+  await writeFile(afterDispose, 'dsh-notify-local://open?session=after-dispose')
+  await wait(80)
+  assert.equal(clicked.length, 1, 'a disposed bridge stops draining activations')
+  assert.equal(focused, 2)
+  await windows.dispose()
+  assert.equal(warnings.length, 0)
+  await rm(dir, { recursive: true, force: true })
+}
+
+{
+  // A click that arrives after the Host restarted, before this process showed
+  // any toast, is still delivered. DcomLaunch starts the registered activator.
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
+  await mkdir(join(dir, 'actions'), { recursive: true })
+  await writeFile(join(dir, 'actions', '000-early-action'), 'dsh-notify-local://open?session=early')
+  const clicked = []
+  let focused = 0
+  const relay = fakeWindowsRun()
+  const spawned = fakeWindowsSpawn()
+  const windows = new WindowsNativeToasts(windowsOptions(dir, relay, spawned, {
+    onClick: target => { clicked.push(target) },
+    focus: () => { focused += 1 },
+    conhostPath: join(dir, 'no-conhost.exe'),
+  }))
+  assert.deepEqual(clicked, [{ sessionId: 'early' }])
+  assert.equal(focused, 1)
+  await windows.dispose()
+  assert.ok(spawned.calls.every(call => call.child.killed === true))
   await rm(dir, { recursive: true, force: true })
 }
 
 {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
-  const windows = new WindowsNativeToasts({
-    platform: 'win32',
-    aumid: 'test.aumid',
-    stateDir: dir,
-    run: async (_command, args) => {
-      const script = args[args.indexOf('-File') + 1] ?? ''
-      if (script.endsWith('windows-register.ps1')) return { stdout: '', stderr: 'denied' }
-      return { stdout: '', stderr: '' }
-    },
-  })
+  const relay = fakeWindowsRun()
+  const spawned = fakeWindowsSpawn()
+  const clicked = []
+  const windows = new WindowsNativeToasts(windowsOptions(dir, relay, spawned, {
+    onClick: target => { clicked.push(target) },
+    conhostPath: join(dir, 'no-conhost.exe'),
+  }))
+  assert.deepEqual(await windows.show({ title: 'Fallback', body: '', target: { sessionId: 'session-1' } }), { ok: true })
+  assert.equal(spawned.calls[0].command, windows.powershell)
+  assert.ok(spawned.calls[0].args.includes('-WindowStyle'))
+  assert.ok(!spawned.calls[0].args.includes('--headless'))
+  const reg = relay.calls.filter(call => call.command === 'reg').find(call => call.args[1].endsWith('LocalServer32'))
+  const command = reg.args[reg.args.indexOf('/d') + 1]
+  assert.ok(command.includes('-WindowStyle Hidden'))
+  assert.ok(!command.includes('--headless'))
+  await windows.dispose()
+  await rm(dir, { recursive: true, force: true })
+}
+
+{
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
+  const relay = fakeWindowsRun({ failAdd: true })
+  const spawned = fakeWindowsSpawn()
+  const warnings = []
+  const windows = new WindowsNativeToasts(windowsOptions(dir, relay, spawned, {
+    logger: { warn(message) { warnings.push(String(message)) } },
+  }))
   assert.deepEqual(await windows.show({ title: 'Setup fails' }), { ok: false, error: 'toast-setup-failed' })
-  await assert.rejects(readFile(join(dir, 'state.json')))
+  assert.equal(spawned.calls.length, 1)
+  assert.equal(spawned.calls[0].child.killed, true, 'a failed setup stops its warm activator')
+  assert.equal(relay.calls.filter(call => call.command === 'reg' && call.args[0] === 'add').length, 1)
+  assert.ok(!relay.calls.some(call => call.script.endsWith('windows-toast.ps1')))
+  assert.ok(warnings.some(message => message.includes('setup failed') && message.includes('Access is denied')))
+
+  assert.deepEqual(await windows.show({ title: 'Setup retried' }), { ok: false, error: 'toast-setup-failed' })
+  assert.equal(relay.calls.filter(call => call.command === 'reg' && call.args[0] === 'add').length, 2,
+    'a failed setup is retried instead of cached for the rest of the Host process')
   await windows.dispose()
   await rm(dir, { recursive: true, force: true })
 }
 
 {
   const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
-  const windows = new WindowsNativeToasts({
-    platform: 'win32',
-    aumid: 'test.aumid',
-    stateDir: dir,
-    run: async (_command, args) => {
-      const script = args[args.indexOf('-File') + 1] ?? ''
-      if (script.endsWith('windows-register.ps1')) return { stdout: 'protocol registered\n', stderr: '' }
-      return { stdout: '', stderr: 'toast failed' }
-    },
-  })
+  const relay = fakeWindowsRun({ toastOutput: 'toast failed\n' })
+  const spawned = fakeWindowsSpawn()
+  const windows = new WindowsNativeToasts(windowsOptions(dir, relay, spawned))
   assert.deepEqual(await windows.show({ title: 'Toast fails' }), { ok: false, error: 'toast-failed' })
   await windows.dispose()
   await rm(dir, { recursive: true, force: true })
 }
 
 {
-  const windows = new WindowsNativeToasts({ platform: 'darwin' })
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
+  const windows = new WindowsNativeToasts({ platform: 'darwin', stateDir: dir })
   assert.deepEqual(await windows.show({ title: 'Unsupported' }), { ok: false, error: 'not-supported' })
+  assert.equal(existsSync(join(dir, 'actions')), false, 'a non-Windows Host starts no activation inbox')
   await windows.dispose()
+  await rm(dir, { recursive: true, force: true })
 }
 
 // -- Windows helper scripts satisfy their contract -------------------------
 
 {
   const scripts = {}
-  for (const name of ['windows-toast.ps1', 'windows-register.ps1', 'windows-click.ps1', 'windows-click.vbs']) {
+  for (const name of ['windows-toast.ps1', 'windows-activator.ps1']) {
     const content = await readFile(new URL(`../host/local/${name}`, import.meta.url), 'utf8')
     scripts[name] = content
     assert.ok([...content].every(char => char.codePointAt(0) < 128), `${name} must stay ASCII`)
   }
   assert.ok(scripts['windows-toast.ps1'].includes('ToastNotificationManager'))
-  assert.ok(scripts['windows-toast.ps1'].includes('activationType="protocol"'))
+  assert.ok(scripts['windows-toast.ps1'].includes('activationType="background"'))
+  assert.ok(!scripts['windows-toast.ps1'].includes('activationType="protocol"'))
   assert.ok(scripts['windows-toast.ps1'].includes('toast shown'))
-  assert.ok(scripts['windows-register.ps1'].includes('URL Protocol'))
-  assert.ok(scripts['windows-register.ps1'].includes('protocol registered'))
-  assert.ok(scripts['windows-click.ps1'].includes('dsh-notify-local'))
-  assert.ok(scripts['windows-click.ps1'].includes('state.json'))
-  assert.ok(scripts['windows-click.vbs'].includes('windows-click.ps1'))
+
+  const activator = scripts['windows-activator.ps1']
+  assert.ok(activator.includes('INotificationActivationCallback'))
+  assert.ok(activator.includes('53E31837-6600-4A81-9395-75CFFE746F94'), 'the real notification activator IID')
+  assert.ok(activator.includes('[MarshalAs(UnmanagedType.LPWStr)] string appUserModelId'))
+  assert.ok(activator.includes('[MarshalAs(UnmanagedType.LPWStr)] string invokedArgs'))
+  assert.ok(activator.includes('CoRegisterClassObject'))
+  assert.ok(activator.includes('PostThreadMessage(MainThreadId, WM_QUIT'))
+  assert.ok(activator.includes('PeekMessage(out warmup'))
+  assert.ok(activator.indexOf('PeekMessage(out warmup') < activator.indexOf('new Timer('))
+  assert.ok(activator.includes('Environment.Exit(0)'))
+  assert.ok(activator.includes('dsh-notify-local://'))
+  assert.ok(!activator.includes('Start-Process'), 'the activator never launches another program')
+  assert.ok(!activator.includes('dsh://open'), 'the activator never opens the DSH protocol')
+
+  for (const name of ['windows-click.ps1', 'windows-click.vbs', 'windows-register.ps1']) {
+    await assert.rejects(readFile(new URL(`../host/local/${name}`, import.meta.url)),
+      `${name} is no longer part of the bridge`)
+  }
 }
 
 clearInterval(keepAlive)
