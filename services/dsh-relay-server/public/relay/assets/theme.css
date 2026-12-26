@@ -132,8 +132,7 @@
 :where([data-color-scheme="dark"]) .version-pill,
 :where([data-color-scheme="dark"]) .generation-badge,
 :where([data-color-scheme="dark"]) .sessions-summary,
-:where([data-color-scheme="dark"]) .instance-offline-chip,
-:where([data-color-scheme="dark"]) .create-actions {
+:where([data-color-scheme="dark"]) .instance-offline-chip {
   background: var(--surface-card);
   border-color: var(--line);
 }
@@ -390,8 +389,7 @@
 :where([data-color-scheme="dark"]) .remote-session-copy span,
 :where([data-color-scheme="dark"]) .remote-presence,
 :where([data-color-scheme="dark"]) .create-card-desc,
-:where([data-color-scheme="dark"]) .create-choice-copy > span:not(.remote-workspace-path),
-:where([data-color-scheme="dark"]) .create-actions-copy {
+:where([data-color-scheme="dark"]) .create-choice-copy > span:not(.remote-workspace-path) {
   color: var(--ink-soft);
 }
 :where([data-color-scheme="dark"]) .quick-step b {
@@ -591,7 +589,7 @@ html:where([data-color-scheme="dark"]) {
 :where([data-color-scheme="dark"]) .relay-status[data-state="live"] .status-dot {
   background: var(--ok);
 }
-:where([data-color-scheme="dark"]) .relay-status[data-state="live"] .status-dot::after {
+:where([data-color-scheme="dark"]) .relay-status .status-pulse::after {
   border-color: color-mix(in srgb, var(--ok) 48%, transparent);
 }
 :where([data-color-scheme="dark"]) .relay-status[data-state="offline"] .status-dot {
@@ -1796,9 +1794,6 @@ html:where([data-color-scheme="dark"]) {
 .sidebar-label,
 .sidebar-card-label,
 .sidebar-footnote,
-.side-flat-head,
-.side-flat-head span:last-child,
-.side-other-head,
 .side-online-count,
 .side-workspace-name,
 .side-workspace-name svg,
@@ -1806,7 +1801,7 @@ html:where([data-color-scheme="dark"]) {
 .side-state p,
 .side-session-copy span,
 .side-session > svg,
-.side-icon-btn,
+.side-new-btn,
 .side-workspace-add {
   color: var(--sidebar-muted);
 }
@@ -1814,15 +1809,13 @@ html:where([data-color-scheme="dark"]) {
 .sidebar-close:hover { color: var(--sidebar-ink-strong); }
 .nav-link,
 .side-session,
-.side-all-link,
 .sidebar-version {
   color: var(--sidebar-ink-soft);
 }
 .nav-link:hover,
 .side-session:hover,
-.side-all-link:hover,
 .side-session:hover > svg,
-.side-icon-btn:hover,
+.side-new-btn:hover,
 .side-workspace-add:hover:not(:disabled) {
   color: var(--sidebar-ink-strong);
 }
@@ -1836,7 +1829,7 @@ html:where([data-color-scheme="dark"]) {
 }
 .side-sessions-title { color: var(--sidebar-ink); }
 .side-sessions-title:hover { color: var(--sidebar-ink-strong); }
-.side-icon-btn:hover { border-color: var(--sidebar-line); }
+.side-new-btn:hover { border-color: var(--sidebar-line); }
 .side-instance-select {
   border-color: var(--sidebar-line);
   background-color: color-mix(in srgb, var(--sidebar-bg-3) 72%, transparent);
@@ -1860,9 +1853,6 @@ html:where([data-color-scheme="dark"]) {
   background: color-mix(in srgb, var(--lime) 16%, transparent);
   color: var(--lime);
 }
-.side-other-head,
-.side-flat-head { border-color: var(--sidebar-line); }
-.side-all-link { border-top-color: var(--sidebar-line); }
 .sidebar-relay-card {
   border-color: var(--sidebar-line);
   background: color-mix(in srgb, var(--sidebar-ink) 6%, transparent);
