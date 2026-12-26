@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798209884,
+          "publishTimestamp": 1798276264,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "76161485c500a36940df72f8ab8c48cc218ebaca",
+            "commit": "a1e7c463c64366389100f46e9063eef0ebdb1b60",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,11 +76,11 @@
       "versions": [
         {
           "version": "0.6.6",
-          "publishTimestamp": 1798209884,
+          "publishTimestamp": 1798276264,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "76161485c500a36940df72f8ab8c48cc218ebaca",
+            "commit": "a1e7c463c64366389100f46e9063eef0ebdb1b60",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
@@ -109,11 +109,11 @@
       "versions": [
         {
           "version": "0.2.5",
-          "publishTimestamp": 1798209884,
+          "publishTimestamp": 1798276264,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "76161485c500a36940df72f8ab8c48cc218ebaca",
+            "commit": "a1e7c463c64366389100f46e9063eef0ebdb1b60",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
@@ -153,12 +153,12 @@
       },
       "versions": [
         {
-          "version": "0.1.1",
-          "publishTimestamp": 1798209884,
+          "version": "0.1.2",
+          "publishTimestamp": 1798276264,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "76161485c500a36940df72f8ab8c48cc218ebaca",
+            "commit": "a1e7c463c64366389100f46e9063eef0ebdb1b60",
             "path": "plugins/dsh-notify"
           }
         }
@@ -192,11 +192,11 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1798209884,
+          "publishTimestamp": 1798276264,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "76161485c500a36940df72f8ab8c48cc218ebaca",
+            "commit": "a1e7c463c64366389100f46e9063eef0ebdb1b60",
             "path": "plugins/dsh-relay"
           }
         }
@@ -220,7 +220,7 @@
           "ark"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 2327
+          "npm_weekly_downloads": 2119
         }
       },
       "versions": [
@@ -297,7 +297,7 @@
         "zh": "费用计量 (dsh-cost-meter)"
       },
       "description": {
-        "en": "DeepSeek Harness 会话费用统计插件:本会话成本、当日费用、历史记录与官方价格同步,支持多厂商多模型价格计费(内置 1,000 多条渠道与模型价格记录，支持自动匹配)、主流 Coding Plan 订阅额度查询与显示(含 TokenPlus、OpenKodo、Ollama Cloud、WorkBuddy 官方积分、OpenDesign 工作区查询、含小米 MiMo Token Plan 控制台 Cookie 查询、SCNet Token Plan 本地 Credits 计量与火山方舟 Coding Plan 与 Agent Plan 独立额度、千问 Token Plan 阿里云 AccessKey 查询)、自定义 Provider 余额查询(可配任意 HTTP 端点)与余额进度条、峰谷计价时段显示与切换前弹窗/系统通知提醒(位置/提前量/类型可配),界面中英双语。Session cost tracking plugin for DeepSeek Harness: per-conversation cost, daily totals, history and official price sync, with multi-vendor model pricing (over 1,000 provider and model entries with auto-matching), Coding Plan quota queries & display for multiple providers (including TokenPlus, OpenKodo, Ollama Cloud, WorkBuddy official credits, OpenDesign workspace queries, Xiaomi MiMo Token Plan via console cookie, local credits metering for the SCNet Token Plan and separate Volcano Ark Coding Plan and Agent Plan quotas, plus Qwen Token Plan via Alibaba Cloud AccessKey), plan/API dual-track billing with per-1% & full-window Token Plan usage estimates, custom provider balance lookup (configurable HTTP endpoint) and balance progress bar, plus peak/off-peak pricing display with pre-switch popup & system-notification alerts (position / lead time / type configurable), in a bilingual (Chinese/English) UI.",
+        "en": "DeepSeek Harness 会话费用统计插件:本会话成本、当日费用、历史记录与官方价格同步,支持多厂商多模型价格计费(内置 1,000 多条渠道与模型价格记录，支持自动匹配)、主流 Coding Plan 订阅额度查询与显示(含 TokenPlus、OpenKodo、Ollama Cloud、WorkBuddy 官方积分、OpenDesign 工作区查询、含小米 MiMo Token Plan 控制台 Cookie 查询、SCNet Token Plan 官网用量查询和本地 Credits 估算与火山方舟 Coding Plan 与 Agent Plan 独立额度、千问 Token Plan 阿里云 AccessKey 查询)、自定义 Provider 余额查询(可配任意 HTTP 端点)与余额进度条、峰谷计价时段显示与切换前弹窗/系统通知提醒(位置/提前量/类型可配),界面中英双语。Session cost tracking plugin for DeepSeek Harness: per-conversation cost, daily totals, history and official price sync, with multi-vendor model pricing (over 1,000 provider and model entries with auto-matching), Coding Plan quota queries & display for multiple providers (including TokenPlus, OpenKodo, Ollama Cloud, WorkBuddy official credits, OpenDesign workspace queries, Xiaomi MiMo Token Plan via console cookie, SCNet Token Plan console usage and local credit estimates and separate Volcano Ark Coding Plan and Agent Plan quotas, plus Qwen Token Plan via Alibaba Cloud AccessKey), plan/API dual-track billing with per-1% & full-window Token Plan usage estimates, custom provider balance lookup (configurable HTTP endpoint) and balance progress bar, plus peak/off-peak pricing display with pre-switch popup & system-notification alerts (position / lead time / type configurable), in a bilingual (Chinese/English) UI.",
         "zh": "费用计量：按会话统计 token 与成本，含各厂商余额与峰谷计价提醒"
       },
       "homepage": "https://github.com/Han-1413141/dsh-cost-meter#readme",
@@ -322,10 +322,31 @@
           "language"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 56322
+          "npm_weekly_downloads": 54864
         }
       },
       "versions": [
+        {
+          "version": "1.9.129",
+          "publishTimestamp": 1798268706,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.9.128",
+          "publishTimestamp": 1798259512,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.9.127",
+          "publishTimestamp": 1798256519,
+          "source": {
+            "type": "npm"
+          }
+        },
         {
           "version": "1.9.126",
           "publishTimestamp": 1798170734,
