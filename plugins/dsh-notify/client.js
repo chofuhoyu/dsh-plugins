@@ -1508,7 +1508,6 @@ window.__ModuleLoader__.load({
       }
       const tabId = id => `${tabsId}-tab-${id}`
       const panelId = id => `${tabsId}-panel-${id}`
-      const LocalSection = props.LocalSection
 
       return h('div', { className: 'bark-page' },
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
@@ -1784,9 +1783,7 @@ window.__ModuleLoader__.load({
           'data-notify-panel': 'local',
           hidden: activeTab !== 'local',
         },
-        LocalSection === undefined
-          ? null
-          : h(LocalSection, { t: props.tLocal, available: localAvailable })),
+        h(localClient.Section, { available: localAvailable })),
 
         h('div', { className: 'bark-footer' },
           notice !== undefined
@@ -2043,6 +2040,8 @@ window.__ModuleLoader__.load({
       }
 
       const CLIENT_ID = createClientId()
+      /** Locale translator bound by apply; the section renders inside the hub page. */
+      let translate
 
       /** Whether this page is the DSH Desktop application. */
       function isDesktop() {
@@ -2445,7 +2444,8 @@ window.__ModuleLoader__.load({
       }
 
       /** The local notification tab inside the dsh-notify settings page. */
-      function LocalNotificationsSection({ t, available = true }) {
+      function LocalNotificationsSection({ available = true }) {
+        const t = translate
         const [permission, setPermission] = useState(effectivePermission())
         const [requesting, setRequesting] = useState(false)
         const [testing, setTesting] = useState(false)
@@ -2545,26 +2545,20 @@ window.__ModuleLoader__.load({
        * @param {object} ctx - Client plugin context.
        */
       function apply(ctx) {
+        translate = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'notify-local: dictionaries')
         ctx.effect(() => startDeliverySupervisor(ctx), 'notify-local: delivery loop')
       }
 
-      return { apply, Section: LocalNotificationsSection, namespace: NS }
+      return { apply, Section: LocalNotificationsSection }
     }
 
     /**
      * Mount the single notification settings page and its navigation icon.
      * @param {object} ctx - Client plugin context.
-     * @param {{ Section: Function, namespace: string }} local - bundled local notification client.
      */
-    function applyNotify(ctx, local) {
+    function applyNotify(ctx) {
       const t = ctx.locale.bind(NS)
-      const tLocal = ctx.locale.bind(local.namespace)
-      const SettingsPage = props => h(NotifyPage, {
-        ...props,
-        localT: tLocal,
-        LocalSection: local.Section,
-      })
       ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'notify: dictionaries')
       ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
@@ -2572,7 +2566,7 @@ window.__ModuleLoader__.load({
         order: 26,
         label: () => t('nav'),
         locale: NS,
-      }, SettingsPage)), 'notify: settings page')
+      }, NotifyPage)), 'notify: settings page')
       ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
         name: 'settings.section.icon',
         id: 'notify',
@@ -2584,7 +2578,7 @@ window.__ModuleLoader__.load({
 
     /** Mount the notification hub and the bundled local channel component. */
     function apply(ctx) {
-      applyNotify(ctx, localClient)
+      applyNotify(ctx)
       localClient.apply(ctx)
     }
 
