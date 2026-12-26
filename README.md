@@ -148,7 +148,15 @@ Git 或插件发布包；旧工作树里的 `.preview/` 只是历史残留，不
 预览进程后，可用支持长路径的 Node 文件操作删除确切的 `.preview` 目录，再走普通的
 `git worktree remove`，不要使用 `--force`。正常停止、切换场景或下一次启动时，runner 会先校验
 目标严格位于本次预览的临时根目录内，再用 Node 的长路径能力清理本次运行目录，因此即使临时目录下
-的会话日志超过 Windows 260 字符，也不会阻塞普通的 `git worktree remove`。插件的 `files`
+的会话日志超过 Windows 260 字符，也不会阻塞普通的 `git worktree remove`。
+
+预览 kit 还在侧栏每条会话行的操作区放了一个铃铛按钮（hover 或键盘聚焦会话行可见）。点击后
+Host 会用该会话的 id 触发真实的 `dsh-notify` 本地通知：DSH Web / 浏览器 profile 走 Web
+Notifications（首次点击会请求浏览器通知权限），Windows Desktop 走 DSH Notify 原生 toast，
+点通知应切回对应会话。`dsh-notify` 的 `session-notify-click` 场景启用了这条本地路由；只有用户
+主动点击铃铛按钮才会发送本机通知，不会发 Bark、中继或远程通知。
+
+插件的 `files`
 不包含 `preview/`，`scripts/preview/` 也不在市场索引里。提交前运行：
 
 ```sh

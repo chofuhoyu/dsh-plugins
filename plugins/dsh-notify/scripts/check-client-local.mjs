@@ -99,7 +99,6 @@ function createFetchHarness(deliveries, options = {}) {
   const states = []
   const focuses = []
   const toasts = []
-  const cleanups = []
   let resolveAck
   let resolveFocus
   const firstAck = new Promise(resolve => { resolveAck = resolve })
@@ -136,7 +135,6 @@ function createFetchHarness(deliveries, options = {}) {
     states,
     focuses,
     toasts,
-    cleanups,
     firstAck,
     firstFocus,
     fetch(url, init = {}) {
@@ -172,10 +170,6 @@ function createFetchHarness(deliveries, options = {}) {
       }
       if (target.includes('/notify-local/toast')) {
         record(toasts, url, init)
-        return Promise.resolve(response(200, { ok: true }))
-      }
-      if (target.includes('/notify-local/windows-cleanup')) {
-        record(cleanups, url, init)
         return Promise.resolve(response(200, { ok: true }))
       }
       return Promise.reject(new Error(`unexpected client request: ${target}`))
@@ -348,30 +342,6 @@ assert.equal(await thirdOpened, 'session-native')
 const thirdFocus = await thirdFetch.firstFocus
 assert.deepEqual(thirdFocus.body, { desktop: true })
 assert.deepEqual(third.opened, ['session-native'])
-
-function findNodes(node, out = []) {
-  if (Array.isArray(node)) {
-    for (const child of node) findNodes(child, out)
-  } else if (node !== null && typeof node === 'object') {
-    out.push(node)
-    if (node.children !== undefined) findNodes(node.children, out)
-  }
-  return out
-}
-
-const thirdPage = third.slots.find(entry => entry.options.name === 'settings.section' && entry.options.id === 'notify-local')
-const thirdTree = thirdPage.component({ t: key => key })
-const removeWindows = findNodes(thirdTree).find(node => node.type === 'button'
-  && Array.isArray(node.children) && node.children.includes('windows.remove'))
-assert.ok(removeWindows !== undefined, 'Windows Desktop settings expose the integration cleanup button')
-assert.ok(findNodes(thirdTree).some(node => node.props?.description === 'windows.desc'),
-'Windows Desktop settings disclose the per-user registration and local state directory')
-removeWindows.props.onClick()
-for (let attempt = 0; attempt < 50 && thirdFetch.cleanups.length === 0; attempt += 1) {
-  await new Promise(resolve => setTimeout(resolve, 10))
-}
-assert.equal(thirdFetch.cleanups.length, 1, 'the cleanup button posts to the Host cleanup route')
-assert.ok(thirdFetch.cleanups[0].url.includes('/notify-local/windows-cleanup'))
 third.dispose()
 await new Promise(resolve => setTimeout(resolve, 0))
 

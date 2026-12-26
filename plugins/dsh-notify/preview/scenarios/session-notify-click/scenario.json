@@ -1,0 +1,38 @@
+{
+  "id": "session-notify-click",
+  "title": "本地通知：从会话行发送可跳转的测试通知",
+  "description": "预览 kit 在左侧每个会话行的操作区放了一个铃铛按钮。点击它会让真实 dsh-notify 用当前客户端支持的本地渠道发一条指向该会话的通知：Web profile 走浏览器通知，Windows Desktop 走 DSH Notify 原生 toast。点击通知应切换到对应的示例会话。",
+  "expect": "点击某个示例会话行的铃铛按钮后出现一条本地通知；先切到另一个会话，再点击该通知，DSH 应回到原会话。Web profile 需要先允许浏览器通知；Windows Desktop 不需要浏览器授权。",
+  "steps": [
+    "运行 npm run preview -- dsh-notify --scenario session-notify-click",
+    "打开 DSH，在左侧任一示例会话行上悬停或聚焦，点击操作区的铃铛按钮「发送本地通知到本会话」",
+    "Web profile 若尚未授权，在浏览器弹窗中选择允许，然后等待通知出现",
+    "先点击侧栏的另一个会话，再点击刚才的通知，确认回到铃铛按钮所属的会话"
+  ],
+  "patch": [
+    {
+      "id": "notify",
+      "config": {
+        "enabled": true,
+        "routes": {
+          "local": {
+            "approval": true,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          },
+          "bark": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          }
+        }
+      }
+    }
+  ]
+}

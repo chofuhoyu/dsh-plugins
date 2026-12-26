@@ -28,6 +28,82 @@ function messageOf(error) {
   return error instanceof Error ? error.message : String(error)
 }
 
+function jsonResponse(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+  })
+}
+
+async function readJsonBody(request) {
+  let text
+  try {
+    text = await request.text()
+  } catch {
+    return { ok: false, error: 'bad-request' }
+  }
+  if (Buffer.byteLength(text, 'utf8') > 16 * 1024) return { ok: false, error: 'payload-too-large' }
+  try {
+    return { ok: true, value: text === '' ? {} : JSON.parse(text) }
+  } catch {
+    return { ok: false, error: 'bad-request' }
+  }
+}
+
+/**
+ * Send one preview-only local notification whose click target is the session
+ * that owns the row button. The notification travels through the real
+ * dsh-notify hub, so it uses whichever local transport the current client has:
+ * browser Web Notifications or the Windows Desktop toast bridge.
+ */
+async function notifySession(ctx, request) {
+  const body = await readJsonBody(request)
+  if (!body.ok) return jsonResponse(400, { ok: false, error: body.error })
+  const value = body.value !== null && typeof body.value === 'object' ? body.value : {}
+  const sessionId = typeof value.sessionId === 'string' ? value.sessionId : ''
+  if (sessionId === '' || sessionId.length > 512 || /[\u0000-\u001f\u007f]/u.test(sessionId)) {
+    return jsonResponse(400, { ok: false, error: 'invalid-session' })
+  }
+  if (ctx.get('notify') === undefined) return jsonResponse(503, { ok: false, error: 'notify-unavailable' })
+  if (typeof ctx.waterfall !== 'function') return jsonResponse(503, { ok: false, error: 'waterfall-unavailable' })
+
+  const rawTitle = typeof value.displayTitle === 'string' ? value.displayTitle.trim() : ''
+  const title = rawTitle === '' ? sessionId : rawTitle.slice(0, 120)
+  const reason = `预览测试：点击通知回到「${title}」`
+  const workspace = process.env.DSH_PREVIEW_WORKSPACE_DIR ?? ''
+  // sessionVars falls back to the basename of header.cwd when no title service
+  // knows this synthetic agent session. A title-shaped cwd keeps the toast
+  // heading recognizable in the preview without touching the real session.
+  const heading = rawTitle !== '' && !/[\\/]/u.test(rawTitle) ? title : workspace
+  const agent = {
+    id: `preview-kit:${sessionId}`,
+    status: 'idle',
+    session: {
+      id: sessionId,
+      header: {
+        cwd: heading,
+        origin: 'root',
+        delegationDepth: 0,
+      },
+    },
+  }
+  try {
+    await ctx.waterfall('approval/request', {
+      agent,
+      toolName: 'preview-kit',
+      callId: `preview-kit-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      reason,
+      displayReason: {
+        en: `Preview test: click the notification to return to "${title}"`,
+        zh: reason,
+      },
+    }, async () => 'allowed-once')
+  } catch (error) {
+    return jsonResponse(500, { ok: false, error: messageOf(error) })
+  }
+  return jsonResponse(200, { ok: true })
+}
+
 function scenarioEntry(scenarioDir) {
   try {
     const manifest = JSON.parse(readFileSync(join(scenarioDir, 'scenario.json'), 'utf8'))
@@ -87,6 +163,23 @@ export function apply(ctx) {
   const statusFile = process.env.DSH_PREVIEW_STATUS
   const scenarioId = process.env.DSH_PREVIEW_SCENARIO_ID || null
   const cleanups = []
+
+  ctx.inject(['connection'], (scope) => {
+    scope.effect(() => {
+      const connection = scope.get('connection')
+      if (connection === undefined) return
+      try {
+        return connection.fetch.register({
+          path: '/api/preview-kit/notify-session',
+          methods: ['POST'],
+          requestBody: 'buffered',
+          fetch: request => notifySession(ctx, request),
+        })
+      } catch (error) {
+        console.error(`preview-kit: could not register the session notification route: ${messageOf(error)}`)
+      }
+    }, 'preview-kit: session notification route')
+  })
 
   ctx.effect(() => {
     void (async () => {
