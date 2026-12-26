@@ -711,7 +711,7 @@ export function syncReviewDecorations(root) {
     const text = section.querySelector('.arf-verdict-text')
     if (!measure || !text) continue
     const style = typeof getComputedStyle === 'function' ? getComputedStyle(text) : null
-    const fontSize = parseFloat(style?.fontSize || '') || 12.5
+      const fontSize = parseFloat(style?.fontSize || '') || 16
     const lineHeight = parseFloat(style?.lineHeight || '') || fontSize * 1.55
     const measured = measure.getBoundingClientRect().height || measure.scrollHeight || 0
     const overflow = measured > lineHeight * REASON_LINE_LIMIT + 1
