@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.7 — 2026-12-26
+
+- Matched the review card typography to DSH's original Auto review approval card: 13px body and labels, 14px actions, and a 15px title, with no smaller tier. The conversation font-size setting now nudges the body size only within 13–15px, and code stays at least as large as body copy, so the card reads comfortably on 4K screens without turning into an oversized layout.
+- Kept a readable bottom inset on the reviewer reason when no disclosure footer is shown, and synchronized the same scale and spacing with the relay server's review card and annotation rail.
+- Added the `review-font-size` preview scenario with fixed annotation data and no forced light theme so the full-screen right-hand annotation rail can be inspected without real model calls.
+
 ## 0.6.6 — 2026-12-25
 
 - Updated the command inspector's soft wrapping: connectors (`&&`, `||`, `|`, `|&`, `;`, `&`) always end a visual row so chained commands read from the left edge, even when the whole command fits on one line.
