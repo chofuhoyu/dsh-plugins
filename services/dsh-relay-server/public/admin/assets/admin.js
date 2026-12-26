@@ -1968,12 +1968,12 @@ function renderCreateModelList(models, query, selectedKey, submitting) {
     <div class="create-model-provider">${esc(group.name)}</div>
     <div class="create-model-grid">${group.models.map((choice) => {
       const selected = choice.key === selectedKey;
-      return `<label class="create-choice create-model-choice ${selected ? 'is-selected' : ''}">
+      return `<label class="create-choice create-model-choice ${selected ? 'is-selected' : ''}"${choice.description ? ` title="${esc(choice.description)}"` : ''}>
         <input type="radio" name="modelKey" value="${esc(choice.key)}" data-provider="${esc(choice.provider)}" data-model="${esc(choice.model)}" ${selected ? 'checked' : ''} ${submitting ? 'disabled' : ''}>
         <span class="create-choice-indicator" aria-hidden="true"></span>
         <span class="create-choice-copy">
           <strong>${esc(choice.name)}${choice.badge ? `<em class="create-model-badge tone-${esc(choice.badge.tone)}">${esc(choice.badge.text)}</em>` : ''}</strong>
-          ${choice.description ? `<span>${esc(choice.description)}</span>` : ''}
+          ${choice.description ? `<span class="sr-only">${esc(choice.description)}</span>` : ''}
         </span>
       </label>`;
     }).join('')}</div>
@@ -2074,10 +2074,10 @@ function renderNewSession() {
     : `<div class="form-alert warning">${icon('info', 16)}<span>${legacyPlugin ? '当前实例的 dsh-relay 插件版本较旧，暂时无法在创建时选择审查模式。' : '当前 DSH 实例没有提供可用的审查模式目录，创建后将沿用 DSH 默认设置。'}</span></div>`;
   const followModel = creation.modelKey === '';
   const followModelCard = models.available
-    ? `<div class="create-model-follow"><label class="create-choice create-model-choice ${followModel ? 'is-selected' : ''}">
+    ? `<div class="create-model-follow"><label class="create-choice create-model-choice ${followModel ? 'is-selected' : ''}" title="不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。">
         <input type="radio" name="modelKey" value="" ${followModel ? 'checked' : ''} ${creation.submitting ? 'disabled' : ''}>
         <span class="create-choice-indicator" aria-hidden="true"></span>
-        <span class="create-choice-copy"><strong>跟随本机排班与默认模型</strong><span>不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。</span></span>
+        <span class="create-choice-copy"><strong>跟随本机排班与默认模型</strong><span class="sr-only">不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。</span></span>
       </label></div>`
     : '';
   const modelContent = !models.available
@@ -2136,8 +2136,8 @@ function renderNewSession() {
       <footer class="create-actions">
         <div class="create-actions-copy">${icon('info', 16)}<span>新会话不携带当前上下文，也不会修改现有会话。${selectedWorkspace ? `创建于「${esc(directoryWorkspaceTitle(selectedWorkspace))}」。` : ''}</span></div>
         <div class="create-actions-buttons">
-          <a class="btn btn-ghost" href="/">取消</a>
-          <button type="submit" class="btn btn-primary" id="createSubmitBtn" ${formDisabled || !selectedWorkspace ? 'disabled' : ''}>
+          <a class="btn btn-ghost-on-dark" href="/">取消</a>
+          <button type="submit" class="btn btn-on-dark" id="createSubmitBtn" ${formDisabled || !selectedWorkspace ? 'disabled' : ''}>
             ${formDisabled ? '<span class="spinner spinner-sm" aria-hidden="true"></span><span>正在创建…</span>' : `${icon('messagePlus', 16)}<span>创建并进入会话</span>`}
           </button>
         </div>

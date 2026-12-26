@@ -623,9 +623,11 @@ select.input {
 .topbar-logout:hover { background: rgba(18, 59, 49, 0.07); border-color: transparent; }
 
 .view-wrap {
+  --view-pad-x: clamp(18px, 2.9vw, 42px);
+  --view-pad-bottom: 64px;
   width: 100%; max-width: 1500px;
   margin: 0 auto;
-  padding: clamp(22px, 2.6vw, 36px) clamp(18px, 2.9vw, 42px) 64px;
+  padding: clamp(22px, 2.6vw, 36px) var(--view-pad-x) var(--view-pad-bottom);
   outline: none;
 }
 
@@ -1335,7 +1337,7 @@ select.input {
   .topbar-logout { padding: 0 8px; min-height: 34px; }
   .topbar-logout span { display: none; }
   .topbar-icon { width: 34px; height: 34px; }
-  .view-wrap { padding: 20px 14px 52px; }
+  .view-wrap { --view-pad-x: 14px; --view-pad-bottom: 52px; padding-top: 20px; }
   .view-head { margin-bottom: 18px; gap: 14px; }
   .view-head h1 { font-size: 31px; }
   .view-head p { font-size: 12.5px; }
