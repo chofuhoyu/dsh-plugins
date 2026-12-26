@@ -3,14 +3,18 @@
  *
  * prepare() runs in the preview runner before DSH starts. It binds a plain TCP
  * listener on an ephemeral loopback port and substitutes that port into the
- * scenario patch, so the Bark channel's `server` points at the listener. The
- * listener ends every connection during the TLS handshake, which reproduces
- * the long "fetch failed: Client network socket disconnected..." message
+ * scenario patch, so the Bark channel's `server` points at the listener. After
+ * a short delay the listener ends every connection during the TLS handshake,
+ * which reproduces the long "fetch failed: Client network socket
+ * disconnected..." message and leaves the "Sending…" state observable,
  * without contacting Bark or any other external address.
  */
 import { createServer } from 'node:net'
 
 const listeners = (globalThis.__dshPreviewBarkListeners ??= new Map())
+
+/** Hold each connection briefly so the page's "Sending…" state is visible. */
+const FAILURE_DELAY_MS = 400
 
 /**
  * Stop a fake endpoint without waiting on half-closed TLS sockets.
@@ -20,17 +24,25 @@ const listeners = (globalThis.__dshPreviewBarkListeners ??= new Map())
  * that callback would block the next activation forever.
  */
 function release(entry) {
-  for (const socket of entry.sockets) socket.destroy()
+  for (const [socket, timer] of entry.sockets) {
+    clearTimeout(timer)
+    socket.destroy()
+  }
   entry.sockets.clear()
   if (entry.server.listening) entry.server.close()
 }
 
 async function listen() {
-  const sockets = new Set()
+  const sockets = new Map()
   const server = createServer((socket) => {
-    sockets.add(socket)
-    socket.once('close', () => sockets.delete(socket))
-    socket.end()
+    const timer = setTimeout(() => {
+      if (!socket.destroyed) socket.end()
+    }, FAILURE_DELAY_MS)
+    sockets.set(socket, timer)
+    socket.once('close', () => {
+      clearTimeout(timer)
+      sockets.delete(socket)
+    })
   })
   await new Promise((resolve, reject) => {
     server.once('error', reject)

@@ -549,6 +549,9 @@ window.__ModuleLoader__.load({
 .bark-btn:disabled { opacity:.4; cursor:not-allowed; }
 .bark-btn.danger { color:var(--dsw-alias-state-error-primary); }
 .bark-btn.small { height:28px; padding:0 10px; font-size:12px; }
+.bark-btn-swap { display:inline-grid; align-items:center; justify-items:center; }
+.bark-btn-swap > span { grid-area:1 / 1; white-space:nowrap; }
+.bark-btn-swap .bark-btn-label-hidden { visibility:hidden; }
 .bark-notice { font-size:12px; line-height:18px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .bark-notice.success { color:var(--dsw-alias-state-success-primary); }
 .bark-notice.warn { color:var(--dsw-alias-state-warn-primary); }
@@ -784,12 +787,14 @@ window.__ModuleLoader__.load({
     }
 
     /** One labelled settings row. */
-    function Row({ label, description, children, stack = false, detail }) {
+    function Row({ label, description, children, stack = false, detail, busy = false }) {
       return h('div', { className: stack ? 'bark-row bark-row-stack' : 'bark-row' },
         h('div', { className: 'bark-row-copy' },
           h('div', { className: 'bark-row-label' }, label),
           description !== undefined ? h('div', { className: 'bark-row-desc' }, description) : null,
-          detail === undefined ? null : h('div', { className: 'bark-row-detail' }, detail)),
+          detail === undefined
+            ? null
+            : h('div', { className: 'bark-row-detail', 'aria-busy': busy ? 'true' : undefined }, detail)),
         h('div', { className: 'bark-row-control' }, children))
     }
 
@@ -1310,7 +1315,8 @@ window.__ModuleLoader__.load({
 
       const runTest = useCallback(async () => {
         setTesting(true)
-        setTestResult(undefined)
+        // Keep the previous result mounted while the next attempt is in
+        // flight; clearing it collapses the row and makes the page jump.
         try {
           await api('test', { method: 'POST', body: { channelId: 'bark' }, timeout: 20_000 })
           setTestResult({ ok: true })
@@ -1539,13 +1545,23 @@ window.__ModuleLoader__.load({
               : testResult.ok
                 ? h(Notice, { kind: 'success' }, t('test.success'))
                 : h(Notice, { kind: 'error' }, testResult.error),
+            busy: testing,
           },
             h('button', {
               type: 'button',
               className: 'bark-btn small',
               disabled: testing || !key.configured,
+              'aria-busy': testing ? 'true' : undefined,
               onClick: () => { void runTest() },
-            }, testing ? t('test.sending') : t('test.button')))),
+            }, h('span', { className: 'bark-btn-swap' },
+              h('span', {
+                className: testing ? 'bark-btn-label-hidden' : undefined,
+                'aria-hidden': testing ? 'true' : undefined,
+              }, t('test.button')),
+              h('span', {
+                className: testing ? undefined : 'bark-btn-label-hidden',
+                'aria-hidden': testing ? undefined : 'true',
+              }, t('test.sending')))))),
 
         h(Card, { title: t('content.title'), description: t('content.desc') },
           h(Row, { label: t('content.titleLabel'), stack: true },

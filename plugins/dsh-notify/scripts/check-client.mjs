@@ -200,6 +200,24 @@ if (source.includes("className: 'bark-actions'") === false) {
 if (/h\(Row, \{\s*label: t\('test\.title'\),\s*description: t\('test\.desc'\),\s*detail:/.test(source) === false) {
   problems.push('notify client: test result must render as the test row detail')
 }
+// A retry must keep the previous result mounted while it is in flight, mark
+// the feedback region busy, and keep the button width stable across labels so
+// the copy column never has to reflow.
+if (/setTestResult\(undefined\)/.test(source)) {
+  problems.push('notify client: retrying a test must not clear the previous result')
+}
+if (/\bbusy: testing\b/.test(source) === false || /'aria-busy': busy \? 'true' : undefined/.test(source) === false) {
+  problems.push('notify client: the test feedback region must be marked busy while sending')
+}
+const swapCss = source.match(/^\.bark-btn-swap \{([^}]*)\}/m)
+const hiddenLabelCss = source.match(/^\.bark-btn-swap \.bark-btn-label-hidden \{([^}]*)\}/m)
+if (swapCss === null || !/\bdisplay:inline-grid\b/.test(swapCss[1])
+  || hiddenLabelCss === null || !/\bvisibility:hidden\b/.test(hiddenLabelCss[1])) {
+  problems.push('notify client: test button labels must share one grid cell to keep the button width stable')
+}
+if (source.includes("'aria-busy': testing ? 'true' : undefined") === false) {
+  problems.push('notify client: the sending test button must expose its busy state')
+}
 
 if (registered.length !== 4) throw new Error(`expected the hub and local settings page and icon registrations, got ${registered.length}`)
 for (const id of ['notify', 'notify-local']) {
