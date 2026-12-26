@@ -69,7 +69,8 @@ const dicts = dictionaries[namespace]
 const languages = Object.keys(dicts)
 if (languages.length !== 2) throw new Error(`expected zh and en, got ${languages.join(', ')}`)
 
-const source = await readFile(CLIENT_PATH, 'utf8')
+// Treat source text the same on Windows even if the checkout still uses CRLF.
+const source = (await readFile(CLIENT_PATH, 'utf8')).replace(/\r\n/g, '\n')
 const literalKeys = new Set()
 for (const match of source.matchAll(/\bt\('([^']+)'\)/g)) literalKeys.add(match[1])
 const problems = []

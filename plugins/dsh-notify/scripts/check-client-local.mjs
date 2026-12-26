@@ -360,7 +360,8 @@ await new Promise(resolve => setTimeout(resolve, 0))
 
 // -- translation coverage --------------------------------------------------
 
-const fullSource = await readFile(CLIENT_PATH, 'utf8')
+// Treat source text the same on Windows even if the checkout still uses CRLF.
+const fullSource = (await readFile(CLIENT_PATH, 'utf8')).replace(/\r\n/g, '\n')
 const localStart = fullSource.indexOf('    // Local notification channel component.')
 if (localStart < 0) throw new Error('client does not contain the local notification component')
 const localEnd = fullSource.indexOf('    /**\n     * Mount the settings page and its navigation icon.', localStart)

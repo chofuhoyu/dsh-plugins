@@ -14,7 +14,7 @@ import { EventEmitter } from 'node:events'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply } from '../local.js'
+import { installLocalNotifications } from '../local.js'
 import { focusPrimaryWindow } from '../host/local/focus.js'
 import { createLocalRoutes, LOCAL_ROUTE_PREFIX } from '../host/local/http.js'
 import { LocalChannel } from '../host/local/local-channel.js'
@@ -446,7 +446,7 @@ function createPluginHarness(options = {}) {
 
 {
   const harness = createPluginHarness()
-  apply(harness.ctx)
+  installLocalNotifications(harness.ctx, { windows: null })
   assert.equal(harness.channels.length, 1)
   assert.equal(harness.channels[0].id, 'local')
   assert.equal(harness.routes.length, 5)
@@ -477,7 +477,6 @@ function createPluginHarness(options = {}) {
     title: 'Plugin toast', body: 'Body', target: { sessionId: 'session-plugin' },
   }))
   assert.deepEqual(await unsupportedToast.json(), { ok: false, error: 'not-supported' })
-
   harness.dispose()
   assert.equal(harness.channels.length, 0)
   assert.equal(harness.routes.length, 0)
@@ -485,7 +484,7 @@ function createPluginHarness(options = {}) {
 
 {
   const harness = createPluginHarness({ notify: false })
-  apply(harness.ctx)
+  installLocalNotifications(harness.ctx, { windows: null })
   assert.equal(harness.channels.length, 0)
   assert.equal(harness.routes.length, 5)
   harness.dispose()
@@ -493,7 +492,7 @@ function createPluginHarness(options = {}) {
 
 {
   const harness = createPluginHarness({ connection: false })
-  apply(harness.ctx)
+  installLocalNotifications(harness.ctx, { windows: null })
   assert.equal(harness.channels.length, 1)
   assert.equal(harness.routes.length, 0)
   harness.dispose()

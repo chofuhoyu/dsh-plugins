@@ -78,7 +78,8 @@ if (dicts === undefined) throw new Error('client registered no notify locale dic
 const languages = Object.keys(dicts)
 if (languages.length < 2) throw new Error(`expected at least two languages, got ${languages.join(', ')}`)
 
-const fullSource = await readFile(CLIENT_PATH, 'utf8')
+// Treat source text the same on Windows even if the checkout still uses CRLF.
+const fullSource = (await readFile(CLIENT_PATH, 'utf8')).replace(/\r\n/g, '\n')
 const localMarker = '    // Local notification channel component.'
 const localStart = fullSource.indexOf(localMarker)
 if (localStart < 0) throw new Error('client does not contain the local notification component')

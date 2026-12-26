@@ -17,16 +17,20 @@ export const name = 'notify-local'
 /**
  * Install the local channel and its page routes.
  * @param {import('@deepseek-ai/cordis').Context} ctx - Host plugin context.
+ * @param {{ windows?: { show: (payload: object) => Promise<object>, dispose: () => Promise<void> | void } | null }} [options]
+ *   Optional native toast backend override; `null` disables it for isolated Host tests.
  */
-export function apply(ctx) {
+export function installLocalNotifications(ctx, options = {}) {
   const notifier = new LocalNotifier()
   const channel = new LocalChannel(notifier)
-  const windows = process.platform === 'win32'
-    ? new WindowsNativeToasts({
-      onClick: target => notifier.click(target),
-      logger: ctx.logger,
-    })
-    : undefined
+  const windows = options.windows === null
+    ? undefined
+    : options.windows ?? (process.platform === 'win32'
+      ? new WindowsNativeToasts({
+        onClick: target => notifier.click(target),
+        logger: ctx.logger,
+      })
+      : undefined)
   ctx.effect(() => () => notifier.dispose(), 'notify-local: notifier')
   if (windows !== undefined) ctx.effect(() => () => windows.dispose(), 'notify-local: windows')
 
@@ -57,4 +61,12 @@ export function apply(ctx) {
       }
     }, 'notify-local: routes')
   })
+}
+
+/**
+ * Install the local channel and its page routes.
+ * @param {import('@deepseek-ai/cordis').Context} ctx - Host plugin context.
+ */
+export function apply(ctx) {
+  installLocalNotifications(ctx)
 }

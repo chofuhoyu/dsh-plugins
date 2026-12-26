@@ -15,9 +15,32 @@ const SENSITIVE_ENV = [
 ]
 const SNAPSHOT_ENV = ['DSH_SNAPSHOT', 'DSH_SNAPSHOT_FILE', 'DSH_SNAPSHOT_OVERRIDE', 'DSH_SNAPSHOT_CHILD_FILES']
 
-export function resolveDshBin(env = process.env) {
+function windowsDesktopCli(env) {
+  const candidates = []
+  for (const executable of [env.DSH_NODE_EXECUTABLE, env.DSH_DESKTOP_NODE_EXECUTABLE]) {
+    if (typeof executable === 'string' && executable !== '') {
+      candidates.push(join(dirname(executable), 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'))
+    }
+  }
+  const roots = [
+    env.LOCALAPPDATA ? join(env.LOCALAPPDATA, 'Programs', 'DeepSeek Harness') : undefined,
+    env.ProgramFiles ? join(env.ProgramFiles, 'DeepSeek Harness') : undefined,
+    env['ProgramFiles(x86)'] ? join(env['ProgramFiles(x86)'], 'DeepSeek Harness') : undefined,
+  ]
+  for (const root of roots) {
+    if (root === undefined) continue
+    candidates.push(join(root, 'resources', 'runtime', 'cli', 'bin', 'dsh.cmd'))
+  }
+  return candidates.find(candidate => existsSync(candidate))
+}
+
+export function resolveDshBin(env = process.env, platform = process.platform) {
   if (env.DSH_BIN) return env.DSH_BIN
-  if (process.platform === 'darwin' && existsSync(MACOS_DESKTOP_CLI)) return MACOS_DESKTOP_CLI
+  if (platform === 'darwin' && existsSync(MACOS_DESKTOP_CLI)) return MACOS_DESKTOP_CLI
+  if (platform === 'win32') {
+    const desktopCli = windowsDesktopCli(env)
+    if (desktopCli !== undefined) return desktopCli
+  }
   return 'dsh'
 }
 
@@ -60,9 +83,48 @@ export function scenarioRuntimePath(root, scenarioId) {
   return join(previewRuntimeRoot(root), runtimeKey(root), scenarioId)
 }
 
+function needsWindowsCommandShell(command) {
+  return process.platform === 'win32'
+    && (!/\.[^\\/]+$/.test(command) || /\.(?:cmd|bat)$/i.test(command))
+}
+
+function quoteWindowsCommandArg(arg) {
+  if (/[\r\n\0"]/.test(arg)) throw new Error(`unsupported character in Windows command argument: ${JSON.stringify(arg)}`)
+  if (arg === '') return '""'
+  return /[\s&|<>^()%!]/.test(arg) ? `"${arg.replace(/%/g, '%%')}"` : arg
+}
+
+function spawnChild(command, args, options) {
+  if (!needsWindowsCommandShell(command)) return spawn(command, args, options)
+  const comspec = process.env.ComSpec ?? 'cmd.exe'
+  const commandLine = `"${[`"${command}"`, ...args.map(quoteWindowsCommandArg)].join(' ')}"`
+  return spawn(comspec, ['/d', '/s', '/c', commandLine], {
+    ...options,
+    windowsVerbatimArguments: true,
+  })
+}
+
+function killProcessTree(child, signal = 'SIGTERM') {
+  if (process.platform !== 'win32' || typeof child.pid !== 'number') {
+    try { child.kill(signal) } catch {}
+    return
+  }
+  try {
+    const taskkill = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+    taskkill.on('error', () => {
+      try { child.kill(signal) } catch {}
+    })
+  } catch {
+    try { child.kill(signal) } catch {}
+  }
+}
+
 function runProcess(command, args, { cwd, env, timeoutMs = 120_000 } = {}) {
   return new Promise((resolveResult, reject) => {
-    const child = spawn(command, args, {
+    const child = spawnChild(command, args, {
       cwd,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -74,7 +136,7 @@ function runProcess(command, args, { cwd, env, timeoutMs = 120_000 } = {}) {
     const timer = setTimeout(() => {
       if (settled) return
       settled = true
-      child.kill('SIGTERM')
+      killProcessTree(child, 'SIGTERM')
       reject(new Error(`${command} ${args.join(' ')} timed out after ${timeoutMs}ms`))
     }, timeoutMs)
     child.stdout.on('data', chunk => { stdout += chunk })
@@ -262,7 +324,7 @@ export class DshPreviewRuntime {
         settled = true
         rejectUrl(new Error(`DSH did not print a Web URL within 90s.\n${output.slice(-4000)}`))
       }, 90_000)
-      const child = spawn(this.dshBin, args, {
+      const child = spawnChild(this.dshBin, args, {
         cwd: this.workspaceDir,
         env,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -314,14 +376,16 @@ export class DshPreviewRuntime {
     if (!child || child.exitCode !== null) return
     await new Promise((resolveStop) => {
       const timer = setTimeout(() => {
-        try { child.kill('SIGKILL') } catch {}
+        killProcessTree(child, 'SIGKILL')
         resolveStop()
       }, 3000)
       child.once('exit', () => {
         clearTimeout(timer)
         resolveStop()
       })
-      try { child.kill('SIGTERM') } catch {
+      try {
+        killProcessTree(child, 'SIGTERM')
+      } catch {
         clearTimeout(timer)
         resolveStop()
       }

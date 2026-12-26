@@ -68,9 +68,9 @@
 `npm run preview -- --scenario <id>`，场景和规则见该目录的 `AGENTS.md`。根目录的
 `npm run preview` 只接受 `plugins/<name>`，不要用它启动中继预览。
 
-DSH 二进制按 `DSH_BIN` → macOS 的 DSH Desktop 自带 CLI → `dsh` 的顺序解析。插件声明了仅适用于
-较旧 DSH 的 `engines.dsh` 时，预览会在不兼容的 DSH 上跳过该插件；此时使用兼容的 DSH 或在
-对应版本更新后再添加该插件的场景。
+DSH 二进制按 `DSH_BIN` → 已安装的 DSH Desktop 自带 CLI（macOS、Windows）→ `dsh` 的顺序解析；
+Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适用于较旧 DSH 的 `engines.dsh` 时，
+预览会在不兼容的 DSH 上跳过该插件；此时使用兼容的 DSH 或在对应版本更新后再添加该插件的场景。
 
 ## 授权边界
 

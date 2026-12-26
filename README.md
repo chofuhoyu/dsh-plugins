@@ -132,7 +132,13 @@ npm run preview -- dsh-notify --scenario approval-notify
 
 ```sh
 npm run preview:check
+npm run preview:test
 ```
+
+预览使用的 DSH 二进制按 `DSH_BIN` → 已安装的 DSH Desktop 自带 CLI（macOS、Windows）→ `dsh`
+的顺序解析；Windows 下会自动发现并调用桌面安装里的 `.cmd` 入口。需要专门验证 DSH 源码改动时，
+先在 `deepseek-harness` checkout 完成构建并准备可执行的 CLI 入口，再用 `DSH_BIN` 指向它
+（Windows 可使用包装 `.cmd`）。普通插件预览默认使用本机安装的 DSH Desktop，不需要依赖 DSH 源码。
 
 完整的交付规则见 [`AGENTS.md`](AGENTS.md)。
 
