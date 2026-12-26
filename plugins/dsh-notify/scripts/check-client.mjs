@@ -177,6 +177,30 @@ if (source.includes('DSH_NOTIFY_BARK_DEVICE_KEY') === false) {
   problems.push('notify client: device key reference fallback is not updated')
 }
 
+// Key/Test feedback rows: the saved-key notice shares the centered action
+// line with its buttons, and the test result renders below the description
+// instead of growing the right-hand control column and squeezing the copy.
+const actionsCss = source.match(/^\.bark-actions \{([^}]*)\}/m)
+if (actionsCss === null
+  || !/\balign-items:center\b/.test(actionsCss[1])
+  || !/\bjustify-content:flex-end\b/.test(actionsCss[1])) {
+  problems.push('notify client: key feedback actions must center their notice and buttons')
+}
+const rowDetailCss = source.match(/^\.bark-row-detail \{([^}]*)\}/m)
+if (rowDetailCss === null || !/\bmin-width:0\b/.test(rowDetailCss[1])) {
+  problems.push('notify client: row detail must be able to shrink inside the copy column')
+}
+const noticeCss = source.match(/^\.bark-notice \{([^}]*)\}/m)
+if (noticeCss === null || !/\boverflow-wrap:anywhere\b/.test(noticeCss[1])) {
+  problems.push('notify client: notices must wrap long error text inside the card')
+}
+if (source.includes("className: 'bark-actions'") === false) {
+  problems.push('notify client: key feedback actions use no centered action line')
+}
+if (/h\(Row, \{\s*label: t\('test\.title'\),\s*description: t\('test\.desc'\),\s*detail:/.test(source) === false) {
+  problems.push('notify client: test result must render as the test row detail')
+}
+
 if (registered.length !== 4) throw new Error(`expected the hub and local settings page and icon registrations, got ${registered.length}`)
 for (const id of ['notify', 'notify-local']) {
   const entries = registered.filter(entry => entry.options.id === id)
