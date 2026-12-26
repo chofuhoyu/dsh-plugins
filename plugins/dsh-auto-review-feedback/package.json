@@ -1,6 +1,6 @@
 {
   "name": "dsh-auto-review-feedback",
-  "version": "0.6.7",
+  "version": "0.6.8",
   "description": "Inspect Auto review denials with a lossless shell command view, anchored reviewer annotations, notes, and structured feedback.",
   "keywords": [
     "dsh",
