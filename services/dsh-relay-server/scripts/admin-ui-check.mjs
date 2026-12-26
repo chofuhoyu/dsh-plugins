@@ -589,10 +589,24 @@ try {
   // a drawer carrying the session directory and management links.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await sleep(280)
+  const mobileMenuButton = await evaluate(`(() => {
+    const title = document.querySelector('#sessionTitle');
+    const previous = title.textContent;
+    title.textContent = '移动端超长会话标题用于检查左上角按钮是否保持圆形';
+    const rect = document.querySelector('#menuBtn').getBoundingClientRect();
+    title.textContent = previous;
+    return { width: rect.width, height: rect.height };
+  })()`)
+  assert.ok(Math.abs(mobileMenuButton.width - mobileMenuButton.height) < 1, `mobile menu button must stay circular: ${JSON.stringify(mobileMenuButton)}`)
   await screenshot('mobile-session.png')
   await evaluate("document.querySelector('#menuBtn').click()", { userGesture: true })
   await until(evaluate, "document.body.classList.contains('nav-open') && document.querySelector('#sidebar').getBoundingClientRect().left >= 0", 'mobile navigation drawer open')
   await sleep(260)
+  const drawerCloseButton = await evaluate(`(() => {
+    const rect = document.querySelector('#sidebarClose').getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  })()`)
+  assert.ok(Math.abs(drawerCloseButton.width - drawerCloseButton.height) < 1, `mobile drawer close button must stay circular: ${JSON.stringify(drawerCloseButton)}`)
   await screenshot('mobile-drawer.png')
   await evaluate("document.querySelector('a.side-all-link').click()")
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card') && !document.body.classList.contains('nav-open')", 'mobile session home')
