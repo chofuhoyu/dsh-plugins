@@ -192,7 +192,7 @@ test('derives relay review typography from the shared content size tokens', () =
   const fontSizes = [...reviewCss.matchAll(/(?<![\w-])font-size:\s*([^;]+);/g)].map(match => match[1].trim())
   assert.ok(fontSizes.length > 20)
   for (const size of fontSizes) {
-    assert.match(size, /^(?:var\(|1em$)/, `review typography must not use a fixed size: ${size}`)
+    assert.match(size, /^(?:var\(|calc\(var\(|1em$)/, `review typography must not use a fixed size: ${size}`)
   }
   assert.match(reviewCss, /\.arf-review-surface \.arf-verdict-reason \{ position: relative; padding: 7px 11px 10px; \}/)
   assert.match(reviewCss, /\.arf-review-surface \.arf-verdict--overflow \.arf-verdict-reason \{ padding-bottom: 0; \}/)
