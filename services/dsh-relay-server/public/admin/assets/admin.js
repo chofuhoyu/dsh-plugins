@@ -4790,6 +4790,22 @@ function onAppLinkClick(event) {
   void navigate(`${url.pathname}${url.search}${url.hash}`);
 }
 
+function onSideSessionsHomeClick(event) {
+  if (!state.authenticated || event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target || !target.closest('.side-sessions')) return;
+  // The title link, instance picker, new-session button, and session rows keep
+  // their own actions; the remaining card surface returns to the session home.
+  if (target.closest('a[href], button, select, input, textarea, label, option, [data-action], [data-copy]')) return;
+  const route = parseAppRoute();
+  if (route.name === 'sessions' && !route.unknown) {
+    closeNav();
+    return;
+  }
+  void navigate('/');
+}
+
 function wireStaticChrome() {
   $('#menuBtn')?.addEventListener('click', openNav);
   $('#sidebarClose')?.addEventListener('click', closeNav);
@@ -4802,6 +4818,7 @@ function wireStaticChrome() {
   document.addEventListener('keydown', onGlobalKeydown);
   document.addEventListener('click', onDelegatedClick);
   document.addEventListener('click', onAppLinkClick);
+  document.addEventListener('click', onSideSessionsHomeClick);
   document.addEventListener('submit', onDelegatedSubmit);
   document.addEventListener('input', onDelegatedInput);
   document.addEventListener('compositionend', (event) => {

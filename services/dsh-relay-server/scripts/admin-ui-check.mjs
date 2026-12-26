@@ -432,8 +432,10 @@ try {
   // selecting a workspace first.
   await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').click()")
   await until(evaluate, "location.pathname.startsWith('/s/') && document.querySelector('#sessionTitle')?.textContent === 'UI 会话'", 'home list opens the session directly')
-  await evaluate("document.querySelector('a.side-sessions-title').click()")
-  await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'session home returns from direct open')
+  // The blank surface of the sidebar session card also returns to the session
+  // home; its rows, title link, picker, and new-session button keep their actions.
+  await evaluate("document.querySelector('#sideSessions').click()")
+  await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'sidebar session card returns to the session home')
 
   // Admin passkeys can be renamed through the settings UI; the existing
   // rename API validates the name and the row updates in place.
