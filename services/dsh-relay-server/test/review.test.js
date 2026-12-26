@@ -187,7 +187,8 @@ test('derives relay review typography from the shared content size tokens', () =
   const reviewCss = css.slice(css.indexOf('.arf-review-surface {'))
   assert.match(reviewCss, /--dsh-content-font-size: 16px;/)
   assert.match(reviewCss, /--dsh-content-font-size-secondary: 14px;/)
-  assert.match(reviewCss, /--dsh-code-font-size: 15px;/)
+  assert.match(reviewCss, /--dsh-code-font-size: 13px;/)
+  assert.match(reviewCss, /--arf-font-size: clamp\(13px, calc\(var\(--dsh-content-font-size\) - 3px\), 15px\);/)
   const fontSizes = [...reviewCss.matchAll(/(?<![\w-])font-size:\s*([^;]+);/g)].map(match => match[1].trim())
   assert.ok(fontSizes.length > 20)
   for (const size of fontSizes) {

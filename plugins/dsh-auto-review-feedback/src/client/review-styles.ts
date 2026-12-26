@@ -223,7 +223,7 @@ body[data-ds-dark-theme] .arf-review-surface {
   background: var(--arf-accent);
   color: var(--arf-accent-contrast);
   font: inherit;
-  font-size: var(--arf-font-size);
+  font-size: calc(var(--arf-font-size) + 1px);
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;
@@ -850,7 +850,7 @@ body[data-ds-dark-theme] .arf-review-surface {
   color: var(--arf-text-2);
   box-shadow: none;
   font: inherit;
-  font-size: var(--arf-font-size);
+  font-size: calc(var(--arf-font-size) + 1px);
   font-weight: 600;
   line-height: 1;
   text-decoration: none;
@@ -992,7 +992,7 @@ body[data-ds-dark-theme] .arf-review-surface {
   background: var(--arf-accent);
   color: var(--arf-accent-contrast);
   font: inherit;
-  font-size: var(--arf-font-size);
+  font-size: calc(var(--arf-font-size) + 1px);
   font-weight: 700;
   line-height: 1;
   white-space: nowrap;

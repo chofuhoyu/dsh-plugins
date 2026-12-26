@@ -127,7 +127,7 @@ describe('auto review feedback card geometry', () => {
     expect(button).toContain('height: 36px;')
     expect(button).toContain('border-radius: var(--dsw-radius-md, 12px);')
     expect(button).toContain('padding: 0 14px;')
-    expect(button).toContain('font-size: var(--arf-font-size);')
+    expect(button).toContain('font-size: calc(var(--arf-font-size) + 1px);')
     expect(block('.arf-btn:disabled')).toContain('opacity: 0.4;')
     expect(block('.arf-btn-outline')).toContain('box-shadow: inset 0 0 0 var(--dsh-hairline-width, 0.5px)')
   })
@@ -142,10 +142,11 @@ describe('auto review feedback card geometry', () => {
     expect(STYLES).toContain('.arf-btn-primary .arf-shortcut { color: inherit; opacity: 0.7; }')
   })
 
-  it('derives every review-feedback text size from the native DSH content font settings', () => {
-    expect(STYLES).toContain('--arf-font-size: var(--dsh-content-font-size, 14px);')
-    expect(STYLES).toContain('--arf-font-size-secondary: var(--dsh-content-font-size-secondary, calc(var(--dsh-content-font-size, 14px) - 1px));')
-    expect(STYLES).toContain('--arf-code-font-size: max(var(--dsh-code-font-size, 11px), var(--arf-font-size-secondary));')
+  it('keeps the original auto-review type baseline while following the content font size gently', () => {
+    expect(STYLES).toContain('--arf-font-size: clamp(13px, calc(var(--dsh-content-font-size, 14px) - 3px), 15px);')
+    expect(STYLES).toContain('--arf-font-size-secondary: var(--arf-font-size);')
+    expect(STYLES).toContain('--arf-code-font-size: max(var(--dsh-code-font-size, 11px), var(--arf-font-size));')
+    expect(STYLES).toContain('--arf-font-size-title: calc(var(--arf-font-size) + 2px);')
     expect(STYLES).not.toMatch(/font-size:\s*[0-9.]+px/)
     expect(REVIEW_STYLES).not.toMatch(/font-size:\s*[0-9.]+px/)
   })

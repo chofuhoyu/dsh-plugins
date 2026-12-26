@@ -1980,15 +1980,15 @@ html.keyboard-open .queue-text { -webkit-line-clamp: 1; }
   --arf-tok-comment: #8a948c;
   --arf-tok-path: #2c7772;
   --arf-tok-plain: #17261f;
-  /* Relay has no native DSH theme service; keep its established 16px review
-     body size, but let every text tier derive from the same three tokens. */
+  /* Relay has no native DSH theme service; use the same original
+     auto-review type baseline as the local plugin. */
   --dsh-content-font-size: 16px;
   --dsh-content-font-size-secondary: 14px;
-  --dsh-code-font-size: 15px;
-  --arf-font-size: var(--dsh-content-font-size);
-  --arf-font-size-secondary: var(--dsh-content-font-size-secondary);
-  --arf-code-font-size: max(var(--dsh-code-font-size), var(--arf-font-size-secondary));
-  --arf-font-size-title: calc(var(--arf-font-size) + 3px);
+  --dsh-code-font-size: 13px;
+  --arf-font-size: clamp(13px, calc(var(--dsh-content-font-size) - 3px), 15px);
+  --arf-font-size-secondary: var(--arf-font-size);
+  --arf-code-font-size: max(var(--dsh-code-font-size), var(--arf-font-size));
+  --arf-font-size-title: calc(var(--arf-font-size) + 2px);
   color-scheme: light;
   box-sizing: border-box;
   color: var(--arf-text);
@@ -2741,7 +2741,7 @@ html.keyboard-open .queue-text { -webkit-line-clamp: 1; }
   color: var(--arf-text-2);
   box-shadow: none;
   font: inherit;
-  font-size: var(--arf-font-size);
+  font-size: calc(var(--arf-font-size) + 1px);
   font-weight: 600;
   line-height: 1;
   text-decoration: none;

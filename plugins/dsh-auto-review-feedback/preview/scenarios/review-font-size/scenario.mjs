@@ -12,6 +12,23 @@
 const COMMAND = "$d = '.preview/outside-documents'; if (Test-Path $d) { Get-ChildItem $d -Recurse | Select-Object -First 8 }"
 const REASON = '该命令会读取项目外的真实用户文档目录，且未获得明确授权。'
 const CALL_ID = 'preview-review-typography'
+const PREVIEW_ANNOTATIONS = [
+  {
+    quote: '.preview/outside-documents',
+    title: '固定指向预览目录',
+    note: '该路径来自 $d；如果它被指向用户文档目录，后续读取就会落在项目之外。',
+  },
+  {
+    quote: 'Get-ChildItem $d -Recurse',
+    title: '递归枚举整个目录',
+    note: '-Recurse 会遍历 $d 下的全部子目录和文件，可能读取到项目外的真实用户文档。',
+  },
+  {
+    quote: 'Select-Object -First 8',
+    title: '只限制返回条数',
+    note: '这里只截取前 8 条输出，并不会缩小上面的递归读取范围。',
+  },
+]
 
 const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 
@@ -45,7 +62,17 @@ export default async function apply(preview) {
       description: 'Local preview only; no model request is made.',
     }],
     resolveModel: async (provider, model) => ({ provider, id: model, name: 'Preview model' }),
-    async *stream() { throw new Error('preview adapter does not start model calls') },
+    prepareCall: async (provider, model) => ({
+      model: await previewAdapter.resolveModel(provider, model),
+      stream: options => previewAdapter.stream(options),
+    }),
+    async *stream() {
+      const output = JSON.stringify({ annotations: PREVIEW_ANNOTATIONS })
+      yield { type: 'block-start', index: 0, blockType: 'text' }
+      yield { type: 'text-delta', index: 0, text: output }
+      yield { type: 'block-end', index: 0, block: { type: 'text', text: output } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    },
   }
   preview.cleanup(llm.registerAdapter(['preview'], previewAdapter))
   await defaultModel.saveSelection({ provider: 'preview', model: 'preview-model' })

@@ -4,19 +4,20 @@ import { REVIEW_STYLES } from './review-styles.js'
 export const STYLE_MARKER = 'dsh-auto-review-feedback'
 
 /**
- * Typography tokens shared by every review-feedback surface. The native DSH
- * theme publishes the conversation and code sizes on `body`, so following them
- * keeps this card in step with the user's font-size settings. Secondary and
- * code text never drop below the native secondary content tier; the review UI
- * has no separate, intentionally tiny type scale.
+ * Typography tokens shared by every review-feedback surface. The baseline
+ * matches DSH's original auto-review approval card: 13px body copy, 14px
+ * actions, and a 15px title. The conversation font-size setting nudges that
+ * baseline upward only gently (capped at 15px body copy) so a larger setting
+ * never turns the card into an oversized layout; secondary copy stays at the
+ * body size and code never falls below it. No tier drops under 13px.
  */
 const FONT_TOKENS = `
 .arf-root,
 .arf-review-surface {
-  --arf-font-size: var(--dsh-content-font-size, 14px);
-  --arf-font-size-secondary: var(--dsh-content-font-size-secondary, calc(var(--dsh-content-font-size, 14px) - 1px));
-  --arf-code-font-size: max(var(--dsh-code-font-size, 11px), var(--arf-font-size-secondary));
-  --arf-font-size-title: calc(var(--arf-font-size) + 3px);
+  --arf-font-size: clamp(13px, calc(var(--dsh-content-font-size, 14px) - 3px), 15px);
+  --arf-font-size-secondary: var(--arf-font-size);
+  --arf-code-font-size: max(var(--dsh-code-font-size, 11px), var(--arf-font-size));
+  --arf-font-size-title: calc(var(--arf-font-size) + 2px);
 }
 `
 
@@ -78,7 +79,7 @@ const LEGACY_STYLES = `
   padding: 12px 16px 0;
 }
 .arf-body:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: -2px; }
-.arf-title { flex: none; color: var(--dsw-alias-label-primary, #1d2129); font-size: calc(var(--arf-font-size) + 1px); font-weight: 500; line-height: 1.6; }
+.arf-title { flex: none; color: var(--dsw-alias-label-primary, #1d2129); font-size: var(--arf-font-size-title); font-weight: 500; line-height: 1.6; }
 .arf-meta { display: flex; flex: none; gap: 10px; flex-wrap: wrap; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: var(--arf-font-size-secondary); }
 .arf-tool { color: var(--dsw-alias-label-secondary, #4b5563); font-weight: 500; }
 .arf-detail { display: flex; flex-direction: column; flex: 0 1 auto; gap: 5px; min-height: 0; overflow: hidden; }
@@ -189,7 +190,7 @@ const LEGACY_STYLES = `
   border-radius: var(--dsw-radius-md, 12px);
   padding: 0 14px;
   font: inherit;
-  font-size: var(--arf-font-size);
+  font-size: calc(var(--arf-font-size) + 1px);
   line-height: 1.4;
   color: var(--dsw-alias-label-primary, #1d2129);
   background: transparent;
