@@ -3576,23 +3576,26 @@ function renderLinksTable(links) {
     else if (link.disabled_at) statusPill = '<span class="status-pill tone-revoked">已停用</span>';
     else if (link.instanceOnline) statusPill = '<span class="status-pill tone-online">在线</span>';
     else statusPill = '<span class="status-pill tone-offline">DSH 离线</span>';
-    const gen = Math.max(1, Math.round(num(link.generation, 1)));
+    const resetCount = Math.max(0, Math.round(num(link.generation, 1)) - 1);
+    const sessionId = String(link.session_id ?? '');
     return `
       <tr class="${disabled ? 'row-muted row-disabled' : ''}">
         <td data-label="会话 / 令牌">
           <div class="link-title-cell">
             <span class="link-mark">${icon('link', 14)}</span>
-            <div class="grow">
+            <div class="link-title-main">
               <strong title="${esc(title)}">${esc(title)}</strong>
-              <span>会话 ${esc(shortId(link.session_id, 12))}${disabled && link.disabled_at ? ` · 停用于 ${esc(fmtShort(link.disabled_at))}` : ''}</span>
+              <div class="link-session-line">
+                <code class="link-session-id" title="完整会话 ID">${esc(sessionId || '—')}</code>
+                ${sessionId ? `<button type="button" class="inline-icon-btn" data-copy="${esc(sessionId)}" aria-label="复制会话 ID" title="复制会话 ID">${icon('copy', 13)}</button>` : ''}
+              </div>
               <div class="token-line" data-token="${esc(token)}">
                 <code class="token-mono ${revealed ? 'is-revealed' : ''}" data-token-mono title="${revealed ? '当前显示完整访问令牌' : '访问令牌已脱敏'}">${esc(revealed ? token : maskToken(token))}</code>
-                <span class="generation-badge" title="当前链接的旋转代数">G${gen}</span>
                 <span class="token-actions">
-                  <button type="button" class="inline-icon-btn" data-action="toggle-token" data-token="${esc(token)}" aria-label="${revealed ? '隐藏访问令牌' : '显示完整访问令牌'}" aria-pressed="${revealed}" title="${revealed ? '隐藏令牌' : '显示令牌'}">${icon(revealed ? 'eyeOff' : 'eye', 14)}</button>
-                  <button type="button" class="inline-icon-btn" data-copy="${esc(token)}" aria-label="复制访问令牌" title="复制访问令牌">${icon('copy', 14)}</button>
-                  <button type="button" class="inline-icon-btn" data-copy="${esc(url)}" aria-label="复制完整会话链接" title="复制完整会话链接">${icon('external', 14)}</button>
-                  ${!disabled && safeUrl ? `<a class="inline-icon-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="在新窗口打开会话链接" title="在新窗口打开">${icon('arrowUpRight', 14)}</a>` : ''}
+                  <button type="button" class="inline-icon-btn" data-action="toggle-token" data-token="${esc(token)}" aria-label="${revealed ? '隐藏访问令牌' : '显示完整访问令牌'}" aria-pressed="${revealed}" title="${revealed ? '隐藏令牌' : '显示令牌'}">${icon(revealed ? 'eyeOff' : 'eye', 15)}</button>
+                  <button type="button" class="inline-icon-btn" data-copy="${esc(token)}" aria-label="复制访问令牌" title="复制访问令牌">${icon('copy', 15)}</button>
+                  <button type="button" class="inline-icon-btn" data-copy="${esc(url)}" aria-label="复制完整会话链接" title="复制完整会话链接">${icon('link', 15)}</button>
+                  ${!disabled && safeUrl ? `<a class="inline-icon-btn" href="${esc(safeUrl)}" target="_blank" rel="noopener noreferrer" aria-label="在新窗口打开会话链接" title="在新窗口打开">${icon('arrowUpRight', 15)}</a>` : ''}
                 </span>
               </div>
             </div>
@@ -3604,7 +3607,11 @@ function renderLinksTable(links) {
         <td data-label="最近访问">
           <div class="cell-stack">
             <span class="cell-strong">${relTag(link.last_access_at, '尚未访问')}</span>
-            <span class="cell-sub">${link.rotated_at ? `重置于 ${esc(fmtShort(link.rotated_at))}` : `创建于 ${esc(fmtShort(link.created_at))}`}</span>
+            <span class="cell-sub">${esc(disabled && link.disabled_at
+              ? `停用于 ${fmtShort(link.disabled_at)}`
+              : link.rotated_at
+                ? `重置于 ${fmtShort(link.rotated_at)}`
+                : `创建于 ${fmtShort(link.created_at)}`)}${resetCount ? ` · 已重置 ${resetCount} 次` : ''}</span>
           </div>
         </td>
         <td data-label="操作" class="cell-actions">
@@ -3696,7 +3703,7 @@ function renderLinks() {
         <div class="filter-chips" role="group" aria-label="按状态筛选会话链接">${filterButtons}</div>
       </div>
       <div id="linksTableHost">${renderLinksTable(getFilteredLinks())}</div>
-      ${links.length ? `<div class="instances-note">${icon('shield', 15)}<span>会话链接等同于访问凭证，任何获得链接的人都可以查看会话并提交回复。请仅通过可信渠道发送，并在怀疑泄露时立即重置。${disabledCount ? ` 当前有 ${disabledCount} 条已失效链接。` : ''}</span></div>` : ''}
+      ${links.length ? `<div class="instances-note">${icon('shield', 15)}<span>会话链接不是免登录凭证：打开链接仍需使用管理员通行密钥登录。请仅通过可信渠道发送，并在怀疑泄露时立即重置令牌。${disabledCount ? ` 当前有 ${disabledCount} 条已失效链接。` : ''}</span></div>` : ''}
     </section>`;
 }
 
