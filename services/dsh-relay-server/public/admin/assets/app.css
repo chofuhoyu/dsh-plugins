@@ -258,10 +258,7 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .directory-panel-copy p:last-child { margin: 6px 0 0; color: var(--ink-soft); font-size: 12px; line-height: 1.7; }
 .directory-panel-meta { display: flex; align-items: center; align-self: center; gap: 8px; }
 .directory-panel .remote-toolbar { display: none; }
-.directory-panel .remote-layout { background: transparent; }
-.directory-panel .remote-workspaces { padding: 19px 15px 21px 21px; }
-.directory-panel .remote-sessions-col { padding: 19px 22px 22px; }
-.directory-panel .remote-workspace { border-radius: 14px; padding: 11px 11px 11px 10px; }
+.directory-panel .directory-session-pane { padding: 19px 22px 22px; }
 .directory-panel .remote-session { border-radius: 14px; padding: 12px 13px; }
 .directory-panel .remote-session-copy strong { font-size: 13px; }
 .directory-panel .remote-session-copy span { font-size: 10.5px; }
@@ -269,10 +266,7 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .directory-panel > .empty-state { padding: 34px 22px; border-radius: 0; }
 
 .workspace-search { flex: 1 1 auto; width: 100%; max-width: none; min-width: 0; margin: 0 0 11px; }
-.remote-workspaces > .workspace-search { margin-bottom: 12px; }
-.remote-workspace-empty { display: grid; gap: 3px; text-align: left; }
-.remote-workspace-empty strong { color: var(--ink); font-size: 12px; }
-.remote-workspace-empty .link-btn { justify-self: start; margin-top: 4px; font-size: 11px; }
+.directory-session-pane > .workspace-search { margin-bottom: 12px; }
 
 /* --------------------------------------------------------------------------
    New session page: workspace, permission preset, and model selectors
@@ -392,8 +386,7 @@ html.keyboard-open body.session-active .topbar { display: none; }
   .section-note { display: none; }
   .directory-panel { border-radius: 19px; }
   .directory-panel-head { padding: 17px 16px 15px; }
-  .directory-panel .remote-workspaces { padding: 16px 14px; }
-  .directory-panel .remote-sessions-col { padding: 17px 15px 19px; }
+  .directory-panel .directory-session-pane { padding: 17px 15px 19px; }
   .sessions-summary { display: none; }
   .sessions-head .view-actions { width: 100%; }
   .new-session-head .view-actions { width: 100%; }

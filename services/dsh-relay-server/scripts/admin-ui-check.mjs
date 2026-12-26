@@ -326,7 +326,7 @@ try {
   assert.equal(app.store.countAdminPasskeys(), 1)
   assert.equal(app.store.getAdminAccount()?.username, initialAdminUsername)
   assert.equal(await evaluate('location.pathname'), '/', 'sign-in lands on the session directory')
-  await until(evaluate, "document.querySelector('.instance-card') && document.querySelector('.directory-panel .remote-workspace')", 'session-first home')
+  await until(evaluate, "document.querySelector('.instance-card') && document.querySelector('.directory-panel .remote-session')", 'session-first home')
   if (await evaluate(`!document.querySelector('.instance-card.is-active[data-id="${enrolled.instanceId}"]')`)) {
     await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled.instanceId}"]').click()`)
   }
@@ -342,26 +342,42 @@ try {
     ['ui-newest', 'ui-session', 'ui-loose', 'ui-older'],
   )
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /所有会话[\s\S]*最新在前/)
-  // Workspace search filters by name or path without rebuilding the whole view.
+  // The home directory is also a flat, newest-first session list across every
+  // workspace, with the workspace and path shown on each row.
+  assert.deepEqual(
+    await evaluate("[...document.querySelectorAll('.directory-panel [data-action=\"open-remote-session\"]')].map((item) => item.dataset.sessionId)"),
+    ['ui-newest', 'ui-session', 'ui-loose', 'ui-older'],
+  )
+  assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /全部会话[\s\S]*按活跃时间从新到旧/)
+  assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /\/work\/second/)
+  // Session search filters by title, workspace, path, or session ID without
+  // rebuilding the whole view.
   await evaluate(`(() => {
-    const input = document.querySelector('#workspaceSearch');
+    const input = document.querySelector('#sessionSearch');
     input.value = '第二工作区';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`)
-  await until(evaluate, "document.querySelectorAll('#remoteWorkspaceList .remote-workspace').length === 1 && document.querySelector('#remoteWorkspaceList')?.innerText.includes('第二工作区')", 'workspace search filters the home list')
-  assert.match(await evaluate("document.querySelector('#remoteSessionsCol').innerText"), /最新会话/)
-  await screenshot('desktop-workspace-search.png')
+  await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 1 && document.querySelector('#directorySessionList')?.innerText.includes('最新会话')", 'session search filters the home list')
+  assert.equal(await evaluate("document.querySelector('#directorySessionCount').textContent"), '1/4')
+  await screenshot('desktop-session-search.png')
   await evaluate(`(() => {
-    const input = document.querySelector('#workspaceSearch');
-    input.value = 'no-such-workspace';
+    const input = document.querySelector('#sessionSearch');
+    input.value = 'no-such-session';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`)
-  await until(evaluate, "document.querySelector('#remoteWorkspaceList')?.innerText.includes('没有匹配的工作区')", 'workspace search empty state')
-  await evaluate("document.querySelector('#remoteWorkspaceList [data-action=\"clear-workspace-search\"]').click()")
-  await until(evaluate, "document.querySelectorAll('#remoteWorkspaceList .remote-workspace').length === 2 && document.querySelector('#remoteWorkspaceList')?.innerText.includes('UI 工作区')", 'workspace search cleared')
+  await until(evaluate, "document.querySelector('#directorySessionList')?.innerText.includes('没有匹配的会话')", 'session search empty state')
+  await evaluate("document.querySelector('#directorySessionList [data-action=\"clear-session-search\"]').click()")
+  await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 4 && document.querySelector('#directorySessionList')?.innerText.includes('UI 工作区')", 'session search cleared')
+  assert.equal(await evaluate("document.querySelector('#directorySessionCount').textContent"), '4')
   assert.equal(await evaluate("document.querySelector('#viewRoot').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#sessionView').hidden"), true)
   await screenshot('desktop-home.png')
+  // Clicking a row in the home list enters the session directly, without
+  // selecting a workspace first.
+  await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').click()")
+  await until(evaluate, "location.pathname.startsWith('/s/') && document.querySelector('#sessionTitle')?.textContent === 'UI 会话'", 'home list opens the session directly')
+  await evaluate("document.querySelector('a.side-sessions-title').click()")
+  await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'session home returns from direct open')
 
   // Admin passkeys can be renamed through the settings UI; the existing
   // rename API validates the name and the row updates in place.
@@ -421,7 +437,7 @@ try {
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card.is-active')", 'session home after keys')
   assert.equal(await evaluate('window.__spaMarker'), 'stay')
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 工作区/)
-  assert.match(await evaluate("document.querySelector('.remote-session').innerText"), /UI 会话/)
+  assert.match(await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').innerText"), /UI 会话/)
   // Switching the online instance updates both the home directory and the
   // persistent sidebar without leaving the document.
   await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled2.instanceId}"]').click()`)

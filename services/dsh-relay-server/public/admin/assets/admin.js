@@ -6,7 +6,7 @@
 import { initTheme, renderThemeSettings } from '/relay/assets/theme.js';
 
 const VIEW_META = {
-  sessions: { title: '会话', kicker: 'SESSIONS', desc: '选择一台在线的 DSH 实例，进入工作区继续已有会话，或新建一个会话。' },
+  sessions: { title: '会话', kicker: 'SESSIONS', desc: '选择一台在线的 DSH 实例，按活跃时间直接打开所有工作区的会话，或新建一个会话。' },
   newSession: { title: '新建会话', kicker: 'NEW SESSION', desc: '选择工作区、审查模式和模型，创建一个不携带当前上下文的新会话。' },
   instances: { title: '实例', kicker: 'INSTANCES', desc: '查看每台已接入的 DSH 实例、插件版本和连接状态。重命名只影响这里显示的名称。' },
   keys: { title: '连接密钥', kicker: 'ENROLLMENT KEYS', desc: '生成一次性连接密钥，让新的 DSH 实例安全接入中继。密钥明文只在创建时显示一次。' },
@@ -132,7 +132,7 @@ const state = {
   passkeys: null,
   username: '',
   role: '',
-  directory: { instanceId: '', workspaceId: '', workspaceQuery: '', catalog: null, loading: false, error: '', busySessionId: '', loadedOnce: false },
+  directory: { instanceId: '', workspaceId: '', sessionQuery: '', catalog: null, loading: false, error: '', busySessionId: '', loadedOnce: false },
   creation: {
     instanceId: '', workspaceQuery: '', permissionPreset: '', modelKey: '', modelQuery: '',
     reasoningEffort: '', submitting: false, error: '',
@@ -1461,14 +1461,14 @@ async function handleRoute({ initial = false } = {}) {
     if (wantedInstance && wantedInstance !== state.directory.instanceId) {
       state.directory.instanceId = wantedInstance;
       state.directory.workspaceId = '';
-      state.directory.workspaceQuery = '';
+      state.directory.sessionQuery = '';
       state.directory.catalog = null;
       state.directory.error = '';
       state.creation.instanceId = '';
     }
     if (wantedWorkspace) {
       state.directory.workspaceId = wantedWorkspace;
-      state.directory.workspaceQuery = '';
+      state.directory.sessionQuery = '';
     }
   }
   if (!initial && route.name === state.currentView) {
@@ -1513,7 +1513,7 @@ function handleSessionInfo(event) {
   if (state.activeSession.instanceId && state.activeSession.instanceId !== state.directory.instanceId) {
     state.directory.instanceId = state.activeSession.instanceId;
     state.directory.workspaceId = '';
-    state.directory.workspaceQuery = '';
+    state.directory.sessionQuery = '';
     state.directory.catalog = null;
     state.directory.error = '';
     renderDirectorySurfaces();
@@ -1606,6 +1606,12 @@ function directorySessionMeta(session) {
   return bits.join(' · ') || '已有会话';
 }
 
+function directorySessionStatus(session) {
+  if (session?.running) return '运行中';
+  if (session?.blank) return '新会话';
+  return '';
+}
+
 function searchTokens(query) {
   return String(query ?? '').normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean);
 }
@@ -1636,6 +1642,7 @@ function flattenDirectorySessions(catalog) {
         ...session,
         workspaceId: String(workspace?.id || ''),
         workspaceTitle: directoryWorkspaceTitle(workspace),
+        workspacePath: String(workspace?.path || ''),
       });
     }
   }
@@ -1643,7 +1650,7 @@ function flattenDirectorySessions(catalog) {
     const sessionId = String(session?.sessionId || '');
     if (!sessionId || seen.has(sessionId)) continue;
     seen.add(sessionId);
-    sessions.push({ ...session, workspaceId: '', workspaceTitle: '' });
+    sessions.push({ ...session, workspaceId: '', workspaceTitle: '', workspacePath: '' });
   }
   sessions.sort((left, right) => {
     const delta = (Number(right.updatedAt) || 0) - (Number(left.updatedAt) || 0);
@@ -1653,12 +1660,26 @@ function flattenDirectorySessions(catalog) {
   return sessions;
 }
 
-function renderWorkspaceSearchField({ id, value, placeholder, clearAction }) {
+function sessionMatchesQuery(session, query) {
+  const text = [
+    directorySessionTitle(session),
+    session?.workspaceTitle || '',
+    session?.workspacePath || '',
+    session?.sessionId || '',
+  ].join('\n');
+  return matchesSearchText(text, searchTokens(query));
+}
+
+function filterDirectorySessions(sessions, query) {
+  return sessions.filter((session) => sessionMatchesQuery(session, query));
+}
+
+function renderWorkspaceSearchField({ id, value, placeholder, clearAction, label = '搜索工作区' }) {
   return `<div class="search-box workspace-search">
     ${icon('search', 15)}
-    <label class="sr-only" for="${esc(id)}">搜索工作区</label>
+    <label class="sr-only" for="${esc(id)}">${esc(label)}</label>
     <input class="input" id="${esc(id)}" type="search" value="${esc(value || '')}" placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false">
-    <button type="button" class="search-clear" id="${esc(id)}Clear" data-action="${esc(clearAction)}" aria-label="清除工作区搜索" title="清除搜索" ${String(value || '').trim() ? '' : 'hidden'}>${icon('x', 14)}</button>
+    <button type="button" class="search-clear" id="${esc(id)}Clear" data-action="${esc(clearAction)}" aria-label="清除搜索" title="清除搜索" ${String(value || '').trim() ? '' : 'hidden'}>${icon('x', 14)}</button>
   </div>`;
 }
 
@@ -1682,117 +1703,84 @@ function renderDirectoryInstanceCard(instance) {
   </button>`;
 }
 
-function renderRemoteWorkspaceButton(workspace, active) {
-  const count = asArray(workspace.sessions).length;
-  return `<button type="button" class="remote-workspace ${active ? 'is-active' : ''}" data-action="select-remote-workspace" data-id="${esc(workspace.id)}" aria-pressed="${active ? 'true' : 'false'}">
-    <span class="remote-workspace-icon">${icon('folder', 17)}</span>
-    <span class="remote-workspace-copy">
-      <strong>${esc(directoryWorkspaceTitle(workspace))}</strong>
-      <span class="remote-workspace-path" title="${esc(workspace.path || '')}">${esc(workspace.path || '')}</span>
-      <span class="remote-workspace-count">${count} 个会话</span>
-    </span>
-  </button>`;
-}
-
 function renderRemoteSessionButton(session, instanceId = state.directory.instanceId) {
   const title = directorySessionTitle(session);
-  return `<button type="button" class="remote-session" data-action="open-remote-session" data-instance-id="${esc(instanceId)}" data-session-id="${esc(session.sessionId)}" data-title="${esc(title)}">
+  const busy = state.directory.busySessionId === `${instanceId}:${session.sessionId}`;
+  const workspaceTitle = session.workspaceTitle || '未归入工作区';
+  const workspacePath = String(session.workspacePath || '');
+  const status = directorySessionStatus(session);
+  const activity = busy ? '正在进入…' : [status, `会话 ${shortId(session.sessionId, 14)}`].filter(Boolean).join(' · ');
+  return `<button type="button" class="remote-session session-row" data-action="open-remote-session" data-instance-id="${esc(instanceId)}" data-session-id="${esc(session.sessionId)}" data-title="${esc(title)}" ${busy ? 'disabled' : ''}>
     <span class="remote-session-dot ${session.running ? 'is-running' : ''}" aria-hidden="true"></span>
     <span class="remote-session-copy">
       <strong>${esc(title)}</strong>
-      <span>${esc(directorySessionMeta(session))}</span>
+      <span class="session-row-workspace" title="${esc(workspacePath ? `${workspaceTitle} · ${workspacePath}` : workspaceTitle)}">${icon('folder', 12)}<span>${esc(workspaceTitle)}</span>${workspacePath ? `<span class="session-row-path">${esc(workspacePath)}</span>` : ''}</span>
+      <span class="session-row-activity">${esc(activity)}</span>
     </span>
+    <span class="session-row-time">${relTag(session.updatedAt)}</span>
     ${icon('chevronRight', 17)}
   </button>`;
 }
 
 function renderDirectoryLoading(label = '') {
-  return `<div class="empty-state directory-state" aria-busy="true"><span class="spinner" aria-hidden="true"></span><h3>正在读取${label ? `「${esc(label)}」的` : ''}工作区…</h3><p>工作区与会话目录由在线的 DSH 实例实时提供。</p></div>`;
+  return `<div class="empty-state directory-state" aria-busy="true"><span class="spinner" aria-hidden="true"></span><h3>正在读取${label ? `「${esc(label)}」的` : ''}会话目录…</h3><p>工作区与会话目录由在线的 DSH 实例实时提供。</p></div>`;
 }
 
-function renderRemoteSessionsColumn(workspace, otherSessions, selectedInstance, query = '') {
-  const sessionButtons = workspace ? asArray(workspace.sessions).map((item) => renderRemoteSessionButton(item)).join('') : '';
-  if (!workspace) {
-    const searching = searchTokens(query).length > 0;
-    return `<div class="empty-state"><span class="empty-icon">${icon(searching ? 'search' : 'folder', 24)}</span><h3>${searching ? '没有匹配的工作区' : '选择左侧工作区'}</h3><p>${searching ? '试试工作区名称或路径的其他关键词，或清除搜索查看全部工作区。' : '选中后可以查看该工作区里的会话，或新建一个会话。'}</p>${searching ? '<button type="button" class="btn btn-soft btn-sm" data-action="clear-workspace-search">清除搜索</button>' : ''}</div>`;
+function renderDirectorySessionList(sessions, query) {
+  const filtered = filterDirectorySessions(sessions, query);
+  if (filtered.length) return filtered.map((session) => renderRemoteSessionButton(session)).join('');
+  if (sessions.length) {
+    return `<div class="remote-empty session-empty"><strong>没有匹配的会话</strong><span>试试会话标题、工作区名称、路径或会话 ID 的其他关键词。</span><button type="button" class="link-btn" data-action="clear-session-search">清除搜索</button></div>`;
   }
-  return `<div class="remote-session-head">
-      <div class="remote-session-head-copy">
-        <p class="remote-kicker">当前工作区</p>
-        <h2>${esc(directoryWorkspaceTitle(workspace))}</h2>
-        <p class="remote-workspace-path" title="${esc(workspace.path || '')}">${esc(workspace.path || '')}</p>
-      </div>
-      <button type="button" class="btn btn-primary remote-create-btn" data-action="new-remote-session" data-instance-id="${esc(selectedInstance.id)}" data-workspace-id="${esc(workspace.id)}">${icon('messagePlus', 16)}<span>新建会话</span></button>
-    </div>
-    <div class="remote-session-list">
-      ${sessionButtons || `<div class="remote-session-empty"><strong>这个工作区还没有会话</strong><span>点击「新建会话」选择审查模式与模型，创建一个不带当前上下文的新对话。</span></div>`}
-    </div>
-    ${otherSessions.length ? `<div class="remote-other">
-      <div class="remote-section-head"><div><p class="remote-kicker">未归入工作区</p><h2>其他会话</h2></div><span class="remote-count-pill">${otherSessions.length}</span></div>
-      <div class="remote-session-list">${otherSessions.map((item) => renderRemoteSessionButton(item)).join('')}</div>
-    </div>` : ''}`;
+  return `<div class="remote-session-empty"><strong>这个实例还没有会话</strong><span>点击「新建会话」选择工作区、审查模式与模型，创建第一个会话。</span></div>`;
 }
 
 function renderDirectoryBody(selectedInstance) {
   const dir = state.directory;
   const catalog = dir.catalog;
-  const workspaces = asArray(catalog?.workspaces);
-  const otherSessions = asArray(catalog?.otherSessions);
   if (!selectedInstance.online) {
-    return `<div class="empty-state"><span class="empty-icon">${icon('wifiOff', 24)}</span><h3>${esc(labelOfInstance(selectedInstance))} 当前离线</h3><p>离线时无法读取实时的<strong>工作区与会话列表</strong>。已缓存的会话历史仍可从会话链接查看；实例重新上线后这里会自动恢复。</p><button type="button" class="btn btn-primary btn-sm" data-action="refresh-remote">${icon('refresh', 15)}<span>重新检查</span></button></div>`;
+    return `<div class="empty-state"><span class="empty-icon">${icon('wifiOff', 24)}</span><h3>${esc(labelOfInstance(selectedInstance))} 当前离线</h3><p>离线时无法读取实时的<strong>会话目录</strong>。已缓存的会话历史仍可从会话链接查看；实例重新上线后这里会自动恢复。</p><button type="button" class="btn btn-primary btn-sm" data-action="refresh-remote">${icon('refresh', 15)}<span>重新检查</span></button></div>`;
   }
   if (dir.error && !catalog) {
-    return `<div class="empty-state"><span class="empty-icon orange">${icon('alert', 24)}</span><h3>无法读取工作区</h3><p>${esc(dir.error)}</p><button type="button" class="btn btn-primary btn-sm" data-action="refresh-remote">${icon('refresh', 15)}<span>重试</span></button></div>`;
+    return `<div class="empty-state"><span class="empty-icon orange">${icon('alert', 24)}</span><h3>无法读取会话目录</h3><p>${esc(dir.error)}</p><button type="button" class="btn btn-primary btn-sm" data-action="refresh-remote">${icon('refresh', 15)}<span>重试</span></button></div>`;
   }
   if (!catalog) return renderDirectoryLoading(labelOfInstance(selectedInstance));
-  const query = String(dir.workspaceQuery || '');
+  const sessions = flattenDirectorySessions(catalog);
+  const query = String(dir.sessionQuery || '');
   const searching = searchTokens(query).length > 0;
-  const filteredWorkspaces = workspaces.filter((item) => workspaceMatchesQuery(item, query));
-  const workspace = filteredWorkspaces.find((item) => item.id === dir.workspaceId) || filteredWorkspaces[0] || null;
-  const workspaceButtons = filteredWorkspaces.map((item) => renderRemoteWorkspaceButton(item, workspace?.id === item.id)).join('');
-  const workspaceEmpty = searching
-    ? `<div class="remote-empty remote-workspace-empty"><strong>没有匹配的工作区</strong><span>试试名称或路径的其他关键词。</span><button type="button" class="link-btn" data-action="clear-workspace-search">清除搜索</button></div>`
-    : `<p class="remote-empty">这个实例还没有登记的工作区。<br>在 DSH 中添加并打开一个工作区后，再回到这里刷新。</p>`;
-  return `<div class="remote-layout">
-    <aside class="remote-workspaces" aria-label="工作区">
-      <div class="remote-section-head">
-        <div><p class="remote-kicker">工作区</p><h2>选择工作区</h2></div>
-        <span class="remote-count-pill" id="remoteWorkspaceCount">${searching ? `${filteredWorkspaces.length}/${workspaces.length}` : workspaces.length}</span>
+  const filtered = filterDirectorySessions(sessions, query);
+  const count = searching ? `${filtered.length}/${sessions.length}` : String(sessions.length);
+  return `<div class="directory-session-pane">
+    <div class="remote-session-head">
+      <div class="remote-session-head-copy">
+        <p class="remote-kicker">所有工作区</p>
+        <div class="session-heading"><h2>全部会话</h2><span class="remote-count-pill" id="directorySessionCount">${esc(count)}</span></div>
+        <p class="session-sort-note">按活跃时间从新到旧排列，点击会话直接进入。</p>
       </div>
-      ${workspaces.length ? renderWorkspaceSearchField({
-        id: 'workspaceSearch', value: query, placeholder: '搜索工作区名称或路径', clearAction: 'clear-workspace-search',
-      }) : ''}
-      <div class="remote-workspace-list" id="remoteWorkspaceList">
-        ${workspaceButtons || workspaceEmpty}
-      </div>
-    </aside>
-    <div class="remote-sessions-col" id="remoteSessionsCol">
-      ${renderRemoteSessionsColumn(workspace, otherSessions, selectedInstance, query)}
+      <button type="button" class="btn btn-primary remote-create-btn" data-action="new-remote-session" data-instance-id="${esc(selectedInstance.id)}">${icon('messagePlus', 16)}<span>新建会话</span></button>
+    </div>
+    ${sessions.length ? renderWorkspaceSearchField({
+      id: 'sessionSearch', value: query, placeholder: '搜索会话标题、工作区或路径', clearAction: 'clear-session-search', label: '搜索会话',
+    }) : ''}
+    <div class="remote-session-list" id="directorySessionList">
+      ${renderDirectorySessionList(sessions, query)}
     </div>
   </div>`;
 }
 
-function updateRemoteWorkspaceBrowser() {
+function updateDirectorySessionList() {
   const dir = state.directory;
-  const selectedInstance = activeDirectoryInstances().find((item) => item.id === dir.instanceId);
-  const list = $('#remoteWorkspaceList');
-  if (!selectedInstance || !dir.catalog || !list) return;
-  const workspaces = asArray(dir.catalog.workspaces);
-  const query = String(dir.workspaceQuery || '');
+  if (!dir.catalog) return;
+  const sessions = flattenDirectorySessions(dir.catalog);
+  const query = String(dir.sessionQuery || '');
   const searching = searchTokens(query).length > 0;
-  const filteredWorkspaces = workspaces.filter((item) => workspaceMatchesQuery(item, query));
-  const workspace = filteredWorkspaces.find((item) => item.id === dir.workspaceId) || filteredWorkspaces[0] || null;
-  list.innerHTML = filteredWorkspaces.length
-    ? filteredWorkspaces.map((item) => renderRemoteWorkspaceButton(item, workspace?.id === item.id)).join('')
-    : (searching
-      ? `<div class="remote-empty remote-workspace-empty"><strong>没有匹配的工作区</strong><span>试试名称或路径的其他关键词。</span><button type="button" class="link-btn" data-action="clear-workspace-search">清除搜索</button></div>`
-      : `<p class="remote-empty">这个实例还没有登记的工作区。<br>在 DSH 中添加并打开一个工作区后，再回到这里刷新。</p>`);
-  const count = $('#remoteWorkspaceCount');
-  if (count) count.textContent = String(searching ? `${filteredWorkspaces.length}/${workspaces.length}` : workspaces.length);
-  const clear = $('#workspaceSearchClear');
+  const filtered = filterDirectorySessions(sessions, query);
+  const list = $('#directorySessionList');
+  if (list) list.innerHTML = renderDirectorySessionList(sessions, query);
+  const count = $('#directorySessionCount');
+  if (count) count.textContent = searching ? `${filtered.length}/${sessions.length}` : String(sessions.length);
+  const clear = $('#sessionSearchClear');
   if (clear) clear.hidden = !searching;
-  const column = $('#remoteSessionsCol');
-  if (column) column.innerHTML = renderRemoteSessionsColumn(workspace, asArray(dir.catalog.otherSessions), selectedInstance, query);
 }
 
 function createPermissionChoices(catalog) {
@@ -2325,7 +2313,7 @@ function renderSessions() {
   const picker = `<section class="instance-picker" aria-labelledby="instancePickerTitle">
     <div class="section-line">
       <div class="section-heading"><p class="section-kicker">在线实例</p><h2 id="instancePickerTitle">选择在线实例</h2></div>
-      <span class="section-note">只有在线实例可以读取工作区与新建会话</span>
+      <span class="section-note">只有在线实例可以读取会话目录与新建会话</span>
     </div>
     ${online.length
       ? `<div class="instance-cards">${online.map(renderDirectoryInstanceCard).join('')}</div>`
@@ -2338,9 +2326,9 @@ function renderSessions() {
     directory = `<section class="directory-panel" aria-labelledby="directoryPanelTitle">
       <header class="directory-panel-head">
         <div class="directory-panel-copy">
-          <p class="section-kicker">工作区与会话</p>
+          <p class="section-kicker">实例会话</p>
           <h2 id="directoryPanelTitle">${esc(labelOfInstance(selected))}</h2>
-          <p>选择工作区，继续已有会话或新建会话。</p>
+          <p>按活跃时间浏览这个实例在所有工作区的会话，点击会话直接进入。</p>
         </div>
         <div class="directory-panel-meta"><span class="remote-presence is-online"><i aria-hidden="true"></i>在线 · 实时目录</span></div>
       </header>
@@ -2350,7 +2338,7 @@ function renderSessions() {
     directory = `<section class="directory-panel" aria-labelledby="directoryPanelTitle">
       <header class="directory-panel-head">
         <div class="directory-panel-copy">
-          <p class="section-kicker">工作区与会话</p>
+          <p class="section-kicker">实例会话</p>
           <h2 id="directoryPanelTitle">${esc(labelOfInstance(selected))}</h2>
         </div>
         <div class="directory-panel-meta"><span class="remote-presence"><i aria-hidden="true"></i>离线</span></div>
@@ -2389,12 +2377,12 @@ async function loadDirectory({ render = true } = {}) {
         || null;
       state.directory.instanceId = chosen?.id || '';
       state.directory.workspaceId = '';
-      state.directory.workspaceQuery = '';
+      state.directory.sessionQuery = '';
       state.directory.catalog = null;
     }
     if (!chosen || !chosen.online) {
       state.directory.catalog = null;
-      if (chosen) state.directory.error = '这个实例当前离线，暂时无法读取工作区与会话。重新上线后这里会自动恢复。';
+      if (chosen) state.directory.error = '这个实例当前离线，暂时无法读取会话目录。重新上线后这里会自动恢复。';
     } else {
       try {
         const catalog = await api(`/admin/api/remote/catalog?instanceId=${encodeURIComponent(chosen.id)}`);
@@ -2443,19 +2431,13 @@ async function selectDirectoryInstance(value) {
   if (!instance) return;
   state.directory.instanceId = value;
   state.directory.workspaceId = '';
-  state.directory.workspaceQuery = '';
+  state.directory.sessionQuery = '';
   state.directory.catalog = null;
   state.directory.error = '';
   if ((state.currentView === 'sessions' && location.pathname === '/') || (state.currentView === 'newSession' && location.pathname === '/new')) {
     history.replaceState(null, '', `${state.currentView === 'newSession' ? '/new' : '/'}?instance=${encodeURIComponent(value)}`);
   }
   await loadDirectory();
-}
-
-async function selectRemoteWorkspaceFlow(value) {
-  if (!value) return;
-  state.directory.workspaceId = value;
-  renderCurrentView();
 }
 
 async function openRemoteSessionFlow(btn) {
@@ -4681,9 +4663,6 @@ async function onDelegatedClick(event) {
       }
       await openRemoteSessionFlow(actionEl);
       break;
-    case 'select-remote-workspace':
-      await selectRemoteWorkspaceFlow(actionEl.dataset.id || '');
-      break;
     case 'open-remote-session':
       await openRemoteSessionFlow(actionEl);
       break;
@@ -4691,11 +4670,11 @@ async function onDelegatedClick(event) {
     case 'create-remote-session':
       await newRemoteSessionFlow(actionEl);
       break;
-    case 'clear-workspace-search': {
-      state.directory.workspaceQuery = '';
-      const input = $('#workspaceSearch');
+    case 'clear-session-search': {
+      state.directory.sessionQuery = '';
+      const input = $('#sessionSearch');
       if (input) { input.value = ''; input.focus(); }
-      updateRemoteWorkspaceBrowser();
+      updateDirectorySessionList();
       break;
     }
     case 'clear-create-workspace-search': {
@@ -4774,9 +4753,9 @@ function onDelegatedInput(event) {
     }, 340);
     return;
   }
-  if (target.id === 'workspaceSearch') {
-    state.directory.workspaceQuery = target.value;
-    updateRemoteWorkspaceBrowser();
+  if (target.id === 'sessionSearch') {
+    state.directory.sessionQuery = target.value;
+    updateDirectorySessionList();
     return;
   }
   if (target.id === 'createWorkspaceSearch') {
