@@ -12,34 +12,48 @@ import { createServer } from 'node:net'
 
 const listeners = (globalThis.__dshPreviewBarkListeners ??= new Map())
 
-function close(server) {
-  return new Promise((resolve) => {
-    server.close(() => resolve())
-  })
+/**
+ * Stop a fake endpoint without waiting on half-closed TLS sockets.
+ *
+ * A client that gives up during the handshake can leave its socket open, and
+ * net.Server#close only calls back once every connection has ended. Awaiting
+ * that callback would block the next activation forever.
+ */
+function release(entry) {
+  for (const socket of entry.sockets) socket.destroy()
+  entry.sockets.clear()
+  if (entry.server.listening) entry.server.close()
 }
 
 async function listen() {
-  const server = createServer((socket) => { socket.end() })
+  const sockets = new Set()
+  const server = createServer((socket) => {
+    sockets.add(socket)
+    socket.once('close', () => sockets.delete(socket))
+    socket.end()
+  })
   await new Promise((resolve, reject) => {
     server.once('error', reject)
     server.listen(0, '127.0.0.1', resolve)
   })
-  return server
+  return { server, sockets }
 }
 
 export async function prepare(context) {
-  const previous = listeners.get(context.scenarioDir)
-  if (previous !== undefined) {
-    listeners.delete(context.scenarioDir)
-    await close(previous)
+  // The runner activates one scenario at a time. Release every previous fake
+  // endpoint so reactivating this scenario cannot strand it on a dead socket.
+  for (const [key, entry] of listeners) {
+    listeners.delete(key)
+    release(entry)
   }
-  const server = await listen()
+  const entry = await listen()
+  listeners.set(context.scenarioDir, entry)
+  const { server } = entry
   const { port } = server.address()
-  listeners.set(context.scenarioDir, server)
   const patch = context.manifest.patch ?? []
-  for (const entry of patch) {
-    if (entry?.id === 'notify-bark' && entry.config !== null && typeof entry.config === 'object') {
-      entry.config.server = `https://127.0.0.1:${port}`
+  for (const item of patch) {
+    if (item?.id === 'notify-bark' && item.config !== null && typeof item.config === 'object') {
+      item.config.server = `https://127.0.0.1:${port}`
     }
   }
   context.log(`fake Bark endpoint: https://127.0.0.1:${port}`)
