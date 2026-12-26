@@ -49,7 +49,8 @@ npm 开发方式。本仓库不引入 npm/pnpm workspace。插件目录随仓库
 
 `services/dsh-relay-server` 同样是独立的 npm 包，保留自己的 `package.json`、
 `package-lock.json`、测试、预览和 Dockerfile。它不是市场插件，不进入 `index.json`；生产镜像以
-该目录为构建上下文，只包含服务自身的运行时文件。它不依赖 `plugins/` 或仓库根目录的运行时代码。
+该目录为构建上下文，只包含服务自身的运行时文件。它的生产运行时不依赖 `plugins/` 或仓库根目录
+的运行时代码；开发预览只共享 `scripts/preview/control/` 的控制页前端。
 
 ## 开发
 
@@ -98,8 +99,9 @@ git push
 
 ## 预览
 
-每个插件的分支专属预览由隔离的 mock DSH 提供。共享 runner、控制页和只在预览 profile 安装的
-`dsh-preview-kit` 位于 `scripts/preview/`；场景在插件目录里：
+每个插件的分支专属预览由隔离的 mock DSH 提供。共享 runner、控制页前端和只在预览 profile 安装的
+`dsh-preview-kit` 位于 `scripts/preview/`；控制页前端在 `scripts/preview/control/`，中继预览也
+使用同一套前端。场景在插件目录里：
 
 ```text
 plugins/<name>/preview/scenarios/<id>/
@@ -122,6 +124,12 @@ npm run preview -- dsh-notify --scenario approval-notify
 在控制页上切换场景会就地更新，不刷新整个页面，也不重置滚动位置；`?scenario=<id>` 仍然是可直接
 打开并激活的场景链接。场景的标题、说明、预期、步骤和 `patch` 标注为来自当前分支的
 `scenario.json`，插件名与版本标注为来自 `package.json`；场景详情默认折叠，只有当前场景自动展开。
+
+控制页的 HTML、样式、浏览器端无刷新切换与 `/__preview` 的 GET/POST 控制端点处理只有一份实现，
+位于 `scripts/preview/control/`。插件的 preview runner 与中继服务的 preview 网关各自只提供
+controller 和视图适配；修改控制页行为会同时作用于两套预览，不得在其中一边复制或分叉控制页。
+中继预览从 `services/dsh-relay-server/preview/` 引用共享前端，因此只在 monorepo 检出里运行，
+不进入服务生产镜像。
 
 场景入口：
 
@@ -177,8 +185,8 @@ npm run preview:test
 npm run preview -- --scenario pending-review
 ```
 
-它使用自己的 fake DSH 和隔离数据库，规则见
-[`services/dsh-relay-server/AGENTS.md`](services/dsh-relay-server/AGENTS.md)。根目录的
+它使用自己的 fake DSH 和隔离数据库，控制页与插件预览共享 `scripts/preview/control/` 的同一套
+前端，规则见 [`services/dsh-relay-server/AGENTS.md`](services/dsh-relay-server/AGENTS.md)。根目录的
 `npm run preview` 只用于插件，不接受中继服务。
 
 ## 发布插件

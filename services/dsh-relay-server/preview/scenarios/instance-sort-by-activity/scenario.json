@@ -1,0 +1,13 @@
+{
+  "id": "instance-sort-by-activity",
+  "title": "会话页：实例按最新会话排序",
+  "description": "两个 DSH 实例同时在线：先接入的实例拥有最新的会话，后接入的实例会话更早。真实 relay server 的侧栏实例下拉和主区域的在线实例卡片都按各自最新会话时间排序，并默认选中拥有最新会话的实例。",
+  "expect": "侧栏实例下拉和「DSH 实例」卡片都把「MacBook Air M4」排在第一位并默认选中，主区域显示它的最新会话；「Lab Windows 11」虽然接入更晚，但因为最新会话更早而排在后面。",
+  "steps": [
+    "点击下面的「打开会话首页」",
+    "确认侧栏实例下拉显示「MacBook Air M4」，并且它是当前选中的实例",
+    "确认「DSH 实例」卡片从左到右依次是「MacBook Air M4」「Lab Windows 11」，且「MacBook Air M4」标记为已进入",
+    "确认下方会话目录显示「MacBook Air M4」的最新会话",
+    "切换到「Lab Windows 11」再刷新页面，确认用户手动选择的实例保持不变；打开新的无参数会话首页时仍默认选中「MacBook Air M4」"
+  ]
+}

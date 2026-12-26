@@ -3062,6 +3062,20 @@ function syncComposerNotice() {
   el.innerHTML = `${icon(iconName, 15)}<span>${esc(notice.text)}</span>${actionHtml}${notice.dismiss ? `<button type="button" class="notice-close" data-action="dismiss-composer-error" aria-label="关闭提示" title="关闭提示">${icon('x', 13)}</button>` : ''}`;
 }
 
+function animateStatusPillChange(pill, label, previousWidth) {
+  if (prefersReducedMotion()) return;
+  label.animate(
+    [{ opacity: 0.3 }, { opacity: 1 }],
+    { duration: 200, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  );
+  const nextWidth = pill.getBoundingClientRect().width;
+  if (previousWidth <= 0 || nextWidth <= 0 || Math.abs(nextWidth - previousWidth) < 0.5) return;
+  pill.animate(
+    [{ width: `${previousWidth}px` }, { width: `${nextWidth}px` }],
+    { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+  );
+}
+
 function updateConnectivityUI() {
   const app = $('#sessionApp');
   const pill = $('#statusPill');
@@ -3085,7 +3099,11 @@ function updateConnectivityUI() {
   else if (state.viewLoaded) { pillState = 'connecting'; pillLabel = '本地缓存'; }
   pill.dataset.state = pillState;
   pill.setAttribute('aria-label', `会话状态：${pillLabel}`);
-  statusText.textContent = pillLabel;
+  if (statusText.textContent !== pillLabel) {
+    const previousWidth = pill.getBoundingClientRect().width;
+    statusText.textContent = pillLabel;
+    animateStatusPillChange(pill, statusText, previousWidth);
+  }
 
   const disconnecting = !state.locked && state.wsState !== 'open' && (state.everOpened || state.reconnectAttempt > 0);
   const syncing = !state.locked && state.wsState === 'open' && state.awaitingSync && (state.hadDisconnect || state.viewLoaded);

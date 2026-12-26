@@ -634,6 +634,8 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
   // The passkey-protected remote controls list workspaces and sessions and can create a blank session.
   res = await api(`/admin/api/remote/catalog?instanceId=${enrolled.instanceId}`)
   assert.equal(res.status, 401)
+  res = await api('/admin/api/remote/activity')
+  assert.equal(res.status, 401)
   const remoteCatalog = await adminGet(`/admin/api/remote/catalog?instanceId=${enrolled.instanceId}`)
   assert.equal(remoteCatalog.instanceId, enrolled.instanceId)
   assert.equal(remoteCatalog.workspaces.length, 2)
@@ -642,6 +644,8 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
   assert.equal(remoteCatalog.workspaces[0].sessions[0].title, '测试会话')
   assert.equal(remoteCatalog.workspaces[0].sessions[0].running, true)
   assert.equal(remoteCatalog.workspaces[1].sessions.length, 0)
+  const remoteActivity = await adminGet('/admin/api/remote/activity')
+  assert.deepEqual(remoteActivity.instances, [{ id: enrolled.instanceId, latestSessionAt: 2000 }])
   assert.deepEqual(remoteCatalog.createOptions.permission, {
     options: [
       { value: 'read-only', name: 'read-only' },
