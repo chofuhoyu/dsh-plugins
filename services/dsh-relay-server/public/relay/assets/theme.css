@@ -132,8 +132,7 @@
 :where([data-color-scheme="dark"]) .version-pill,
 :where([data-color-scheme="dark"]) .generation-badge,
 :where([data-color-scheme="dark"]) .sessions-summary,
-:where([data-color-scheme="dark"]) .instance-offline-chip,
-:where([data-color-scheme="dark"]) .create-actions {
+:where([data-color-scheme="dark"]) .instance-offline-chip {
   background: var(--surface-card);
   border-color: var(--line);
 }
@@ -390,8 +389,7 @@
 :where([data-color-scheme="dark"]) .remote-session-copy span,
 :where([data-color-scheme="dark"]) .remote-presence,
 :where([data-color-scheme="dark"]) .create-card-desc,
-:where([data-color-scheme="dark"]) .create-choice-copy > span:not(.remote-workspace-path),
-:where([data-color-scheme="dark"]) .create-actions-copy {
+:where([data-color-scheme="dark"]) .create-choice-copy > span:not(.remote-workspace-path) {
   color: var(--ink-soft);
 }
 :where([data-color-scheme="dark"]) .quick-step b {
@@ -591,7 +589,7 @@ html:where([data-color-scheme="dark"]) {
 :where([data-color-scheme="dark"]) .relay-status[data-state="live"] .status-dot {
   background: var(--ok);
 }
-:where([data-color-scheme="dark"]) .relay-status[data-state="live"] .status-dot::after {
+:where([data-color-scheme="dark"]) .relay-status .status-pulse::after {
   border-color: color-mix(in srgb, var(--ok) 48%, transparent);
 }
 :where([data-color-scheme="dark"]) .relay-status[data-state="offline"] .status-dot {

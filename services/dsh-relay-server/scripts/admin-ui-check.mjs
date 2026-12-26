@@ -326,7 +326,7 @@ try {
   assert.equal(app.store.countAdminPasskeys(), 1)
   assert.equal(app.store.getAdminAccount()?.username, initialAdminUsername)
   assert.equal(await evaluate('location.pathname'), '/', 'sign-in lands on the session directory')
-  await until(evaluate, "document.querySelector('.instance-card') && document.querySelector('.directory-panel .remote-workspace')", 'session-first home')
+  await until(evaluate, "document.querySelector('.instance-card') && document.querySelector('.directory-panel .remote-session')", 'session-first home')
   if (await evaluate(`!document.querySelector('.instance-card.is-active[data-id="${enrolled.instanceId}"]')`)) {
     await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled.instanceId}"]').click()`)
   }
@@ -382,26 +382,58 @@ try {
     await evaluate("document.querySelector('#sideSessions .side-session-list')?.getAttribute('aria-label')"),
     '全部会话，最新在前',
   )
-  // Workspace search filters by name or path without rebuilding the whole view.
+  // The home directory is also a flat, newest-first session list across every
+  // workspace, with the workspace and path shown on each row.
+  assert.deepEqual(
+    await evaluate("[...document.querySelectorAll('.directory-panel [data-action=\"open-remote-session\"]')].map((item) => item.dataset.sessionId)"),
+    ['ui-newest', 'ui-session', 'ui-loose', 'ui-older'],
+  )
+  assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /全部会话[\s\S]*按活跃时间从新到旧/)
+  assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /\/work\/second/)
+  // Session search filters by title, workspace, path, or session ID without
+  // rebuilding the whole view.
+  assert.equal(await evaluate(`(() => {
+    const input = document.querySelector('#sessionSearch');
+    input.focus();
+    input.value = '第二';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    return document.querySelectorAll('#directorySessionList .remote-session').length;
+  })()`), 4, 'IME composition must not filter the list')
+  await sleep(260)
+  assert.equal(await evaluate("document.querySelectorAll('#directorySessionList .remote-session').length"), 4, 'IME composition must not filter the list after the debounce delay')
   await evaluate(`(() => {
-    const input = document.querySelector('#workspaceSearch');
+    const input = document.querySelector('#sessionSearch');
     input.value = '第二工作区';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`)
-  await until(evaluate, "document.querySelectorAll('#remoteWorkspaceList .remote-workspace').length === 1 && document.querySelector('#remoteWorkspaceList')?.innerText.includes('第二工作区')", 'workspace search filters the home list')
-  assert.match(await evaluate("document.querySelector('#remoteSessionsCol').innerText"), /最新会话/)
-  await screenshot('desktop-workspace-search.png')
+  assert.equal(await evaluate("document.querySelectorAll('#directorySessionList .remote-session').length"), 4, 'typing must not rebuild the result list on every input event')
+  await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 1 && document.querySelector('#directorySessionList')?.innerText.includes('最新会话')", 'session search filters the home list')
+  assert.equal(await evaluate("document.querySelector('#directorySessionCount').textContent"), '1/4')
+  await screenshot('desktop-session-search.png')
+  // A background directory refresh must not replace the focused search input.
+  await evaluate("window.__sessionSearchInput = document.querySelector('#sessionSearch'); document.querySelector('[data-action=\"refresh-directory\"]').click()")
+  await sleep(600)
+  assert.equal(await evaluate("document.querySelector('#sessionSearch') === window.__sessionSearchInput"), true, 'directory refresh must keep the focused search input')
+  assert.equal(await evaluate("document.querySelector('#sessionSearch').value"), '第二工作区')
+  assert.equal(await evaluate("document.querySelectorAll('#directorySessionList .remote-session').length"), 1)
   await evaluate(`(() => {
-    const input = document.querySelector('#workspaceSearch');
-    input.value = 'no-such-workspace';
+    const input = document.querySelector('#sessionSearch');
+    input.value = 'no-such-session';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`)
-  await until(evaluate, "document.querySelector('#remoteWorkspaceList')?.innerText.includes('没有匹配的工作区')", 'workspace search empty state')
-  await evaluate("document.querySelector('#remoteWorkspaceList [data-action=\"clear-workspace-search\"]').click()")
-  await until(evaluate, "document.querySelectorAll('#remoteWorkspaceList .remote-workspace').length === 2 && document.querySelector('#remoteWorkspaceList')?.innerText.includes('UI 工作区')", 'workspace search cleared')
+  await until(evaluate, "document.querySelector('#directorySessionList')?.innerText.includes('没有匹配的会话')", 'session search empty state')
+  await evaluate("document.querySelector('#directorySessionList [data-action=\"clear-session-search\"]').click()")
+  await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 4 && document.querySelector('#directorySessionList')?.innerText.includes('UI 工作区')", 'session search cleared')
+  assert.equal(await evaluate("document.querySelector('#directorySessionCount').textContent"), '4')
   assert.equal(await evaluate("document.querySelector('#viewRoot').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#sessionView').hidden"), true)
   await screenshot('desktop-home.png')
+  // Clicking a row in the home list enters the session directly, without
+  // selecting a workspace first.
+  await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').click()")
+  await until(evaluate, "location.pathname.startsWith('/s/') && document.querySelector('#sessionTitle')?.textContent === 'UI 会话'", 'home list opens the session directly')
+  await evaluate("document.querySelector('a.side-sessions-title').click()")
+  await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'session home returns from direct open')
 
   // Admin passkeys can be renamed through the settings UI; the existing
   // rename API validates the name and the row updates in place.
@@ -471,7 +503,7 @@ try {
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card.is-active')", 'session home after keys')
   assert.equal(await evaluate('window.__spaMarker'), 'stay')
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 工作区/)
-  assert.match(await evaluate("document.querySelector('.remote-session').innerText"), /UI 会话/)
+  assert.match(await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').innerText"), /UI 会话/)
   // Switching the online instance updates both the home directory and the
   // persistent sidebar without leaving the document.
   await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled2.instanceId}"]').click()`)
@@ -503,6 +535,12 @@ try {
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"workspace-write\"]').checked"), false)
   assert.equal(await evaluate("document.querySelector('input[name=\"modelKey\"][value=\"\"]').checked"), true)
+  assert.equal(await evaluate("document.querySelector('.create-model-grid .create-model-choice').getAttribute('title')"), '通用模型')
+  assert.equal(await evaluate("document.querySelector('.create-model-follow .create-model-choice').getAttribute('title')"), '不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。')
+  assert.equal(await evaluate("document.querySelector('.create-model-choice .create-choice-copy > span:not(.sr-only)') === null"), true)
+  const columnBottoms = await evaluate("[...document.querySelectorAll('.create-column')].map(column => Math.round(column.querySelector('.create-card:last-child').getBoundingClientRect().bottom))")
+  assert.equal(columnBottoms.length, 2)
+  assert.equal(columnBottoms[0], columnBottoms[1])
   await screenshot('desktop-new-session.png')
   await evaluate(`(() => {
     const input = document.querySelector('#createWorkspaceSearch');
@@ -612,6 +650,67 @@ try {
   await send('Page.navigate', { url: `${base}/admin/#storage` })
   await until(evaluate, "location.pathname === '/storage' && document.querySelector('.storage-instance')", 'legacy hash bookmark migrated to /storage')
 
+  // The session-link registry keeps every row action in one horizontal group,
+  // exposes the full session ID, and does not reflow when a token is revealed.
+  const layoutSessionId = 'session-83f2c9a1-5d4e-4b7a-9c2f-6e8d0a1b3c5d'
+  const layoutTitle = '用于验证完整会话 ID 与令牌操作长标题的会话'
+  app.store.ensureLink(enrolled.instanceId, layoutSessionId, layoutTitle)
+  app.store.rotateLink(enrolled.instanceId, layoutSessionId, layoutTitle, 'admin')
+  app.store.rotateLink(enrolled.instanceId, layoutSessionId, layoutTitle, 'admin')
+  const layoutLink = app.store.getLinkByPair(enrolled.instanceId, layoutSessionId)
+  const disabledSessionId = 'session-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  app.store.ensureLink(enrolled.instanceId, disabledSessionId, '已停用的旧会话')
+  app.store.disableLinkByPair(enrolled.instanceId, disabledSessionId, 'admin')
+
+  await evaluate("window.__spaMarker = 'stay'; document.querySelector('a.nav-link[data-view=\"links\"]').click()")
+  await until(evaluate, "location.pathname === '/links' && document.querySelector('.links-panel .data-table')", 'session links registry')
+  assert.equal(await evaluate('window.__spaMarker'), 'stay', 'links view stays in the app')
+  assert.match(await evaluate("document.querySelector('.links-panel .instances-note').innerText"), /仍需使用管理员通行密钥登录/)
+  const layoutRow = (id) => evaluate(`(() => {
+    const row = [...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(id)}));
+    if (!row) return null;
+    const actions = [...row.querySelectorAll('.token-actions .inline-icon-btn')];
+    const sessionId = row.querySelector('.link-session-id');
+    const sessionCopy = row.querySelector('.link-session-line .inline-icon-btn');
+    const token = row.querySelector('.token-mono');
+    return {
+      rowText: row.innerText,
+      actions: actions.length,
+      actionTops: actions.map(el => Math.round(el.getBoundingClientRect().top)),
+      actionRights: actions.map(el => Math.round(el.getBoundingClientRect().right)),
+      sessionId: sessionId?.textContent || '',
+      sessionIdClipped: sessionId ? sessionId.scrollWidth > sessionId.clientWidth + 1 : false,
+      sessionCopyTop: sessionCopy ? Math.round(sessionCopy.getBoundingClientRect().top) : 0,
+      sessionIdTop: sessionId ? Math.round(sessionId.getBoundingClientRect().top) : 0,
+      token: token?.textContent || '',
+      revealed: token?.classList.contains('is-revealed') || false,
+      tokenFont: token ? parseFloat(getComputedStyle(token).fontSize) : 0,
+      sessionIdFont: sessionId ? parseFloat(getComputedStyle(sessionId).fontSize) : 0,
+    };
+  })()`)
+  const beforeReveal = await layoutRow(layoutSessionId)
+  assert.ok(beforeReveal, 'layout link row exists')
+  assert.equal(beforeReveal.sessionId, layoutSessionId)
+  assert.equal(beforeReveal.sessionIdClipped, false, 'session ID must be fully visible')
+  assert.ok(Math.abs(beforeReveal.sessionCopyTop - beforeReveal.sessionIdTop) <= 8, 'session copy button must stay beside the session ID')
+  assert.equal(beforeReveal.actions, 4)
+  assert.equal(new Set(beforeReveal.actionTops).size, 1, 'token actions must share one row')
+  assert.ok(beforeReveal.tokenFont >= 11, `token font size ${beforeReveal.tokenFont}`)
+  assert.ok(beforeReveal.sessionIdFont >= 11, `session ID font size ${beforeReveal.sessionIdFont}`)
+  assert.match(beforeReveal.rowText, /已重置 2 次/)
+  assert.doesNotMatch(beforeReveal.rowText, /\bG\d+\b/)
+  await evaluate(`(() => {
+    const row = [...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(layoutSessionId)}));
+    row.querySelector('[data-action="toggle-token"]').click();
+  })()`)
+  await until(evaluate, `[...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(layoutSessionId)}))?.querySelector('.token-mono.is-revealed')`, 'full token revealed')
+  const afterReveal = await layoutRow(layoutSessionId)
+  assert.equal(afterReveal.token, layoutLink.token)
+  assert.equal(afterReveal.actions, 4)
+  assert.equal(new Set(afterReveal.actionTops).size, 1, 'revealing the token must keep actions on one row')
+  assert.equal(new Set(afterReveal.actionRights).size, 4, 'revealing the token must not turn actions into a square grid')
+  await screenshot('desktop-links.png')
+
   // A signed-out browser is sent to the shared login, then returns to the
   // exact session link after authenticating with the current admin account.
   await send('Network.enable')
@@ -642,15 +741,49 @@ try {
   // a drawer carrying the session directory and management links.
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await sleep(280)
+  const mobileMenuButton = await evaluate(`(() => {
+    const title = document.querySelector('#sessionTitle');
+    const previous = title.textContent;
+    title.textContent = '移动端超长会话标题用于检查左上角按钮是否保持圆形';
+    const rect = document.querySelector('#menuBtn').getBoundingClientRect();
+    title.textContent = previous;
+    return { width: rect.width, height: rect.height };
+  })()`)
+  assert.ok(Math.abs(mobileMenuButton.width - mobileMenuButton.height) < 1, `mobile menu button must stay circular: ${JSON.stringify(mobileMenuButton)}`)
   await screenshot('mobile-session.png')
   await evaluate("document.querySelector('#menuBtn').click()", { userGesture: true })
   await until(evaluate, "document.body.classList.contains('nav-open') && document.querySelector('#sidebar').getBoundingClientRect().left >= 0", 'mobile navigation drawer open')
   await sleep(260)
+  const drawerCloseButton = await evaluate(`(() => {
+    const rect = document.querySelector('#sidebarClose').getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  })()`)
+  assert.ok(Math.abs(drawerCloseButton.width - drawerCloseButton.height) < 1, `mobile drawer close button must stay circular: ${JSON.stringify(drawerCloseButton)}`)
   await screenshot('mobile-drawer.png')
   await evaluate("document.querySelector('a.side-sessions-title').click()")
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card') && !document.body.classList.contains('nav-open')", 'mobile session home')
   await sleep(250)
   await screenshot('mobile-home.png')
+
+  // The registry must stay inside the phone viewport; long session IDs wrap
+  // and the token actions still keep their single horizontal row.
+  await send('Page.navigate', { url: `${base}/links` })
+  await until(evaluate, `location.pathname === '/links' && [...document.querySelectorAll('.link-session-id')].some(el => el.textContent === ${JSON.stringify(layoutSessionId)})`, 'mobile session links registry')
+  const mobileLinks = await evaluate(`(() => {
+    const row = [...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(layoutSessionId)}));
+    const actions = [...row.querySelectorAll('.token-actions .inline-icon-btn')];
+    return {
+      innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      actionTops: actions.map(el => Math.round(el.getBoundingClientRect().top)),
+      actionCount: actions.length,
+      rowRight: Math.round(row.getBoundingClientRect().right),
+    };
+  })()`)
+  assert.ok(mobileLinks.scrollWidth <= mobileLinks.innerWidth, 'links page must not overflow the phone viewport')
+  assert.equal(mobileLinks.actionCount, 4)
+  assert.equal(new Set(mobileLinks.actionTops).size, 1, 'mobile token actions must share one row')
+  assert.ok(mobileLinks.rowRight <= mobileLinks.innerWidth, 'link row must stay inside the phone viewport')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
   await sleep(200)
 
