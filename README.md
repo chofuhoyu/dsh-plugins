@@ -115,9 +115,13 @@ npm run preview -- dsh-notify --scenario approval-notify
 ```
 
 命令会打印控制页 URL，例如
-`http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页列出当前分支的场景、
-目标 DSH 地址和预览 kit 状态；不带 `--scenario` 时只启动控制页。场景只有显式指定或从控制页
-点选后才会加载；旧场景留在库里，不会被自动激活。
+`http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页是单列布局：上方是当前预览、
+打开 DSH、重启与关闭操作，下方是当前分支的场景库；不带 `--scenario` 时只启动控制页。场景只有
+显式指定或从控制页点选后才会加载；旧场景留在库里，不会被自动激活。
+
+在控制页上切换场景会就地更新，不刷新整个页面，也不重置滚动位置；`?scenario=<id>` 仍然是可直接
+打开并激活的场景链接。场景的标题、说明、预期、步骤和 `patch` 标注为来自当前分支的
+`scenario.json`，插件名与版本标注为来自 `package.json`；场景详情默认折叠，只有当前场景自动展开。
 
 场景入口：
 
@@ -126,6 +130,13 @@ npm run preview -- dsh-notify --scenario approval-notify
 - `apply(preview)` 在隔离 DSH 内由 `dsh-preview-kit` 调用，适合触发 DSH 事件或注册本地假渠道；
   preview API 提供 `waitFor`、`waterfall`、`emit`、`readFixture`、`cleanup` 和 `ctx`。
 - 场景 manifest 的 `patch` 数组会成为本次运行的 DSH `--patch` 覆盖层，用来设置预览专用配置。
+
+每个预览的 mock DSH 都由 `dsh-preview-kit` 预置为可直接操作的状态：不会自动弹出 API Key
+或登录引导，当前版本的预览版说明已标为已读；默认工作区位于本次隔离运行的
+`.preview/<branch>-<hash>/<scenario>/workspace/deepseek-harness/default-workspace`，不会使用
+用户 Documents 下的真实默认工作区。启动时还会写入三条已完成的示例会话，侧栏可直接打开查看；
+这些只是静态会话记录，不调用模型。需要专门验证首次引导的场景，可在 `patch` 中覆盖
+`ui-settings-models.credentialOnboarding` 或 `ui-settings-general.welcomeNoticeVersion`。
 
 预览运行时使用 `.preview/<branch>-<hash>/<scenario>`，由 `.gitignore` 排除；插件的 `files`
 不包含 `preview/`，`scripts/preview/` 也不在市场索引里。提交前运行：

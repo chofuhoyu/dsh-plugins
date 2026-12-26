@@ -1,0 +1,37 @@
+{
+  "id": "notification-settings-tabs",
+  "title": "通知设置：统一设置页与渠道选项卡",
+  "description": "只在本机预览注册一个 Preview 渠道，不触发任何通知。Bark 与本地通知的路由保持关闭，用于检查统一设置页只保留一个「通知」入口，并在顶部切换通知中心、Bark 和本地通知。",
+  "expect": "「设置」左栏只有一个「通知」入口。进入后，顶部依次出现「通知中心」「Bark」「本地通知」三个选项卡；通知中心显示总开关、策略、事件路由、组装预览和通知记录；Bark 显示服务器、设备密钥、模板、样式和限流；本地通知显示权限、测试和平台说明。点击选项卡只切换右侧面板，不改变 DSH 原生设置导航。",
+  "steps": [
+    "打开 DSH，进入「设置 → 通知」",
+    "确认左栏没有单独的「本地通知」入口",
+    "在顶部依次点击「通知中心」「Bark」「本地通知」，确认只切换右侧设置内容",
+    "切回「通知中心」，查看事件路由中的 Preview 渠道"
+  ],
+  "patch": [
+    {
+      "id": "notify",
+      "config": {
+        "routes": {
+          "local": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          },
+          "bark": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          }
+        }
+      }
+    }
+  ]
+}

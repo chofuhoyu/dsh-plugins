@@ -164,6 +164,7 @@ function previewEnv(pluginDir, dshHome, runtimeDir, scenarioDir) {
     DSH_TELEMETRY_DISABLED: '1',
     NO_COLOR: '1',
     DSH_PREVIEW_PLUGIN_DIR: pluginDir,
+    DSH_PREVIEW_WORKSPACE_DIR: join(runtimeDir, 'workspace'),
   })
   if (scenarioDir) {
     Object.assign(env, {

@@ -1,3 +1,27 @@
+# Baseline of the disposable preview DSH. These rows suppress the Web UI's
+# blocking first-run dialogs, and keep the default workspace inside the
+# isolated runtime directory. A scenario's --patch overlay is applied later and
+# can deliberately override any row when it tests onboarding itself.
+#
+# ui-settings-models: never open the sign-in / API-key onboarding step
+# automatically. The Models page and explicit API-key editing remain available.
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
+#
+# ui-settings-general: mark the current preview notice as acknowledged. Keep
+# this value equal to WELCOME_NOTICE_VERSION in the installed DSH.
+- id: ui-settings-general
+  config:
+    welcomeNoticeVersion: '2026-09-28.1'
+#
+# workspace-controller: the runner sets this run's workspace directory. The
+# default workspace becomes <workspace>/deepseek-harness/default-workspace
+# instead of a directory under the user's real Documents.
+- id: workspace-controller
+  config:
+    documentsDirectory: !!js process.env.DSH_PREVIEW_WORKSPACE_DIR
+
 - insert:
     - id: preview-kit
       name: dsh-preview-kit
