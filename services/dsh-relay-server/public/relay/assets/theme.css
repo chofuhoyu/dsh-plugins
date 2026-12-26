@@ -1829,6 +1829,10 @@ html:where([data-color-scheme="dark"]) {
 }
 .side-sessions-title { color: var(--sidebar-ink); }
 .side-sessions-title:hover { color: var(--sidebar-ink-strong); }
+.side-sessions-all { color: var(--sidebar-ink-soft); border-top-color: var(--sidebar-line); }
+.side-sessions-all:hover { color: var(--sidebar-ink-strong); }
+.side-sessions-all-meta { color: var(--sidebar-muted); }
+.side-sessions-all:hover .side-sessions-all-meta { color: var(--sidebar-ink-strong); }
 .side-new-btn:hover { border-color: var(--sidebar-line); }
 .side-instance-select {
   border-color: var(--sidebar-line);

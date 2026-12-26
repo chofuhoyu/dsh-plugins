@@ -432,13 +432,23 @@ try {
   // selecting a workspace first.
   await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').click()")
   await until(evaluate, "location.pathname.startsWith('/s/') && document.querySelector('#sessionTitle')?.textContent === 'UI 会话'", 'home list opens the session directly')
-  await evaluate("document.querySelector('#sideSessions .side-session-list').click()")
-  await sleep(150)
-  assert.equal(await evaluate("location.pathname.startsWith('/s/')"), true, 'session list gaps must not return to the session home')
-  // The blank surface of the sidebar session card also returns to the session
-  // home; its rows, title link, picker, and new-session button keep their actions.
+  // The sidebar home entries are the full-width title row and the all-sessions
+  // link below the list; the list and card surface themselves are not links.
+  await until(evaluate, "document.querySelector('#sideSessionTotal')?.textContent === '4'", 'sidebar session total')
+  assert.equal(await evaluate("document.querySelector('#sideSessionsTitle').contains(document.querySelector('#sideOnlineCount'))"), true, 'online count must sit inside the sidebar title link')
+  assert.ok(await evaluate(`(() => {
+    const box = document.querySelector('#sideSessionsTitle').getBoundingClientRect();
+    return box.width >= 150 && box.height >= 28;
+  })()`), 'the sidebar title link must fill most of the header row')
+  assert.ok(await evaluate(`(() => {
+    const box = document.querySelector('.side-sessions-all').getBoundingClientRect();
+    return box.width >= 200 && box.height >= 36;
+  })()`), 'the all-sessions link must span the sidebar card')
   await evaluate("document.querySelector('#sideSessions').click()")
-  await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'sidebar session card returns to the session home')
+  await sleep(150)
+  assert.equal(await evaluate("location.pathname.startsWith('/s/')"), true, 'the sidebar list surface must not return to the session home')
+  await evaluate("document.querySelector('.side-sessions-all').click()")
+  await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'sidebar all-sessions link returns to the session home')
 
   // Admin passkeys can be renamed through the settings UI; the existing
   // rename API validates the name and the row updates in place.
