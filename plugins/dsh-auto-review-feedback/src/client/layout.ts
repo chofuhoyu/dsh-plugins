@@ -21,10 +21,10 @@ export function exceedsLineLimit(renderedHeight: number, lineHeight: number, lin
   return renderedHeight > lineHeight * lineLimit + 0.5
 }
 
-/** Numeric line height for a hidden text meter, with the card's fallback. */
+/** Numeric line height for a hidden text meter, with the native 14px/1.55 content fallback. */
 export function resolveLineHeight(computedLineHeight: string, computedFontSize: string): number {
   const explicit = Number.parseFloat(computedLineHeight)
   if (Number.isFinite(explicit) && explicit > 0) return explicit
   const fontSize = Number.parseFloat(computedFontSize)
-  return Number.isFinite(fontSize) && fontSize > 0 ? fontSize * 1.55 : 20.15
+  return Number.isFinite(fontSize) && fontSize > 0 ? fontSize * 1.55 : 21.7
 }

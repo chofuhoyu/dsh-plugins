@@ -7,5 +7,5 @@ export declare const CARD_VIEWPORT_RATIO = 0.5;
 export declare function halfViewportHeight(viewportHeight: number): number;
 /** Whether rendered text needs more than its allowed number of lines. */
 export declare function exceedsLineLimit(renderedHeight: number, lineHeight: number, lineLimit: number): boolean;
-/** Numeric line height for a hidden text meter, with the card's fallback. */
+/** Numeric line height for a hidden text meter, with the native 14px/1.55 content fallback. */
 export declare function resolveLineHeight(computedLineHeight: string, computedFontSize: string): number;

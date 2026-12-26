@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   approvalShortcutAction,
   approvalShortcutHint,
@@ -179,4 +180,20 @@ test('maps platform Enter chords to approval actions', () => {
   assert.equal(approvalShortcutAction({ ...none, meta: true, shift: true }, 'MacIntel'), null)
   assert.deepEqual(approvalShortcutHint('allow', 'MacIntel'), { keys: ['⌘', 'Enter'], aria: 'Meta+Enter' })
   assert.deepEqual(approvalShortcutHint('reject', 'Win32'), { keys: ['Alt', '+', 'Enter'], aria: 'Alt+Enter' })
+})
+
+test('derives relay review typography from the shared content size tokens', () => {
+  const css = readFileSync(new URL('../public/relay/assets/session.css', import.meta.url), 'utf8')
+  const reviewCss = css.slice(css.indexOf('.arf-review-surface {'))
+  assert.match(reviewCss, /--dsh-content-font-size: 16px;/)
+  assert.match(reviewCss, /--dsh-content-font-size-secondary: 14px;/)
+  assert.match(reviewCss, /--dsh-code-font-size: 13px;/)
+  assert.match(reviewCss, /--arf-font-size: clamp\(13px, calc\(var\(--dsh-content-font-size\) - 3px\), 15px\);/)
+  const fontSizes = [...reviewCss.matchAll(/(?<![\w-])font-size:\s*([^;]+);/g)].map(match => match[1].trim())
+  assert.ok(fontSizes.length > 20)
+  for (const size of fontSizes) {
+    assert.match(size, /^(?:var\(|calc\(var\(|1em$)/, `review typography must not use a fixed size: ${size}`)
+  }
+  assert.match(reviewCss, /\.arf-review-surface \.arf-verdict-reason \{ position: relative; padding: 7px 11px 10px; \}/)
+  assert.match(reviewCss, /\.arf-review-surface \.arf-verdict--overflow \.arf-verdict-reason \{ padding-bottom: 0; \}/)
 })

@@ -2003,15 +2003,15 @@ try {
     `the fullscreen entry is too small to tap: ${JSON.stringify(reviewCompact.layout)}`)
   assert.ok(reviewCompact.layout.titleFont >= 22,
     `the sheet title is too small: ${JSON.stringify(reviewCompact.layout)}`)
-  assert.ok(reviewCompact.layout.verdictFont >= 16,
+  assert.ok(reviewCompact.layout.verdictFont >= 13,
     `the review body is too small: ${JSON.stringify(reviewCompact.layout)}`)
-  assert.ok(reviewCompact.layout.verdictLabelFont >= 14,
+  assert.ok(reviewCompact.layout.verdictLabelFont >= 13,
     `the review label is too small: ${JSON.stringify(reviewCompact.layout)}`)
   assert.ok(reviewCompact.layout.verdictReasonBottom - reviewCompact.layout.verdictTextBottom >= 9,
     `the review opinion sits too close to its card border: ${JSON.stringify(reviewCompact.layout)}`)
-  assert.ok(reviewCompact.layout.textareaFont >= 16,
+  assert.ok(reviewCompact.layout.textareaFont >= 13,
     `the note field is too small: ${JSON.stringify(reviewCompact.layout)}`)
-  assert.ok(reviewCompact.layout.buttonFont >= 16,
+  assert.ok(reviewCompact.layout.buttonFont >= 14,
     `the action label is too small: ${JSON.stringify(reviewCompact.layout)}`)
   assert.ok(Math.abs(reviewCompact.layout.footerBottom - reviewCompact.layout.bodyBottom) <= 2,
     `the action footer is not pinned to the sheet bottom: ${JSON.stringify(reviewCompact.layout)}`)
@@ -2134,10 +2134,10 @@ try {
     `the review card must fill the body bottom: ${JSON.stringify(reviewExpanded)}`)
   assert.ok(reviewExpanded.documentWidth <= reviewExpanded.innerWidth)
   assert.ok(reviewExpanded.titleFont >= 22, `the fullscreen title is too small: ${reviewExpanded.titleFont}`)
-  assert.ok(reviewExpanded.codeFont >= 14, `the command text is too small: ${reviewExpanded.codeFont}`)
-  assert.ok(reviewExpanded.verdictFont >= 16, `the review body is too small: ${reviewExpanded.verdictFont}`)
-  assert.ok(reviewExpanded.textareaFont >= 16, `the note field is too small: ${reviewExpanded.textareaFont}`)
-  assert.ok(reviewExpanded.buttonFont >= 16, `the action label is too small: ${reviewExpanded.buttonFont}`)
+  assert.ok(reviewExpanded.codeFont >= 13, `the command text is too small: ${reviewExpanded.codeFont}`)
+  assert.ok(reviewExpanded.verdictFont >= 13, `the review body is too small: ${reviewExpanded.verdictFont}`)
+  assert.ok(reviewExpanded.textareaFont >= 13, `the note field is too small: ${reviewExpanded.textareaFont}`)
+  assert.ok(reviewExpanded.buttonFont >= 14, `the action label is too small: ${reviewExpanded.buttonFont}`)
   assert.notEqual(reviewExpanded.footnoteDisplay, 'none', 'the short blocker note stays visible in fullscreen')
   assert.equal(reviewExpanded.forwardLabel, '一并转交评审意见和 2 条批注')
   assert.equal(reviewExpanded.bodyOverflow, 'auto')

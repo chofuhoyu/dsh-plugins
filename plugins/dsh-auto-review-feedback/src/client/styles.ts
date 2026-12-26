@@ -3,6 +3,24 @@ import { REVIEW_STYLES } from './review-styles.js'
 
 export const STYLE_MARKER = 'dsh-auto-review-feedback'
 
+/**
+ * Typography tokens shared by every review-feedback surface. The baseline
+ * matches DSH's original auto-review approval card: 13px body copy, 14px
+ * actions, and a 15px title. The conversation font-size setting nudges that
+ * baseline upward only gently (capped at 15px body copy) so a larger setting
+ * never turns the card into an oversized layout; secondary copy stays at the
+ * body size and code never falls below it. No tier drops under 13px.
+ */
+const FONT_TOKENS = `
+.arf-root,
+.arf-review-surface {
+  --arf-font-size: clamp(13px, calc(var(--dsh-content-font-size, 14px) - 3px), 15px);
+  --arf-font-size-secondary: var(--arf-font-size);
+  --arf-code-font-size: max(var(--dsh-code-font-size, 11px), var(--arf-font-size));
+  --arf-font-size-title: calc(var(--arf-font-size) + 2px);
+}
+`
+
 const LEGACY_STYLES = `
 .arf-root {
   --arf-footprint-max: min(440px, 50dvh);
@@ -29,7 +47,7 @@ const LEGACY_STYLES = `
   background: var(--dsw-specific-input-major, #fff);
   color: var(--dsw-alias-label-primary, #1d2129);
   box-shadow: var(--dsw-shadow-lv2, 0 4px 12px 0 rgba(0, 0, 0, 0.02), 0 2px 8px 0 rgba(0, 0, 0, 0.04));
-  font-size: 13px;
+  font-size: var(--arf-font-size);
   line-height: 1.55;
 }
 .arf-strip {
@@ -39,8 +57,8 @@ const LEGACY_STYLES = `
   padding: 10px 16px;
   background: var(--dsw-alias-state-warn-tertiary, #fef5e7);
   color: var(--dsw-alias-state-warn-primary, #f59e0b);
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--arf-font-size-secondary);
+  line-height: 1.4;
 }
 .arf-dot {
   width: 6px;
@@ -61,8 +79,8 @@ const LEGACY_STYLES = `
   padding: 12px 16px 0;
 }
 .arf-body:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: -2px; }
-.arf-title { flex: none; color: var(--dsw-alias-label-primary, #1d2129); font-size: 15px; font-weight: 500; line-height: 24px; }
-.arf-meta { display: flex; flex: none; gap: 10px; flex-wrap: wrap; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: 12px; }
+.arf-title { flex: none; color: var(--dsw-alias-label-primary, #1d2129); font-size: var(--arf-font-size-title); font-weight: 500; line-height: 1.6; }
+.arf-meta { display: flex; flex: none; gap: 10px; flex-wrap: wrap; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: var(--arf-font-size-secondary); }
 .arf-tool { color: var(--dsw-alias-label-secondary, #4b5563); font-weight: 500; }
 .arf-detail { display: flex; flex-direction: column; flex: 0 1 auto; gap: 5px; min-height: 0; overflow: hidden; }
 .arf-section { display: flex; flex-direction: column; gap: 5px; }
@@ -76,14 +94,14 @@ const LEGACY_STYLES = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 1.45em;
+  height: 1.45em;
   box-sizing: border-box;
   border: 1px solid currentColor;
   border-radius: 50%;
   color: var(--dsw-alias-label-tertiary, #6b7280);
   cursor: help;
-  font-size: 10px;
+  font-size: var(--arf-font-size-secondary);
   font-weight: 600;
   line-height: 1;
 }
@@ -104,7 +122,7 @@ const LEGACY_STYLES = `
 .arf-reason-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--arf-font-size);
   line-height: 1.55;
 }
 .arf-reason-text--clamped {
@@ -122,7 +140,7 @@ const LEGACY_STYLES = `
   pointer-events: none;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--arf-font-size);
   line-height: 1.55;
 }
 .arf-toggle {
@@ -133,7 +151,7 @@ const LEGACY_STYLES = `
   color: var(--dsw-alias-link, #247bbf);
   cursor: pointer;
   font: inherit;
-  font-size: 12px;
+  font-size: var(--arf-font-size);
 }
 .arf-toggle:hover { text-decoration: underline; }
 .arf-note { display: flex; flex: none; flex-direction: column; gap: 5px; }
@@ -154,11 +172,11 @@ const LEGACY_STYLES = `
 }
 .arf-textarea:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary, #247bbf); outline-offset: 1px; }
 .arf-textarea:disabled { opacity: 0.6; }
-.arf-counter { flex: none; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arf-counter { flex: none; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: var(--arf-font-size-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arf-counter[data-over="true"] { color: var(--dsw-alias-label-error, #d64545); }
 .arf-action-row { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 10px 16px; padding: 14px 16px; }
-.arf-check { display: flex; flex: 1 1 200px; min-width: 0; align-items: flex-start; gap: 8px; color: var(--dsw-alias-label-secondary, #4b5563); font-size: 13px; line-height: 20px; }
-.arf-check input { flex: none; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary, #247bbf); }
+.arf-check { display: flex; flex: 1 1 200px; min-width: 0; align-items: flex-start; gap: 8px; color: var(--dsw-alias-label-secondary, #4b5563); font-size: var(--arf-font-size); line-height: 1.5; }
+.arf-check input { flex: none; width: 1.15em; height: 1.15em; margin: 2px 0 0; accent-color: var(--dsw-alias-brand-primary, #247bbf); }
 .arf-actions { display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0; flex-wrap: wrap; margin-left: auto; gap: 8px; }
 .arf-btn {
   box-sizing: border-box;
@@ -172,8 +190,8 @@ const LEGACY_STYLES = `
   border-radius: var(--dsw-radius-md, 12px);
   padding: 0 14px;
   font: inherit;
-  font-size: 14px;
-  line-height: 22px;
+  font-size: calc(var(--arf-font-size) + 1px);
+  line-height: 1.4;
   color: var(--dsw-alias-label-primary, #1d2129);
   background: transparent;
   cursor: pointer;
@@ -186,9 +204,9 @@ const LEGACY_STYLES = `
   align-items: center;
   gap: 3px;
   color: var(--dsw-alias-label-tertiary, #6b7280);
-  font-size: 12px;
+  font-size: var(--arf-font-size-secondary);
   font-weight: 400;
-  line-height: 16px;
+  line-height: 1.2;
   white-space: nowrap;
 }
 .arf-shortcut kbd { font: inherit; }
@@ -207,8 +225,8 @@ const LEGACY_STYLES = `
 }
 .arf-btn-ghost { background: transparent; color: var(--dsw-alias-label-secondary, #4b5563); }
 .arf-btn-danger { color: var(--dsw-alias-label-error, #d64545); }
-.arf-error { color: var(--dsw-alias-label-error, #d64545); font-size: 12px; display: flex; flex: none; align-items: center; gap: 8px; flex-wrap: wrap; }
-.arf-status { flex: none; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: 12px; }
+.arf-error { color: var(--dsw-alias-label-error, #d64545); font-size: var(--arf-font-size); display: flex; flex: none; align-items: center; gap: 8px; flex-wrap: wrap; }
+.arf-status { flex: none; color: var(--dsw-alias-label-tertiary, #6b7280); font-size: var(--arf-font-size-secondary); }
 .arf-toast {
   position: fixed;
   left: 50%;
@@ -222,7 +240,7 @@ const LEGACY_STYLES = `
   background: var(--dsw-alias-bg-layer-1, #fff);
   color: var(--dsw-alias-label-primary, #1d2129);
   box-shadow: 0 8px 24px var(--dsw-alias-bg-mask-2, rgba(20, 30, 45, 0.16));
-  font-size: 13px;
+  font-size: var(--dsh-content-font-size, 14px);
   line-height: 1.4;
   pointer-events: none;
 }
@@ -234,16 +252,16 @@ const LEGACY_STYLES = `
   flex: 1 1 auto;
   align-items: center;
   gap: 8px;
-  height: 34px;
+  min-height: 34px;
   min-width: 0;
   box-sizing: border-box;
   overflow: hidden;
-  padding: 0 10px;
+  padding: 4px 10px;
   border: 1px solid var(--dsw-alias-border-l1, #e5e7eb);
   border-radius: 8px;
   background: var(--dsw-alias-markdown-code-block, #f3f4f6);
 }
-.arf-command-label { flex: none; color: var(--dsw-alias-label-secondary, #4b5563); font-size: 12px; font-weight: 500; line-height: 20px; }
+.arf-command-label { flex: none; color: var(--dsw-alias-label-secondary, #4b5563); font-size: var(--arf-font-size-secondary); font-weight: 500; line-height: 1.5; }
 .arf-command-heading { flex: 1 1 auto; min-width: 0; }
 .arf-command-code {
   flex: 1 1 auto;
@@ -254,8 +272,8 @@ const LEGACY_STYLES = `
   background: transparent;
   color: var(--dsw-alias-label-primary, #1d2129);
   font-family: var(--dsw-alias-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
-  font-size: 12px;
-  line-height: 20px;
+  font-size: var(--arf-code-font-size);
+  line-height: 1.6;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -297,7 +315,7 @@ const LEGACY_STYLES = `
 
 `
 
-export const STYLES = `${LEGACY_STYLES}${REVIEW_STYLES}`
+export const STYLES = `${FONT_TOKENS}${LEGACY_STYLES}${REVIEW_STYLES}`
 
 export function installStyles(): () => void {
   if (typeof document === 'undefined') return () => {}

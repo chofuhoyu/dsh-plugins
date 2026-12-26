@@ -20,7 +20,7 @@ describe('approval card layout limits', () => {
 
   it('prefers the measured line height and falls back to the card typography', () => {
     expect(resolveLineHeight('20.15px', '13px')).toBe(20.15)
-    expect(resolveLineHeight('normal', '13px')).toBeCloseTo(20.15, 2)
-    expect(resolveLineHeight('normal', '')).toBe(20.15)
+    expect(resolveLineHeight('normal', '14px')).toBeCloseTo(21.7, 2)
+    expect(resolveLineHeight('normal', '')).toBe(21.7)
   })
 })
