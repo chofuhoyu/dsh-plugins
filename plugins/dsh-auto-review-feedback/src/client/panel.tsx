@@ -11,7 +11,7 @@ import { showFeedbackToast } from './toast.js'
 import { watchDelivery } from './delivery-watch.js'
 import { approvalShortcutAction, approvalShortcutHint, type ApprovalShortcutHint } from './shortcuts.js'
 import { globalApprovalShortcut } from './global-shortcuts.js'
-import { exceedsLineLimit, halfViewportHeight, resolveLineHeight, REVIEW_LINE_LIMIT } from './layout.js'
+import { exceedsLineLimit, footprintHeight, resolveLineHeight, REVIEW_LINE_LIMIT } from './layout.js'
 import type { PublicConfig } from '../shared/types.js'
 import { CommandReviewCard } from './command-review-card.js'
 
@@ -25,6 +25,10 @@ export interface AutoReviewFeedbackInjected {
   readonly resolveReason: (reason: NonNullable<ApprovalLike['displayReason']>) => string
   /** DSH's window-wide keyboard input, shared with every page region. */
   readonly shortcuts: Pick<Shortcuts, 'observeFixedInput'>
+  /** Toggle DSH's sidebar when the inspector covers its rail. */
+  readonly toggleSidebar: () => void
+  /** Start DSH's New Session flow when the inspector covers its rail. */
+  readonly startSession: () => void
 }
 
 /**
@@ -141,7 +145,7 @@ function LegacyAutoReviewFeedbackPanel(props: AutoReviewFeedbackPanelProps): Rea
       const height = scrollport.clientHeight > 0
         ? scrollport.clientHeight
         : scrollport.getBoundingClientRect().height
-      const footprint = halfViewportHeight(height)
+      const footprint = footprintHeight(height)
       if (footprint > 0) element.style.setProperty('--arf-footprint-max', `${footprint}px`)
     }
     update()

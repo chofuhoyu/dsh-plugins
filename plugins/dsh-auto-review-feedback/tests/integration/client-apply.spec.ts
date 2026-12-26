@@ -39,11 +39,15 @@ function fakeContext(): {
   registrations: FakeRegistration[]
   errors: Array<(key: string, entry: { locale?: string }, error: unknown) => void>
   shortcuts: Pick<Shortcuts, 'observeFixedInput'>
+  toggleSidebar: ReturnType<typeof vi.fn>
+  startSession: ReturnType<typeof vi.fn>
 } {
   const ctx = new Context()
   const registrations: FakeRegistration[] = []
   const errors: Array<(key: string, entry: { locale?: string }, error: unknown) => void> = []
   const shortcuts: Pick<Shortcuts, 'observeFixedInput'> = { observeFixedInput: () => () => {} }
+  const toggleSidebar = vi.fn()
+  const startSession = vi.fn()
   ctx.provide('locale', {
     register: () => () => {},
     getSnapshot: () => ({ active: 'zh', locales: [], revision: 0 }),
@@ -70,7 +74,9 @@ function fakeContext(): {
     },
   })
   ctx.provide('shortcuts', shortcuts)
-  return { ctx, registrations, errors, shortcuts }
+  ctx.provide('layout', { toggleSidebar })
+  ctx.provide('uiWorkspace', { startSession })
+  return { ctx, registrations, errors, shortcuts, toggleSidebar, startSession }
 }
 
 afterEach(() => {
@@ -86,7 +92,7 @@ describe('client apply', () => {
   it('registers a priority-0 chain entry that elects only review asks', async () => {
     const fetchMock = vi.fn(async () => Response.json(config))
     vi.stubGlobal('fetch', fetchMock)
-    const { ctx, registrations, shortcuts } = fakeContext()
+    const { ctx, registrations, shortcuts, toggleSidebar, startSession } = fakeContext()
     apply(ctx)
     await settle()
     expect(registrations.some(entry => entry.options['name'] === 'shell.overlay' && entry.options['id'] === 'auto-review-feedback.toast')).toBe(true)
@@ -113,12 +119,18 @@ describe('client apply', () => {
       getLocale: () => string
       resolveReason: (text: { en: string }) => string
       shortcuts: Pick<Shortcuts, 'observeFixedInput'>
+      toggleSidebar: () => void
+      startSession: () => void
     }
     const injected = inject()
     expect(injected.config).toEqual(config)
     expect(injected.shortcuts).toBe(shortcuts)
     expect(injected.getLocale()).toBe('zh-CN')
     expect(injected.resolveReason({ en: 'English' })).toBe('English')
+    injected.toggleSidebar()
+    injected.startSession()
+    expect(toggleSidebar).toHaveBeenCalledTimes(1)
+    expect(startSession).toHaveBeenCalledTimes(1)
     await ctx.fiber.dispose()
   })
 

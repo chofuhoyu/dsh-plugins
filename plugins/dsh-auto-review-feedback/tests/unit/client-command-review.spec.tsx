@@ -139,6 +139,8 @@ function renderPanel(overrides: Partial<AutoReviewFeedbackPanelProps> = {}, matc
     resolveReason: reason => reason.en,
     t,
     shortcuts: shortcutHarness.shortcuts,
+    toggleSidebar: () => {},
+    startSession: () => {},
     useChat: useChatWithCommand('echo one'),
     ...overrides,
   }
@@ -282,6 +284,7 @@ describe('command inspector card', () => {
     const { container } = renderPanel({ useChat: useChatWithCommand('echo ok') })
     const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
     frame.setAttribute('data-sidebar-collapsed', '')
+    mockRect(frame, { left: 0, top: 0, width: 1440, height: 900 })
     const center = document.querySelector<HTMLElement>('[data-test-center]')!
     mockRect(center, { left: 0, top: 0, width: 1440, height: 900 })
     const rootElement = document.querySelector('.arf-root') as HTMLElement
@@ -298,9 +301,33 @@ describe('command inspector card', () => {
       expect(overlay?.style.getPropertyValue('--arf-chrome-inset-left')).toBe('160px')
       expect(leading.style.zIndex).toBe('2147483001')
     })
+    expect(screen.queryByRole('button', { name: 'Open sidebar' })).toBeNull()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     await waitFor(() => { expect(document.querySelector('[data-arf-overlay]')).toBeNull() })
     expect(leading.style.zIndex).toBe('')
+  })
+
+  it('fills the window and draws the sidebar and New Session actions when the sidebar keeps only a rail', async () => {
+    routeFetch()
+    const toggleSidebar = vi.fn()
+    const startSession = vi.fn()
+    renderPanel({ useChat: useChatWithCommand('echo ok'), toggleSidebar, startSession })
+    const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
+    frame.setAttribute('data-sidebar-collapsed', '')
+    mockRect(frame, { left: 0, top: 0, width: 1440, height: 900 })
+    const center = document.querySelector<HTMLElement>('[data-test-center]')!
+    mockRect(center, { left: 56, top: 0, width: 1384, height: 900 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.left).toBe('0px')
+      expect(overlay?.style.width).toBe('1440px')
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Open sidebar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    expect(toggleSidebar).toHaveBeenCalledTimes(1)
+    expect(startSession).toHaveBeenCalledTimes(1)
   })
 
   it('lets an open sidebar drawer paint over the inspector instead of raising its chrome', async () => {

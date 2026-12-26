@@ -12,6 +12,10 @@ export interface AutoReviewFeedbackInjected {
     readonly resolveReason: (reason: NonNullable<ApprovalLike['displayReason']>) => string;
     /** DSH's window-wide keyboard input, shared with every page region. */
     readonly shortcuts: Pick<Shortcuts, 'observeFixedInput'>;
+    /** Toggle DSH's sidebar when the inspector covers its rail. */
+    readonly toggleSidebar: () => void;
+    /** Start DSH's New Session flow when the inspector covers its rail. */
+    readonly startSession: () => void;
 }
 /**
  * Props the card actually consumes. The slot registration provides the full
