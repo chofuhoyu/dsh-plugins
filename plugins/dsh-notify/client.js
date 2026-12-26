@@ -1913,6 +1913,14 @@ window.__ModuleLoader__.load({
         'test.error.disposed': 'The local notification channel is shutting down.',
         'test.error.toast-failed': 'The Windows toast failed to display.',
         'test.error.toast-setup-failed': 'The Windows toast click bridge could not be prepared.',
+        'windows.title': 'Windows notification integration',
+        'windows.desc': 'Windows Desktop sends notifications as DSH Notify. The first notification registers a per-user COM activator under HKCU and keeps its helper script and click inbox in %LOCALAPPDATA%\\dsh-notify-local. Nothing is installed system-wide or for other users.',
+        'windows.removeLabel': 'Remove Windows notification integration',
+        'windows.removeDesc': 'Deletes the DSH Notify registration and %LOCALAPPDATA%\\dsh-notify-local. The next Windows notification prepares them again while the local channel is enabled.',
+        'windows.remove': 'Remove registration and files',
+        'windows.removing': 'Removing…',
+        'windows.removed': 'Windows notification registration and local files were removed. They will be prepared again on the next Windows notification.',
+        'windows.failed': 'Could not remove the Windows notification registration or files.',
         'route.title': 'Routing and behaviour',
         'route.desc': 'Choose which events reach the local channel in Settings → Notifications. Clicking a notification opens that session.',
         'route.click': 'The click opens the session in the DSH page that displayed the notification. In DSH Desktop the window is brought back to the front as well.',
@@ -1955,6 +1963,14 @@ window.__ModuleLoader__.load({
         'test.error.disposed': '本地通知渠道正在停止。',
         'test.error.toast-failed': 'Windows 原生通知显示失败。',
         'test.error.toast-setup-failed': 'Windows 通知点击桥接无法准备。',
+        'windows.title': 'Windows 通知集成',
+        'windows.desc': 'Windows 桌面版以 DSH Notify 身份发送通知。第一次通知时会为当前用户注册 COM 激活器（HKCU），并把辅助脚本和点击收件箱放在 %LOCALAPPDATA%\\dsh-notify-local。不会做系统级安装。',
+        'windows.removeLabel': '移除 Windows 通知集成',
+        'windows.removeDesc': '删除 DSH Notify 的注册项和 %LOCALAPPDATA%\\dsh-notify-local。本地通知组件保持启用时，下一次 Windows 通知会重新准备这些内容。',
+        'windows.remove': '移除注册和本地文件',
+        'windows.removing': '正在移除…',
+        'windows.removed': '已移除 Windows 通知注册和本地文件；下一次 Windows 通知时会重新准备。',
+        'windows.failed': '无法移除 Windows 通知注册或本地文件。',
         'route.title': '路由与行为',
         'route.desc': '在「设置 → 通知」中选择哪些事件发送到本地渠道。点击通知会打开对应会话。',
         'route.click': '点击通知会在显示它的 DSH 页面中打开对应会话；桌面版还会把窗口带回前台。',
@@ -2472,6 +2488,8 @@ window.__ModuleLoader__.load({
         const [requesting, setRequesting] = useState(false)
         const [testing, setTesting] = useState(false)
         const [notice, setNotice] = useState(undefined)
+        const [removingWindows, setRemovingWindows] = useState(false)
+        const [windowsNotice, setWindowsNotice] = useState(undefined)
 
         useEffect(() => {
           const refresh = () => { setPermission(effectivePermission()) }
@@ -2518,6 +2536,20 @@ window.__ModuleLoader__.load({
           }
         }
 
+        const removeWindowsIntegration = async () => {
+          setRemovingWindows(true)
+          setWindowsNotice(undefined)
+          try {
+            const result = await postJson('windows-cleanup', {}, requestTimeout())
+            if (result?.ok !== true) throw new Error(result?.error ?? 'cleanup-failed')
+            setWindowsNotice({ kind: 'success', text: t('windows.removed') })
+          } catch {
+            setWindowsNotice({ kind: 'error', text: t('windows.failed') })
+          } finally {
+            setRemovingWindows(false)
+          }
+        }
+
         const supported = permission !== 'unsupported'
         const granted = permission === 'granted'
         const permissionLabel = granted
@@ -2554,6 +2586,17 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'notify-local-btn', disabled: testing || !available, onClick: () => { void runTest() } },
                 testing ? t('test.sending') : t('test.send'))),
             notice === undefined ? null : h(Notice, { kind: notice.kind }, notice.text)),
+          usesNativeDesktop()
+            ? h(Card, { title: t('windows.title'), description: t('windows.desc') },
+              h(Row, { label: t('windows.removeLabel'), description: t('windows.removeDesc') },
+                h('button', {
+                  type: 'button',
+                  className: 'notify-local-btn',
+                  disabled: removingWindows,
+                  onClick: () => { void removeWindowsIntegration() },
+                }, removingWindows ? t('windows.removing') : t('windows.remove'))),
+              windowsNotice === undefined ? null : h(Notice, { kind: windowsNotice.kind }, windowsNotice.text))
+            : null,
           h(Card, { title: t('route.title') },
             h('div', { className: 'notify-local-tail' },
               h('p', { className: 'notify-local-hint' }, t('route.desc')),

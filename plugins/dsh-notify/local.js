@@ -17,7 +17,7 @@ export const name = 'notify-local'
 /**
  * Install the local channel and its page routes.
  * @param {import('@deepseek-ai/cordis').Context} ctx - Host plugin context.
- * @param {{ windows?: { show: (payload: object) => Promise<object>, dispose: () => Promise<void> | void } | null }} [options]
+ * @param {{ windows?: { show: (payload: object) => Promise<object>, dispose: () => Promise<void> | void, unregister?: () => Promise<object> } | null }} [options]
  *   Optional native toast backend override; `null` disables it for isolated Host tests.
  */
 export function installLocalNotifications(ctx, options = {}) {

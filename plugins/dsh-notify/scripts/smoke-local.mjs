@@ -37,6 +37,7 @@ const ACK_PATH = `${LOCAL_ROUTE_PREFIX}/ack`
 const STATE_PATH = `${LOCAL_ROUTE_PREFIX}/state`
 const FOCUS_PATH = `${LOCAL_ROUTE_PREFIX}/focus`
 const TOAST_PATH = `${LOCAL_ROUTE_PREFIX}/toast`
+const WINDOWS_CLEANUP_PATH = `${LOCAL_ROUTE_PREFIX}/windows-cleanup`
 
 function get(path) {
   return new Request(`http://dsh.test${path}`, { method: 'GET' })
@@ -318,7 +319,7 @@ function createPluginHarness(options = {}) {
 {
   const notifier = new LocalNotifier({ waitForClientMs: 50, ackTimeoutMs: 1000, pollTimeoutMs: 1000 })
   const routes = routesOf(createLocalRoutes(notifier, { focus: async () => ({ ok: true }) }))
-  assert.deepEqual([...routes.keys()].sort(), [ACK_PATH, FOCUS_PATH, POLL_PATH, STATE_PATH, TOAST_PATH].sort())
+  assert.deepEqual([...routes.keys()].sort(), [ACK_PATH, FOCUS_PATH, POLL_PATH, STATE_PATH, TOAST_PATH, WINDOWS_CLEANUP_PATH].sort())
   assert.deepEqual(routes.get(POLL_PATH).methods, ['GET'])
   assert.deepEqual(routes.get(ACK_PATH).methods, ['POST'])
 
@@ -364,6 +365,8 @@ function createPluginHarness(options = {}) {
 
   const noWindowsToast = routes.get(TOAST_PATH).fetch(post(TOAST_PATH, { title: 'Toast' }))
   assert.deepEqual(await (await noWindowsToast).json(), { ok: false, error: 'not-supported' })
+  const noWindowsCleanup = routes.get(WINDOWS_CLEANUP_PATH).fetch(post(WINDOWS_CLEANUP_PATH, {}))
+  assert.deepEqual(await (await noWindowsCleanup).json(), { ok: false, error: 'not-supported' })
 
   notifier.dispose()
 }
@@ -371,10 +374,15 @@ function createPluginHarness(options = {}) {
 {
   const notifier = new LocalNotifier({ pollTimeoutMs: 1000 })
   let shown
+  let removed = 0
   const routes = routesOf(createLocalRoutes(notifier, {
     windows: {
       async show(payload) {
         shown = payload
+        return { ok: true }
+      },
+      async unregister() {
+        removed += 1
         return { ok: true }
       },
     },
@@ -396,6 +404,14 @@ function createPluginHarness(options = {}) {
   assert.deepEqual(await failedResponse.json(), { ok: false, error: 'toast-failed' })
   const emptyTitle = await routes.get(TOAST_PATH).fetch(post(TOAST_PATH, { title: '', body: 'Body' }))
   assert.deepEqual(await emptyTitle.json(), { ok: false, error: 'toast-failed' })
+  const cleanupResponse = await routes.get(WINDOWS_CLEANUP_PATH).fetch(post(WINDOWS_CLEANUP_PATH, {}))
+  assert.deepEqual(await cleanupResponse.json(), { ok: true })
+  assert.equal(removed, 1)
+  const failedCleanup = routesOf(createLocalRoutes(notifier, {
+    windows: { show: async () => ({ ok: true }), unregister: async () => ({ ok: false, error: 'cleanup-failed' }) },
+  }))
+  const failedCleanupResponse = await failedCleanup.get(WINDOWS_CLEANUP_PATH).fetch(post(WINDOWS_CLEANUP_PATH, {}))
+  assert.deepEqual(await failedCleanupResponse.json(), { ok: false, error: 'cleanup-failed' })
   notifier.dispose()
 }
 
@@ -456,7 +472,7 @@ function createPluginHarness(options = {}) {
   installLocalNotifications(harness.ctx, { windows: null })
   assert.equal(harness.channels.length, 1)
   assert.equal(harness.channels[0].id, 'local')
-  assert.equal(harness.routes.length, 5)
+  assert.equal(harness.routes.length, 6)
 
   const routes = routesOf(harness.routes)
   const pollPromise = routes.get(POLL_PATH).fetch(get(`${POLL_PATH}${pollQuery('plugin-page')}`))
@@ -493,7 +509,7 @@ function createPluginHarness(options = {}) {
   const harness = createPluginHarness({ notify: false })
   installLocalNotifications(harness.ctx, { windows: null })
   assert.equal(harness.channels.length, 0)
-  assert.equal(harness.routes.length, 5)
+  assert.equal(harness.routes.length, 6)
   harness.dispose()
 }
 
@@ -520,19 +536,43 @@ async function until(predicate, message, timeoutMs = 2000) {
 
 function fakeWindowsRun(options = {}) {
   const calls = []
+  const registry = new Set(options.registry ?? [])
+  const missing = () => Object.assign(new Error('registry key not found'), {
+    stderr: 'ERROR: The system was unable to find the specified registry key or value.',
+  })
+  const hasKey = key => registry.has(key) || [...registry].some(entry => entry.startsWith(`${key}\\`))
+  const deleteKey = (key) => {
+    let removed = false
+    for (const entry of [...registry]) {
+      if (entry === key || entry.startsWith(`${key}\\`)) {
+        registry.delete(entry)
+        removed = true
+      }
+    }
+    return removed
+  }
   const run = async (command, args, execOptions) => {
     const scriptIndex = Array.isArray(args) ? args.indexOf('-File') : -1
     const script = scriptIndex >= 0 ? args[scriptIndex + 1] ?? '' : ''
     calls.push({ command, args, options: execOptions, script })
-    if (command === 'reg' && args[0] === 'add' && options.failAdd === true) {
-      throw Object.assign(new Error('reg failed'), { stderr: 'ERROR: Access is denied.' })
+    if (command === 'reg') {
+      if (args[0] === 'add') {
+        if (options.failAdd === true) {
+          throw Object.assign(new Error('reg failed'), { stderr: 'ERROR: Access is denied.' })
+        }
+        registry.add(args[1])
+      } else if (args[0] === 'delete') {
+        if (!deleteKey(args[1])) throw missing()
+      } else if (args[0] === 'query') {
+        if (!hasKey(args[1])) throw missing()
+      }
     }
     if (script.endsWith('windows-toast.ps1')) {
       return { stdout: options.toastOutput ?? 'toast shown\n', stderr: '' }
     }
     return { stdout: '', stderr: '' }
   }
-  return { calls, run }
+  return { calls, run, registry }
 }
 
 function fakeWindowsSpawn() {
@@ -693,6 +733,39 @@ function windowsOptions(dir, relay, spawned, overrides = {}) {
   assert.equal(focused, 2)
   await windows.dispose()
   assert.equal(warnings.length, 0)
+  await rm(dir, { recursive: true, force: true })
+}
+
+{
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-notify-local-'))
+  const stateDir = join(dir, 'state')
+  const icon = join(dir, 'icon.png')
+  await writeFile(icon, 'icon')
+  const relay = fakeWindowsRun()
+  const spawned = fakeWindowsSpawn()
+  const windows = new WindowsNativeToasts(windowsOptions(dir, relay, spawned, { stateDir, iconPath: icon }))
+  assert.deepEqual(await windows.show({ title: 'Cleanup', target: { sessionId: 'session-cleanup' } }), { ok: true })
+  const appKey = 'HKCU\\Software\\Classes\\AppUserModelId\\test.aumid'
+  const clsidKey = 'HKCU\\Software\\Classes\\CLSID\\{11111111-1111-1111-1111-111111111111}'
+  assert.ok(relay.registry.has(appKey))
+  assert.ok([...relay.registry].some(entry => entry.startsWith(`${clsidKey}\\LocalServer32`)))
+  assert.ok(existsSync(windows.actionsPath()))
+  assert.ok(existsSync(windows.activatorPath()))
+  const warm = spawned.calls[0].child
+
+  assert.deepEqual(await windows.unregister(), { ok: true })
+  assert.equal(warm.killed, true)
+  assert.equal(existsSync(stateDir), false, 'cleanup removes the state directory and its files')
+  assert.equal([...relay.registry].some(entry => entry === appKey || entry.startsWith(`${appKey}\\`)), false)
+  assert.equal([...relay.registry].some(entry => entry === clsidKey || entry.startsWith(`${clsidKey}\\`)), false)
+  assert.ok(relay.calls.some(call => call.command === 'reg' && call.args[0] === 'query' && call.args[1] === appKey))
+
+  // The component stays active: the next notification prepares everything again.
+  assert.deepEqual(await windows.show({ title: 'Prepared again' }), { ok: true })
+  assert.equal(existsSync(windows.actionsPath()), true)
+  assert.ok(relay.registry.has(appKey))
+  assert.equal(spawned.calls.length, 2)
+  await windows.dispose()
   await rm(dir, { recursive: true, force: true })
 }
 

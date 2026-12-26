@@ -83,7 +83,7 @@ macOS 上，Electron 的 `UNUserNotificationCenter` 后端有一个已知上游�
 
 Windows Desktop 第一次显示通知前会准备点击链路：创建 `%LOCALAPPDATA%\dsh-notify-local\actions` 作为点击收件箱；把包内的 `windows-activator.ps1` 复制到 `%LOCALAPPDATA%\dsh-notify-local\windows-activator.ps1`；在 `HKCU\Software\Classes\AppUserModelId\dsh-notify-local` 写入 DisplayName（`DSH Notify`）、CustomActivator 和 IconUri；在 `HKCU\Software\Classes\CLSID\{7B6E4D3A-2C5F-4E8A-9D1B-6A0C3F2E8D74}\LocalServer32` 注册当前用户的 COM 本地服务。服务通过 `conhost --headless` 隐藏启动 Windows PowerShell（没有 headless 控制台时退回 `-WindowStyle Hidden`），运行稳定的 activator 副本并把点击参数写入收件箱。Host 还会启动一份跟随自己进程的 activator 作为热服务，点击无需冷启动；Host 退出后，Windows 的 DcomLaunch 仍会按注册命令拉起 activator，空闲 10 分钟后退出。升级不会让注册命令指向被替换的插件安装目录。旧版本在 `HKCU\Software\Classes\dsh-notify-local` 留下的协议处理程序会在注册时删除，早期的 `state.json` 与回环点击服务不再使用。
 
-组件停止时会结束热服务并停止读取收件箱，但保留 COM 注册和稳定 activator 副本，因此 DSH 退出后点击遗留通知仍会写入点击目标，由下一次运行的 Host 取走。移除注册项和状态目录可用：
+组件停止时会结束热服务并停止读取收件箱，但保留 COM 注册和稳定 activator 副本，因此 DSH 退出后点击遗留通知仍会写入点击目标，由下一次运行的 Host 取走。Windows Desktop 的「设置 → 本地通知」里有「Windows 通知集成」卡片，会说明这些当前用户数据和注册项，并提供「移除注册和本地文件」按钮（移除后本地组件保持启用时，下一次通知会重新准备）。也可以手动移除注册项和状态目录：
 
 ```powershell
 reg delete "HKCU\Software\Classes\AppUserModelId\dsh-notify-local" /f
@@ -116,6 +116,7 @@ macOS 与 DSH Web 中，页面的 Notification `click` 回调直接处理点击�
 | `/api/notify-local/state` | POST | 页面在焦点或可见性变化时刷新长轮询状态 |
 | `/api/notify-local/focus` | POST | DSH Desktop 页面请求把主窗口带回前台 |
 | `/api/notify-local/toast` | POST | Windows Desktop 页面请求显示一条原生 toast |
+| `/api/notify-local/windows-cleanup` | POST | Windows Desktop 设置页移除当前用户的 COM 注册、收件箱和 activator 文件 |
 
 所有路由都在 `/api` 下，由 Connection 的 owner peer 认证保护。渠道返回的失败原因会进入通知记录：
 

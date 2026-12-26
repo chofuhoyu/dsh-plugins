@@ -433,6 +433,44 @@ export class WindowsNativeToasts {
     } catch {}
   }
 
+  /**
+   * Remove this channel's per-user registration and local files. The next
+   * Windows notification prepares them again while the component stays active.
+   * @returns {Promise<{ ok: boolean, error?: string }>} cleanup outcome.
+   */
+  async unregister() {
+    if (!this.isSupported()) return { ok: false, error: 'not-supported' }
+    this.ready = undefined
+    this.stopWarmActivator()
+    this.stopInbox()
+    const keys = [
+      `HKCU\\Software\\Classes\\AppUserModelId\\${this.aumid}`,
+      `HKCU\\Software\\Classes\\CLSID\\${this.clsid}`,
+      `HKCU\\Software\\Classes\\${WINDOWS_PROTOCOL}`,
+    ]
+    let ok = true
+    for (const key of keys) {
+      try {
+        await this.run('reg', ['delete', key, '/f'], this.execOptions(SETUP_TIMEOUT_MS))
+      } catch {
+        // A missing key is already the desired end state.
+      }
+      try {
+        await this.run('reg', ['query', key], this.execOptions(SETUP_TIMEOUT_MS))
+        ok = false
+      } catch {
+        // The key is gone.
+      }
+    }
+    try {
+      rmSync(this.stateDir, { recursive: true, force: true })
+    } catch (error) {
+      ok = false
+      this.warn(`could not remove the toast state directory: ${describeError(error)}`)
+    }
+    return ok ? { ok: true } : { ok: false, error: 'cleanup-failed' }
+  }
+
   /** Call the focus helper without letting a rejection escape. */
   triggerFocus() {
     try {

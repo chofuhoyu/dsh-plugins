@@ -75,7 +75,7 @@ function stateFromBody(value) {
 /**
  * Build the local channel's route table.
  * @param {import('./notifier.js').LocalNotifier} notifier - delivery broker.
- * @param {{ focus?: typeof focusPrimaryWindow, windows?: { show: (payload: object) => Promise<object> } }} [options] - focus and Windows toast overrides for tests.
+ * @param {{ focus?: typeof focusPrimaryWindow, windows?: { show: (payload: object) => Promise<object>, unregister?: () => Promise<object> } }} [options] - focus and Windows toast overrides for tests.
  * @returns {Array<object>} Connection fetch routes.
  */
 export function createLocalRoutes(notifier, options = {}) {
@@ -154,6 +154,27 @@ export function createLocalRoutes(notifier, options = {}) {
     })
   }
 
+  const windowsCleanupRoute = async (request) => {
+    const body = await readJson(request)
+    if (!body.ok) return body.response
+    if (windows === undefined || typeof windows.unregister !== 'function') {
+      return json({ ok: false, error: 'not-supported' })
+    }
+    try {
+      const result = await windows.unregister()
+      if (result?.ok === true) return json({ ok: true })
+      return json({
+        ok: false,
+        error: typeof result?.error === 'string' && result.error !== '' ? result.error : 'cleanup-failed',
+      })
+    } catch (error) {
+      return json({
+        ok: false,
+        error: error instanceof Error ? error.message : 'cleanup-failed',
+      })
+    }
+  }
+
   return [
     {
       path: `${LOCAL_ROUTE_PREFIX}/poll`,
@@ -184,6 +205,12 @@ export function createLocalRoutes(notifier, options = {}) {
       methods: ['POST'],
       requestBody: 'buffered',
       fetch: request => guard(() => toastRoute(request)),
+    },
+    {
+      path: `${LOCAL_ROUTE_PREFIX}/windows-cleanup`,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: request => guard(() => windowsCleanupRoute(request)),
     },
   ]
 }
