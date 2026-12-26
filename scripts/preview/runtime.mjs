@@ -1,8 +1,9 @@
 import { spawn, execFileSync } from 'node:child_process'
 import {
-  existsSync, mkdirSync, readFileSync, rmSync, writeFileSync,
+  existsSync, mkdirSync, readFileSync, rmdirSync, rmSync, writeFileSync,
 } from 'node:fs'
 import { createHash } from 'node:crypto'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -14,6 +15,8 @@ const SENSITIVE_ENV = [
   'ARK_API_KEY', 'VOLCENGINE_API_KEY', 'OPENROUTER_API_KEY', 'XAI_API_KEY', 'MISTRAL_API_KEY',
 ]
 const SNAPSHOT_ENV = ['DSH_SNAPSHOT', 'DSH_SNAPSHOT_FILE', 'DSH_SNAPSHOT_OVERRIDE', 'DSH_SNAPSHOT_CHILD_FILES']
+const PREVIEW_TEMP_PREFIX = 'dsh-'
+const RUNTIME_HASH_LENGTH = 12
 
 function windowsDesktopCli(env) {
   const candidates = []
@@ -60,27 +63,93 @@ function pluginBranch(root) {
   }
 }
 
-function runtimeKey(root) {
-  const branch = pluginBranch(root).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 48) || 'detached'
-  const hash = createHash('sha1').update(resolve(root)).digest('hex').slice(0, 8)
-  return `${branch}-${hash}`
+function previewHash(value) {
+  return createHash('sha256').update(value).digest('hex').slice(0, RUNTIME_HASH_LENGTH)
 }
 
-export function previewRuntimeRoot(root) {
-  return join(root, '.preview')
+/**
+ * The per-checkout preview root. It lives in the operating system temp
+ * directory so deep worktree paths never lengthen DSH's session log paths.
+ * The fixed-length hash keeps the directory stable for one checkout and
+ * branch while keeping branch names and the worktree path off disk.
+ */
+export function previewRuntimeRoot(root, branch = pluginBranch(root)) {
+  return join(tmpdir(), `${PREVIEW_TEMP_PREFIX}${previewHash(`checkout\0${resolve(root)}\0${branch}`)}`)
 }
 
-function assertLocalPath(root, target) {
-  const base = resolve(previewRuntimeRoot(root))
+/**
+ * The disposable run directory for one scenario. The hash includes both the
+ * plugin and the scenario so equal ids in different plugins, different
+ * scenarios, and different worktrees cannot share state.
+ */
+export function scenarioRuntimePath(root, scenarioId, { branch = pluginBranch(root), pluginDir = '' } = {}) {
+  if (typeof scenarioId !== 'string' || scenarioId === '') {
+    throw new TypeError('scenario id must be a non-empty string')
+  }
+  const plugin = pluginDir === '' ? '' : resolve(pluginDir)
+  return join(previewRuntimeRoot(root, branch), previewHash(`scenario\0${plugin}\0${scenarioId}`))
+}
+
+/**
+ * Build the preview-only `--patch` overlay. The generated workspace-controller
+ * row keeps the default workspace inside this run's isolated directory; the
+ * scenario's own rows follow it, so DSH's ordered patch application still lets
+ * a scenario explicitly override the baseline.
+ */
+export function previewPatch(runtimeDir, scenarioPatch) {
+  if (scenarioPatch !== undefined && !Array.isArray(scenarioPatch)) {
+    throw new TypeError('scenario patch must be an array')
+  }
+  return [
+    { id: 'workspace-controller', config: { documentsDirectory: resolve(runtimeDir) } },
+    ...(scenarioPatch ?? []),
+  ]
+}
+
+function windowsLongPath(target) {
+  if (process.platform !== 'win32') return target
+  const absolute = resolve(target)
+  if (absolute.startsWith('\\\\?\\')) return absolute
+  return absolute.startsWith('\\\\') ? `\\\\?\\UNC\\${absolute.slice(2)}` : `\\\\?\\${absolute}`
+}
+
+/**
+ * Validate that a cleanup target is strictly inside this checkout's preview
+ * temp root. The root itself and sibling paths (including the rest of the OS
+ * temp directory) are always refused.
+ */
+export function assertPreviewRuntimePath(root, target, { branch = pluginBranch(root) } = {}) {
+  const base = resolve(previewRuntimeRoot(root, branch))
   const full = resolve(target)
-  if (full !== base && !full.startsWith(base + sep)) {
-    throw new Error(`refusing to touch a path outside ${base}: ${full}`)
+  if (full === base || !full.startsWith(base + sep)) {
+    throw new Error(`refusing to remove a path outside preview runtime root ${base}: ${full}`)
   }
   return full
 }
 
-export function scenarioRuntimePath(root, scenarioId) {
-  return join(previewRuntimeRoot(root), runtimeKey(root), scenarioId)
+/**
+ * Remove one preview run with Node's long-path-capable filesystem API. Besides
+ * strict containment, the target must be the exact path derived for this
+ * checkout, branch, plugin, and scenario, so it cannot delete another preview
+ * sharing the same checkout root. The now-empty per-checkout root is then
+ * pruned when no other scenario is using it.
+ */
+export function cleanupPreviewRuntime(root, target, { branch = pluginBranch(root), pluginDir = '', scenarioId } = {}) {
+  if (typeof scenarioId !== 'string' || scenarioId === '') {
+    throw new TypeError('scenario id must be a non-empty string')
+  }
+  const base = resolve(previewRuntimeRoot(root, branch))
+  const full = assertPreviewRuntimePath(root, target, { branch })
+  const expected = scenarioRuntimePath(root, scenarioId, { branch, pluginDir })
+  if (full !== expected) {
+    throw new Error(`refusing to remove a different preview runtime (${full}); expected ${expected}`)
+  }
+  rmSync(windowsLongPath(full), { recursive: true, force: true, maxRetries: 8, retryDelay: 100 })
+  try {
+    rmdirSync(windowsLongPath(base))
+  } catch {
+    // Other scenarios may still be using this checkout's preview root.
+  }
 }
 
 function needsWindowsCommandShell(command) {
@@ -107,19 +176,30 @@ function spawnChild(command, args, options) {
 function killProcessTree(child, signal = 'SIGTERM') {
   if (process.platform !== 'win32' || typeof child.pid !== 'number') {
     try { child.kill(signal) } catch {}
-    return
+    return Promise.resolve()
   }
-  try {
-    const taskkill = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
-      stdio: 'ignore',
-      windowsHide: true,
-    })
-    taskkill.on('error', () => {
+  return new Promise((resolveKill) => {
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      resolveKill()
+    }
+    try {
+      const taskkill = spawn('taskkill.exe', ['/pid', String(child.pid), '/t', '/f'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+      taskkill.once('error', () => {
+        try { child.kill(signal) } catch {}
+        finish()
+      })
+      taskkill.once('exit', finish)
+    } catch {
       try { child.kill(signal) } catch {}
-    })
-  } catch {
-    try { child.kill(signal) } catch {}
-  }
+      finish()
+    }
+  })
 }
 
 function runProcess(command, args, { cwd, env, timeoutMs = 120_000 } = {}) {
@@ -156,7 +236,7 @@ function runProcess(command, args, { cwd, env, timeoutMs = 120_000 } = {}) {
   })
 }
 
-function previewEnv(pluginDir, dshHome, runtimeDir, scenarioDir) {
+function previewEnv(pluginDir, dshHome, runtimeDir, workspaceDir, scenarioDir) {
   const env = { ...process.env }
   for (const name of [...SENSITIVE_ENV, ...SNAPSHOT_ENV]) delete env[name]
   Object.assign(env, {
@@ -164,6 +244,7 @@ function previewEnv(pluginDir, dshHome, runtimeDir, scenarioDir) {
     DSH_TELEMETRY_DISABLED: '1',
     NO_COLOR: '1',
     DSH_PREVIEW_PLUGIN_DIR: pluginDir,
+    DSH_PREVIEW_WORKSPACE_DIR: workspaceDir,
   })
   if (scenarioDir) {
     Object.assign(env, {
@@ -258,8 +339,8 @@ function waitForStatus(file, timeoutMs) {
 
 /**
  * A disposable DSH process prepared for one scenario. The DSH home, profile,
- * workspace and status file live under .preview and are never shared with the
- * user's DSH or another branch.
+ * workspace, logs, and status file live under the OS temp preview root and are
+ * never shared with the user's DSH, another scenario, or another branch.
  */
 export class DshPreviewRuntime {
   constructor({ root, pluginDir, pluginName, kitDir, dshBin, scenario, branch, dshVersion, pluginVersion, build = true }) {
@@ -274,16 +355,23 @@ export class DshPreviewRuntime {
     this.pluginVersion = pluginVersion
     this.build = build
     this.child = undefined
-    this.runtimeDir = scenarioRuntimePath(root, scenario.id)
+    this.runtimeDir = scenarioRuntimePath(root, scenario.id, { branch, pluginDir })
     this.dshHome = join(this.runtimeDir, 'dsh-home')
-    this.workspaceDir = join(this.runtimeDir, 'workspace')
+    this.workspaceDir = join(this.runtimeDir, 'deepseek-harness', 'default-workspace')
     this.statusFile = join(this.runtimeDir, 'status.json')
     this.warning = ''
   }
 
+  removeRuntimeDirectory() {
+    cleanupPreviewRuntime(this.root, this.runtimeDir, {
+      branch: this.branch,
+      pluginDir: this.pluginDir,
+      scenarioId: this.scenario.id,
+    })
+  }
+
   async start() {
-    assertLocalPath(this.root, this.runtimeDir)
-    rmSync(this.runtimeDir, { recursive: true, force: true })
+    this.removeRuntimeDirectory()
     mkdirSync(this.dshHome, { recursive: true })
     mkdirSync(this.workspaceDir, { recursive: true })
     if (this.build) await runBuild(this.pluginDir, this.pluginName)
@@ -301,14 +389,12 @@ export class DshPreviewRuntime {
     })
 
     const args = ['--profile', 'web']
-    if (this.scenario.patch !== undefined) {
-      const patchFile = join(this.runtimeDir, 'patch.json')
-      writeFileSync(patchFile, `${JSON.stringify(this.scenario.patch, null, 2)}\n`)
-      args.push('--patch', patchFile)
-    }
+    const patchFile = join(this.runtimeDir, 'patch.json')
+    writeFileSync(patchFile, `${JSON.stringify(previewPatch(this.runtimeDir, this.scenario.patch), null, 2)}\n`)
+    args.push('--patch', patchFile)
     args.push('--host', '127.0.0.1', '--port', '0', '--no-open')
 
-    const env = previewEnv(this.pluginDir, this.dshHome, this.runtimeDir, this.scenario.dir)
+    const env = previewEnv(this.pluginDir, this.dshHome, this.runtimeDir, this.workspaceDir, this.scenario.dir)
     const logFile = join(this.runtimeDir, 'dsh.log')
     let output = ''
     const append = (stream) => {
@@ -373,23 +459,28 @@ export class DshPreviewRuntime {
   async stop() {
     const child = this.child
     this.child = undefined
-    if (!child || child.exitCode !== null) return
-    await new Promise((resolveStop) => {
-      const timer = setTimeout(() => {
-        killProcessTree(child, 'SIGKILL')
-        resolveStop()
-      }, 3000)
-      child.once('exit', () => {
-        clearTimeout(timer)
-        resolveStop()
-      })
-      try {
-        killProcessTree(child, 'SIGTERM')
-      } catch {
-        clearTimeout(timer)
-        resolveStop()
+    try {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        await new Promise((resolveStop) => {
+          let settled = false
+          const finish = () => {
+            if (settled) return
+            settled = true
+            clearTimeout(timer)
+            resolveStop()
+          }
+          const timer = setTimeout(() => {
+            void killProcessTree(child, 'SIGKILL').finally(finish)
+          }, 3000)
+          child.once('exit', finish)
+          void killProcessTree(child, 'SIGTERM').finally(() => {
+            if (child.exitCode !== null || child.signalCode !== null) finish()
+          })
+        })
       }
-    })
+    } finally {
+      this.removeRuntimeDirectory()
+    }
   }
 }
 

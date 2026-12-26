@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798292597,
+          "publishTimestamp": 1798294250,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "0de78ce530598264ccbdaef0dfd206a084e7b883",
+            "commit": "df868ee66e009191ecebbf57cb11ed3fecef4680",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,11 +76,11 @@
       "versions": [
         {
           "version": "0.6.6",
-          "publishTimestamp": 1798292597,
+          "publishTimestamp": 1798294250,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "0de78ce530598264ccbdaef0dfd206a084e7b883",
+            "commit": "df868ee66e009191ecebbf57cb11ed3fecef4680",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
@@ -109,11 +109,11 @@
       "versions": [
         {
           "version": "0.2.5",
-          "publishTimestamp": 1798292597,
+          "publishTimestamp": 1798294250,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "0de78ce530598264ccbdaef0dfd206a084e7b883",
+            "commit": "df868ee66e009191ecebbf57cb11ed3fecef4680",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
@@ -153,12 +153,12 @@
       },
       "versions": [
         {
-          "version": "0.1.3",
-          "publishTimestamp": 1798292597,
+          "version": "0.1.4",
+          "publishTimestamp": 1798294250,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "0de78ce530598264ccbdaef0dfd206a084e7b883",
+            "commit": "df868ee66e009191ecebbf57cb11ed3fecef4680",
             "path": "plugins/dsh-notify"
           }
         }
@@ -192,11 +192,11 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1798292597,
+          "publishTimestamp": 1798294250,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "0de78ce530598264ccbdaef0dfd206a084e7b883",
+            "commit": "df868ee66e009191ecebbf57cb11ed3fecef4680",
             "path": "plugins/dsh-relay"
           }
         }

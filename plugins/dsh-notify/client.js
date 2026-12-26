@@ -515,9 +515,11 @@ window.__ModuleLoader__.load({
 .bark-row-copy { flex:1; min-width:0; }
 .bark-row-label { font-size:14px; line-height:20px; }
 .bark-row-desc { margin-top:2px; font-size:12px; line-height:18px; color:var(--dsw-alias-label-secondary); }
+.bark-row-detail { margin-top:6px; min-width:0; }
 .bark-row-control { flex:0 0 auto; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .bark-row-stack .bark-row-control { flex:1 1 auto; flex-direction:column; align-items:stretch; gap:8px; }
 .bark-row-stack .bark-input, .bark-row-stack .bark-select { width:100%; }
+.bark-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:8px; }
 .bark-input, .bark-select, .bark-textarea { box-sizing:border-box; border:0.5px solid var(--dsw-alias-border-l4); border-radius:var(--dsw-radius-md); background:var(--dsw-alias-bg-layer-1); color:var(--dsw-alias-label-primary); font-family:inherit; font-size:13px; line-height:20px; padding:6px 10px; min-height:32px; }
 .bark-input { width:280px; max-width:100%; }
 .bark-input-small { width:92px; text-align:right; }
@@ -567,7 +569,10 @@ window.__ModuleLoader__.load({
 .bark-btn:disabled { opacity:.4; cursor:not-allowed; }
 .bark-btn.danger { color:var(--dsw-alias-state-error-primary); }
 .bark-btn.small { height:28px; padding:0 10px; font-size:12px; }
-.bark-notice { font-size:12px; line-height:18px; white-space:pre-wrap; }
+.bark-btn-swap { display:inline-grid; align-items:center; justify-items:center; }
+.bark-btn-swap > span { grid-area:1 / 1; white-space:nowrap; }
+.bark-btn-swap .bark-btn-label-hidden { visibility:hidden; }
+.bark-notice { font-size:12px; line-height:18px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .bark-notice.success { color:var(--dsw-alias-state-success-primary); }
 .bark-notice.warn { color:var(--dsw-alias-state-warn-primary); }
 .bark-notice.error { color:var(--dsw-alias-state-error-primary); }
@@ -802,11 +807,14 @@ window.__ModuleLoader__.load({
     }
 
     /** One labelled settings row. */
-    function Row({ label, description, children, stack = false }) {
+    function Row({ label, description, children, stack = false, detail, busy = false }) {
       return h('div', { className: stack ? 'bark-row bark-row-stack' : 'bark-row' },
         h('div', { className: 'bark-row-copy' },
           h('div', { className: 'bark-row-label' }, label),
-          description !== undefined ? h('div', { className: 'bark-row-desc' }, description) : null),
+          description !== undefined ? h('div', { className: 'bark-row-desc' }, description) : null,
+          detail === undefined
+            ? null
+            : h('div', { className: 'bark-row-detail', 'aria-busy': busy ? 'true' : undefined }, detail)),
         h('div', { className: 'bark-row-control' }, children))
     }
 
@@ -1338,7 +1346,8 @@ window.__ModuleLoader__.load({
 
       const runTest = useCallback(async () => {
         setTesting(true)
-        setTestResult(undefined)
+        // Keep the previous result mounted while the next attempt is in
+        // flight; clearing it collapses the row and makes the page jump.
         try {
           await api('test', { method: 'POST', body: { channelId: 'bark' }, timeout: 20_000 })
           setTestResult({ ok: true })
@@ -1600,7 +1609,7 @@ window.__ModuleLoader__.load({
               'aria-label': t('key.label'),
               onChange: event => setKeyDraft(event.target.value),
             }),
-            h('div', { style: { display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: '8px' } },
+            h('div', { className: 'bark-actions' },
               keyNotice === undefined ? null : h(Notice, { kind: keyNotice.kind }, keyNotice.text),
               h('button', {
                 type: 'button',
@@ -1619,18 +1628,31 @@ window.__ModuleLoader__.load({
                   },
                 }, clearArmed ? t('key.clearConfirm') : t('key.clear'))
                 : null)),
-          h(Row, { label: t('test.title'), description: t('test.desc') },
+          h(Row, {
+            label: t('test.title'),
+            description: t('test.desc'),
+            detail: testResult === undefined
+              ? undefined
+              : testResult.ok
+                ? h(Notice, { kind: 'success' }, t('test.success'))
+                : h(Notice, { kind: 'error' }, testResult.error),
+            busy: testing,
+          },
             h('button', {
               type: 'button',
               className: 'bark-btn small',
               disabled: testing || !key.configured,
+              'aria-busy': testing ? 'true' : undefined,
               onClick: () => { void runTest() },
-            }, testing ? t('test.sending') : t('test.button')),
-            testResult === undefined
-              ? null
-              : testResult.ok
-                ? h(Notice, { kind: 'success' }, t('test.success'))
-                : h(Notice, { kind: 'error' }, testResult.error))),
+            }, h('span', { className: 'bark-btn-swap' },
+              h('span', {
+                className: testing ? 'bark-btn-label-hidden' : undefined,
+                'aria-hidden': testing ? 'true' : undefined,
+              }, t('test.button')),
+              h('span', {
+                className: testing ? undefined : 'bark-btn-label-hidden',
+                'aria-hidden': testing ? undefined : 'true',
+              }, t('test.sending')))))),
 
         h(Card, { title: t('content.title'), description: t('content.desc') },
           h(Row, { label: t('content.titleLabel'), stack: true },

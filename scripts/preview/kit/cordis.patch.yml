@@ -1,3 +1,21 @@
+# Baseline of the disposable preview DSH. These rows suppress the Web UI's
+# blocking first-run dialogs. The runner's generated --patch overlay also
+# restricts workspace-controller.documentsDirectory to this run's short temp
+# directory, and a scenario's own rows follow that baseline in the same overlay
+# so a scenario can deliberately override any row when it tests it.
+#
+# ui-settings-models: never open the sign-in / API-key onboarding step
+# automatically. The Models page and explicit API-key editing remain available.
+- id: ui-settings-models
+  config:
+    credentialOnboarding: false
+#
+# ui-settings-general: mark the current preview notice as acknowledged. Keep
+# this value equal to WELCOME_NOTICE_VERSION in the installed DSH.
+- id: ui-settings-general
+  config:
+    welcomeNoticeVersion: '2026-09-28.1'
+#
 - insert:
     - id: preview-kit
       name: dsh-preview-kit
