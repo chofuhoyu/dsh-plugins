@@ -93,13 +93,18 @@ async function main() {
     }),
     scan,
     getActive: () => active,
-    setActive: (value) => { active = value },
+    async stop() {
+      const previous = runtime
+      runtime = undefined
+      active = undefined
+      if (previous) await previous.stop()
+    },
     async activate(id, { restart = false } = {}) {
       const scenario = selectScenario(pluginDir, id)
-      if (runtime) await runtime.stop()
+      const previous = runtime
       runtime = undefined
-      if (restart) active = undefined
       active = { scenarioId: id, starting: true }
+      if (previous) await previous.stop()
       try {
         const started = new DshPreviewRuntime({
           root: ROOT,
