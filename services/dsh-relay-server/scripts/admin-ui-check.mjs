@@ -432,6 +432,9 @@ try {
   // selecting a workspace first.
   await evaluate("document.querySelector('.directory-panel [data-action=\"open-remote-session\"][data-session-id=\"ui-session\"]').click()")
   await until(evaluate, "location.pathname.startsWith('/s/') && document.querySelector('#sessionTitle')?.textContent === 'UI 会话'", 'home list opens the session directly')
+  await evaluate("document.querySelector('#sideSessions .side-session-list').click()")
+  await sleep(150)
+  assert.equal(await evaluate("location.pathname.startsWith('/s/')"), true, 'session list gaps must not return to the session home')
   // The blank surface of the sidebar session card also returns to the session
   // home; its rows, title link, picker, and new-session button keep their actions.
   await evaluate("document.querySelector('#sideSessions').click()")

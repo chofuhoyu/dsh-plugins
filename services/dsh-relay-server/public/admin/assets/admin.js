@@ -4795,9 +4795,10 @@ function onSideSessionsHomeClick(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const target = event.target instanceof Element ? event.target : null;
   if (!target || !target.closest('.side-sessions')) return;
-  // The title link, instance picker, new-session button, and session rows keep
-  // their own actions; the remaining card surface returns to the session home.
-  if (target.closest('a[href], button, select, input, textarea, label, option, [data-action], [data-copy]')) return;
+  // Keep the interactive controls on their own actions, leave the session list
+  // surface inert so the narrow gaps between rows never navigate, and route the
+  // rest of the card to the session home.
+  if (target.closest('a[href], button, select, input, textarea, label, option, [data-action], [data-copy], .side-session-list')) return;
   const route = parseAppRoute();
   if (route.name === 'sessions' && !route.unknown) {
     closeNav();
