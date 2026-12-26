@@ -352,14 +352,30 @@ try {
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /\/work\/second/)
   // Session search filters by title, workspace, path, or session ID without
   // rebuilding the whole view.
+  assert.equal(await evaluate(`(() => {
+    const input = document.querySelector('#sessionSearch');
+    input.focus();
+    input.value = '第二';
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
+    return document.querySelectorAll('#directorySessionList .remote-session').length;
+  })()`), 4, 'IME composition must not filter the list')
+  await sleep(260)
+  assert.equal(await evaluate("document.querySelectorAll('#directorySessionList .remote-session').length"), 4, 'IME composition must not filter the list after the debounce delay')
   await evaluate(`(() => {
     const input = document.querySelector('#sessionSearch');
     input.value = '第二工作区';
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`)
+  assert.equal(await evaluate("document.querySelectorAll('#directorySessionList .remote-session').length"), 4, 'typing must not rebuild the result list on every input event')
   await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 1 && document.querySelector('#directorySessionList')?.innerText.includes('最新会话')", 'session search filters the home list')
   assert.equal(await evaluate("document.querySelector('#directorySessionCount').textContent"), '1/4')
   await screenshot('desktop-session-search.png')
+  // A background directory refresh must not replace the focused search input.
+  await evaluate("window.__sessionSearchInput = document.querySelector('#sessionSearch'); document.querySelector('[data-action=\"refresh-directory\"]').click()")
+  await sleep(600)
+  assert.equal(await evaluate("document.querySelector('#sessionSearch') === window.__sessionSearchInput"), true, 'directory refresh must keep the focused search input')
+  assert.equal(await evaluate("document.querySelector('#sessionSearch').value"), '第二工作区')
+  assert.equal(await evaluate("document.querySelectorAll('#directorySessionList .remote-session').length"), 1)
   await evaluate(`(() => {
     const input = document.querySelector('#sessionSearch');
     input.value = 'no-such-session';

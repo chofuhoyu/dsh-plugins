@@ -2351,6 +2351,7 @@ function renderSessions() {
 
 let directorySeq = 0;
 let directoryLiveTimer = 0;
+let sessionSearchTimer = 0;
 
 async function loadDirectory({ render = true } = {}) {
   if (!state.authenticated) return false;
@@ -2413,7 +2414,26 @@ async function loadDirectory({ render = true } = {}) {
 
 function renderDirectorySurfaces() {
   renderSidebarDirectory();
-  if ((state.currentView === 'sessions' || state.currentView === 'newSession') && state.authenticated) renderCurrentView();
+  if (!(state.currentView === 'sessions' || state.currentView === 'newSession') || !state.authenticated) return;
+  if (state.currentView === 'sessions' && document.activeElement?.id === 'sessionSearch' && state.directory.catalog) {
+    updateDirectorySessionList();
+    return;
+  }
+  renderCurrentView();
+}
+
+function cancelSessionSearchUpdate() {
+  if (!sessionSearchTimer) return;
+  window.clearTimeout(sessionSearchTimer);
+  sessionSearchTimer = 0;
+}
+
+function scheduleSessionSearchUpdate(delay = 180) {
+  cancelSessionSearchUpdate();
+  sessionSearchTimer = window.setTimeout(() => {
+    sessionSearchTimer = 0;
+    if (state.authenticated && state.currentView === 'sessions') updateDirectorySessionList();
+  }, delay);
 }
 
 function scheduleDirectoryRefresh(delay = 360) {
@@ -2432,6 +2452,7 @@ async function selectDirectoryInstance(value) {
   state.directory.instanceId = value;
   state.directory.workspaceId = '';
   state.directory.sessionQuery = '';
+  cancelSessionSearchUpdate();
   state.directory.catalog = null;
   state.directory.error = '';
   if ((state.currentView === 'sessions' && location.pathname === '/') || (state.currentView === 'newSession' && location.pathname === '/new')) {
@@ -4671,6 +4692,7 @@ async function onDelegatedClick(event) {
       await newRemoteSessionFlow(actionEl);
       break;
     case 'clear-session-search': {
+      cancelSessionSearchUpdate();
       state.directory.sessionQuery = '';
       const input = $('#sessionSearch');
       if (input) { input.value = ''; input.focus(); }
@@ -4755,7 +4777,8 @@ function onDelegatedInput(event) {
   }
   if (target.id === 'sessionSearch') {
     state.directory.sessionQuery = target.value;
-    updateDirectorySessionList();
+    if (event.isComposing) return;
+    scheduleSessionSearchUpdate();
     return;
   }
   if (target.id === 'createWorkspaceSearch') {
@@ -4850,6 +4873,12 @@ function wireStaticChrome() {
   document.addEventListener('click', onAppLinkClick);
   document.addEventListener('submit', onDelegatedSubmit);
   document.addEventListener('input', onDelegatedInput);
+  document.addEventListener('compositionend', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || target.id !== 'sessionSearch') return;
+    state.directory.sessionQuery = target.value;
+    scheduleSessionSearchUpdate(0);
+  });
   document.addEventListener('change', onDelegatedChange);
   document.addEventListener('keydown', onDelegatedKeydown);
   window.addEventListener('popstate', () => { if (state.authenticated) void handleRoute(); });
