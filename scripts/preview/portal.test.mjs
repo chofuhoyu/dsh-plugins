@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -51,7 +52,7 @@ function makeController({ scenarios = [makeScenario('first'), makeScenario('seco
         scenarioId: id,
         dshUrl: `http://127.0.0.1:4321/${id}`,
         status: { ok: true, applied: true, at: 1_700_000_000_000, message: 'scenario applied' },
-        logFile: join(ROOT, '.preview', 'test-branch', id, 'dsh.log'),
+        logFile: join(tmpdir(), 'dsh-preview-test', id, 'dsh.log'),
       }
       return active
     },

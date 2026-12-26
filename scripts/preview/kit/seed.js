@@ -33,9 +33,9 @@ export async function seedPreviewHistory(ctx, api) {
   const workspaceController = await api.waitFor('workspaceController', 20_000)
   const projectionCache = await api.waitFor('sessionProjectionCache', 20_000)
 
-  // The runner points workspace-controller.documentsDirectory at this run's
-  // workspace, so initialization never reads or creates anything in the user's
-  // Documents directory.
+  // The runner's generated preview patch points workspace-controller.documentsDirectory
+  // at this run's short temp directory, so initialization never reads or creates
+  // anything in the user's Documents directory.
   const initialized = await workspaceController.initializeDefault(AbortSignal.timeout(20_000))
   const view = initialized?.workspace
   const workspace = view === undefined ? undefined : workspaceRegistry.get(view.workspaceId)

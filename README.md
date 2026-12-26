@@ -133,12 +133,22 @@ npm run preview -- dsh-notify --scenario approval-notify
 
 每个预览的 mock DSH 都由 `dsh-preview-kit` 预置为可直接操作的状态：不会自动弹出 API Key
 或登录引导，当前版本的预览版说明已标为已读；默认工作区位于本次隔离运行的
-`.preview/<branch>-<hash>/<scenario>/workspace/deepseek-harness/default-workspace`，不会使用
-用户 Documents 下的真实默认工作区。启动时还会写入三条已完成的示例会话，侧栏可直接打开查看；
-这些只是静态会话记录，不调用模型。需要专门验证首次引导的场景，可在 `patch` 中覆盖
+`<运行目录>/deepseek-harness/default-workspace`，不会使用用户 Documents 下的真实默认工作区。
+runner 在本次运行的 `patch.json` 中生成 `workspace-controller.documentsDirectory` 覆盖，把它指向
+本次的短临时目录，再追加场景自己的 `patch` 条目；场景仍可通过 `--patch` 明确覆盖该默认值。
+启动时还会写入三条已完成的示例会话，侧栏可直接打开查看；这些只是静态会话记录，不调用模型。
+需要专门验证首次引导的场景，可在 `patch` 中覆盖
 `ui-settings-models.credentialOnboarding` 或 `ui-settings-general.welcomeNoticeVersion`。
 
-预览运行时使用 `.preview/<branch>-<hash>/<scenario>`，由 `.gitignore` 排除；插件的 `files`
+每次预览的运行目录是系统临时目录下的两个固定 12 位十六进制哈希：
+`<tmp>/dsh-<checkout+分支哈希>/<插件+场景哈希>`（Windows 下即
+`%TEMP%\dsh-<hash>\<hash>`）。同一 checkout/分支与同一插件/场景保持稳定；不同 worktree、分支、
+插件或场景使用不同目录，目录中不会出现原始长分支名或完整场景名。它不写入 checkout，也不进入
+Git 或插件发布包；旧工作树里的 `.preview/` 只是历史残留，不再由 runner 使用。确认该工作树已无
+预览进程后，可用支持长路径的 Node 文件操作删除确切的 `.preview` 目录，再走普通的
+`git worktree remove`，不要使用 `--force`。正常停止、切换场景或下一次启动时，runner 会先校验
+目标严格位于本次预览的临时根目录内，再用 Node 的长路径能力清理本次运行目录，因此即使临时目录下
+的会话日志超过 Windows 260 字符，也不会阻塞普通的 `git worktree remove`。插件的 `files`
 不包含 `preview/`，`scripts/preview/` 也不在市场索引里。提交前运行：
 
 ```sh
