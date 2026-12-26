@@ -575,7 +575,6 @@ select.input {
 .sidebar-card-url { display: block; margin-top: 5px; max-width: 86%; color: #f4efe2; font-size: 12px; line-height: 1.5; word-break: break-all; }
 .sidebar-card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 13px; padding-top: 10px; border-top: 1px solid rgba(243, 237, 222, 0.1); }
 .sidebar-version { font-family: var(--font-mono); font-size: 10px; color: #bdd1c5; }
-.sidebar-selfhost { font-family: var(--font-mono); font-size: 7.5px; letter-spacing: 0.13em; color: #dc9e80; }
 .sidebar-footnote { margin: 14px 4px 0; text-align: center; font-size: 10.5px; letter-spacing: 0.08em; color: #718e81; }
 
 .nav-backdrop { display: none; }
@@ -585,7 +584,7 @@ select.input {
 .topbar {
   position: sticky; top: 0; z-index: 45;
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  min-height: 76px;
+  min-height: 70px;
   padding: 12px clamp(18px, 2.9vw, 42px);
   background: rgba(243, 239, 228, 0.84);
   border-bottom: 1px solid rgba(23, 38, 31, 0.08);

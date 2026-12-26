@@ -1796,9 +1796,6 @@ html:where([data-color-scheme="dark"]) {
 .sidebar-label,
 .sidebar-card-label,
 .sidebar-footnote,
-.side-flat-head,
-.side-flat-head span:last-child,
-.side-other-head,
 .side-online-count,
 .side-workspace-name,
 .side-workspace-name svg,
@@ -1806,7 +1803,7 @@ html:where([data-color-scheme="dark"]) {
 .side-state p,
 .side-session-copy span,
 .side-session > svg,
-.side-icon-btn,
+.side-new-btn,
 .side-workspace-add {
   color: var(--sidebar-muted);
 }
@@ -1814,15 +1811,13 @@ html:where([data-color-scheme="dark"]) {
 .sidebar-close:hover { color: var(--sidebar-ink-strong); }
 .nav-link,
 .side-session,
-.side-all-link,
 .sidebar-version {
   color: var(--sidebar-ink-soft);
 }
 .nav-link:hover,
 .side-session:hover,
-.side-all-link:hover,
 .side-session:hover > svg,
-.side-icon-btn:hover,
+.side-new-btn:hover,
 .side-workspace-add:hover:not(:disabled) {
   color: var(--sidebar-ink-strong);
 }
@@ -1836,7 +1831,7 @@ html:where([data-color-scheme="dark"]) {
 }
 .side-sessions-title { color: var(--sidebar-ink); }
 .side-sessions-title:hover { color: var(--sidebar-ink-strong); }
-.side-icon-btn:hover { border-color: var(--sidebar-line); }
+.side-new-btn:hover { border-color: var(--sidebar-line); }
 .side-instance-select {
   border-color: var(--sidebar-line);
   background-color: color-mix(in srgb, var(--sidebar-bg-3) 72%, transparent);
@@ -1860,16 +1855,12 @@ html:where([data-color-scheme="dark"]) {
   background: color-mix(in srgb, var(--lime) 16%, transparent);
   color: var(--lime);
 }
-.side-other-head,
-.side-flat-head { border-color: var(--sidebar-line); }
-.side-all-link { border-top-color: var(--sidebar-line); }
 .sidebar-relay-card {
   border-color: var(--sidebar-line);
   background: color-mix(in srgb, var(--sidebar-ink) 6%, transparent);
 }
 .sidebar-card-meta { border-top-color: var(--sidebar-line); }
 .sidebar-card-label { color: var(--sidebar-muted); }
-.sidebar-selfhost { color: var(--orange-deep); }
 .sidebar-radar i { border-color: color-mix(in srgb, var(--lime) 24%, transparent); }
 .sidebar-radar i:nth-child(2) { border-color: color-mix(in srgb, var(--lime) 32%, transparent); }
 .sidebar-radar i:nth-child(3) { background: var(--orange); box-shadow: 0 0 15px color-mix(in srgb, var(--orange) 60%, transparent); }

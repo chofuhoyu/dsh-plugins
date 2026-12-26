@@ -335,13 +335,23 @@ try {
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 工作区/)
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 会话/)
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
+  assert.equal(await evaluate("document.querySelector('#viewRoot h1')?.textContent || ''"), '', 'session home must not repeat the page title')
+  assert.equal(await evaluate("document.querySelector('#topbarTitle').textContent.trim()"), '会话')
+  assert.equal(await evaluate("document.querySelector('#topbarKicker').hidden"), true)
+  assert.ok(await evaluate(`(() => {
+    const first = document.querySelector('.directory-panel .remote-session')?.getBoundingClientRect();
+    return Boolean(first && first.top >= 0 && first.bottom <= innerHeight);
+  })()`), 'recent sessions should be visible without scrolling at desktop size')
   // The sidebar is a flat, newest-first session list across every workspace.
   assert.equal(await evaluate("document.querySelectorAll('#sideSessions .side-workspace').length"), 0)
   assert.deepEqual(
     await evaluate("[...document.querySelectorAll('#sideSessions .side-session')].map((item) => item.dataset.sessionId)"),
     ['ui-newest', 'ui-session', 'ui-loose', 'ui-older'],
   )
-  assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /所有会话[\s\S]*最新在前/)
+  assert.equal(
+    await evaluate("document.querySelector('#sideSessions .side-session-list')?.getAttribute('aria-label')"),
+    '全部会话，最新在前',
+  )
   // Workspace search filters by name or path without rebuilding the whole view.
   await evaluate(`(() => {
     const input = document.querySelector('#workspaceSearch');
@@ -492,7 +502,7 @@ try {
   assert.equal(await evaluate("document.querySelector('#sessionView').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#sessionStylesheet').media"), 'all')
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
-  assert.match(await evaluate("document.querySelector('#topbarSection').textContent"), /UI 测试实例/)
+  assert.match(await evaluate("document.querySelector('#topbarKicker').textContent"), /UI 测试实例/)
   assert.equal(await evaluate("document.querySelector('#statusPill').hidden"), false)
   assert.equal(await evaluate("document.querySelector('#livePill').hidden"), true)
   await until(evaluate, "!document.querySelector('#composerPermission').hidden && document.querySelector('#permissionValue').textContent === '工作区可写'", 'session permission selector')
@@ -509,7 +519,7 @@ try {
   // session in place; the chat socket is remounted by the app router.
   await evaluate(`(() => { const select = document.querySelector('#sideInstanceSelect'); select.value = ${JSON.stringify(enrolled2.instanceId)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
   await until(evaluate, "document.querySelector('#sideSessions').innerText.includes('远端工作区')", 'second instance in sidebar')
-  assert.equal(await evaluate("document.querySelector('#topbarSection').textContent"), 'UI 测试实例')
+  assert.equal(await evaluate("document.querySelector('#topbarKicker').textContent"), 'UI 测试实例')
   await evaluate(`(() => { const select = document.querySelector('#sideInstanceSelect'); select.value = ${JSON.stringify(enrolled.instanceId)}; select.dispatchEvent(new Event('change', { bubbles: true })); })()`)
   await until(evaluate, "document.querySelector('#sideSessions').innerText.includes('UI 工作区')", 'first instance back in sidebar')
   await evaluate("document.querySelector('[data-action=\"side-open-session\"][data-session-id=\"ui-session\"]').click()")
@@ -594,7 +604,7 @@ try {
   await until(evaluate, "document.body.classList.contains('nav-open') && document.querySelector('#sidebar').getBoundingClientRect().left >= 0", 'mobile navigation drawer open')
   await sleep(260)
   await screenshot('mobile-drawer.png')
-  await evaluate("document.querySelector('a.side-all-link').click()")
+  await evaluate("document.querySelector('a.side-sessions-title').click()")
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card') && !document.body.classList.contains('nav-open')", 'mobile session home')
   await sleep(250)
   await screenshot('mobile-home.png')
