@@ -1,9 +1,10 @@
 /**
- * Browser half of the dsh-notify bundle. It edits the notification hub
- * (routing and delivery policy), inspects recent assembly traces and previews,
- * edits the bundled Bark channel component, and serves the local channel's
- * page delivery loop and settings. It talks to the Host over the authenticated
- * `/api/notify`, `/api/bark`, and `/api/notify-local` routes.
+ * Browser half of the dsh-notify bundle. One settings page owns the hub and
+ * its bundled channels: top-level tabs switch between hub policy/routing and
+ * the Bark and local channel settings. The local delivery loop remains
+ * mounted independently of the selected tab. The client talks to the Host
+ * over the authenticated `/api/notify`, `/api/bark`, and `/api/notify-local`
+ * routes.
  */
 
 window.__ModuleLoader__.load({
@@ -39,8 +40,12 @@ window.__ModuleLoader__.load({
     /** Copy for the page itself. */
     const en = {
       nav: 'Notifications',
-      title: 'Notification hub',
-      intro: 'Compose and route notifications when DSH needs your attention, then inspect exactly what each channel received.',
+      title: 'Notification settings',
+      intro: 'Set when DSH notifies you, then configure how each channel delivers the notification. Use the tabs to switch between hub-wide settings and channel-specific settings.',
+      'tabs.label': 'Notification settings sections',
+      'tab.hub': 'Hub',
+      'tab.bark': 'Bark',
+      'tab.local': 'Local notifications',
       'load.failed': 'Unable to load the settings',
       'load.retry': 'Retry',
       'status.enabled': 'Hub enabled',
@@ -87,6 +92,7 @@ window.__ModuleLoader__.load({
       'test.noKey': 'Configure the device key first.',
       'triggers.title': 'Event routing',
       'triggers.desc': 'Choose independently which event families reach each channel. Channels missing from the table start with every event enabled.',
+      'triggers.event': 'Event',
       'trigger.approval': 'Other approvals',
       'trigger.approvalDesc': 'A tool call is waiting for your approval.',
       'trigger.review': 'Auto review feedback',
@@ -214,7 +220,7 @@ window.__ModuleLoader__.load({
       'invalid.icon': 'The icon must be an http or https URL.',
       'invalid.template': 'Templates are limited to 4000 characters.',
       'invalid.number': 'Check the numeric fields.',
-      'hub.title': 'Assembly and routing',
+      'hub.title': 'Hub policy',
       'hub.desc': 'The hub decides whether an occurrence should be raised, shapes one semantic notification, then hands each channel its own view. A channel only renders and sends.',
       'hub.noChannels': 'No channel component is active. Enable the Bark or local notification component on this plugin’s page in the plugin manager; other channels can register themselves later.',
       'hub.preview.title': 'Assembly preview',
@@ -257,8 +263,12 @@ window.__ModuleLoader__.load({
     /** Chinese page copy. */
     const zh = {
       nav: '通知',
-      title: '通知中心',
-      intro: '当 DSH 需要你处理时，统一组装并路由通知；每条通知最终发给了哪个渠道、内容和链接是什么，都可以在这里查清。',
+      title: '通知设置',
+      intro: '统一设置 DSH 何时通知你，再按渠道配置通知如何发送。上方选项卡用于切换通知中心策略和各渠道自己的设置。',
+      'tabs.label': '通知设置分区',
+      'tab.hub': '通知中心',
+      'tab.bark': 'Bark',
+      'tab.local': '本地通知',
       'load.failed': '无法读取设置',
       'load.retry': '重试',
       'status.enabled': '通知总开关已开启',
@@ -305,6 +315,7 @@ window.__ModuleLoader__.load({
       'test.noKey': '请先配置设备密钥。',
       'triggers.title': '事件路由',
       'triggers.desc': '按事件类型与渠道分别决定是否送达。未出现在表中的新渠道默认接收全部事件类型。',
+      'triggers.event': '事件',
       'trigger.approval': '其他确认请求',
       'trigger.approvalDesc': '工具调用正在等待你的确认。',
       'trigger.review': '自动审查意见',
@@ -432,7 +443,7 @@ window.__ModuleLoader__.load({
       'invalid.icon': '图标必须是 http 或 https 地址。',
       'invalid.template': '模板最多 4000 个字符。',
       'invalid.number': '请检查数字字段。',
-      'hub.title': '组装与路由',
+      'hub.title': '通知中心策略',
       'hub.desc': '通知中心决定一次事件是否需要通知，生成一份语义通知，再交给各渠道各自呈现。渠道只负责渲染与发送。',
       'hub.noChannels': '没有启用的通知渠道组件。请在插件管理器中打开本插件的页面并启用 Bark 或本地通知组件；以后也可以接入其他渠道。',
       'hub.preview.title': '组装预览',
@@ -485,6 +496,15 @@ window.__ModuleLoader__.load({
 .bark-pill.ok { color:var(--dsw-alias-state-success-primary); }
 .bark-pill.warn { color:var(--dsw-alias-state-warn-primary); }
 .bark-pill.muted { color:var(--dsw-alias-label-tertiary); }
+.notify-tabs { display:flex; align-items:flex-end; gap:18px; padding:0 2px; border-bottom:0.5px solid var(--dsw-alias-border-l2); overflow-x:auto; scrollbar-width:none; }
+.notify-tabs::-webkit-scrollbar { display:none; }
+.notify-tab { position:relative; flex:none; display:inline-flex; align-items:center; height:34px; padding:0 2px; border:none; border-radius:0; background:transparent; color:var(--dsw-alias-label-secondary); font-family:inherit; font-size:13px; line-height:20px; font-weight:400; white-space:nowrap; cursor:pointer; }
+.notify-tab:hover { color:var(--dsw-alias-label-primary); }
+.notify-tab[aria-selected='true'] { color:var(--dsw-alias-label-primary); font-weight:500; }
+.notify-tab[aria-selected='true']::after { content:''; position:absolute; right:0; bottom:-0.5px; left:0; height:2px; border-radius:2px 2px 0 0; background:var(--dsw-alias-brand-primary); }
+.notify-tab:focus-visible { outline:2px solid var(--dsw-alias-state-business-primary); outline-offset:2px; border-radius:var(--dsw-radius-sm); }
+.notify-tab-panel { display:flex; flex-direction:column; gap:14px; min-width:0; }
+.notify-tab-panel[hidden] { display:none; }
 .bark-card { border:0.5px solid var(--dsw-alias-settings-card-stroke); background:var(--dsw-alias-settings-card-fill); border-radius:var(--dsw-radius-xl); padding:0 16px; }
 .bark-card-head { padding:14px 0 2px; }
 .bark-card-title { margin:0; font-size:14px; line-height:20px; font-weight:500; }
@@ -852,17 +872,10 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Hub policy and the event-by-channel routing matrix. The channel columns
-     * come from the host's live registry, so a channel added by another
-     * component appears here without a client change.
+     * Hub-wide policy that applies before a channel is selected. Per-channel
+     * delivery settings live in that channel's own tab.
      */
-    function NotifyHubCard({ form, update, channels, t }) {
-      const setRoute = (channelId, kind, value) => update({
-        routes: {
-          ...form.routes,
-          [channelId]: { ...(form.routes?.[channelId] ?? {}), [kind]: value },
-        },
-      })
+    function NotifyHubPolicyCard({ form, update, t }) {
       return h(Card, { title: t('hub.title'), description: t('hub.desc') },
         h(Row, { label: t('basic.enabled'), description: t('basic.enabledDesc') },
           h(Switch, {
@@ -879,20 +892,6 @@ window.__ModuleLoader__.load({
           },
           h('option', { value: 'zh' }, t('content.langZh')),
           h('option', { value: 'en' }, t('content.langEn')))),
-        channels.length === 0
-          ? h('div', { className: 'notify-hint-box' }, t('hub.noChannels'))
-          : h('div', { className: 'notify-matrix' },
-            h('div', { className: 'notify-matrix-row notify-matrix-head' },
-              h('span', { className: 'notify-matrix-label' }, t('triggers.title')),
-              ...channels.map(channel => h('span', { key: channel.id, className: 'notify-matrix-channel', title: channel.label }, channel.label))),
-            ...KINDS.map(kind => h('div', { key: kind, className: 'notify-matrix-row' },
-              h('span', { className: 'notify-matrix-label', title: t(`trigger.${kind}Desc`) }, t(`trigger.${kind}`)),
-              ...channels.map(channel => h('span', { key: channel.id, className: 'notify-matrix-cell' },
-                h(Switch, {
-                  checked: form.routes?.[channel.id]?.[kind] !== false,
-                  label: `${channel.label}: ${t(`trigger.${kind}`)}`,
-                  onChange: value => setRoute(channel.id, kind, value),
-                })))))),
         h(Row, { label: t('trigger.subagents'), description: t('trigger.subagentsDesc') },
           h(Switch, {
             checked: form.notifySubagents,
@@ -923,6 +922,35 @@ window.__ModuleLoader__.load({
             onChange: event => update({ dedupeSeconds: event.target.value }),
           }),
           h('span', { className: 'bark-hint' }, t('unit.seconds'))))
+    }
+
+    /**
+     * Event-by-channel routing matrix. The channel columns come from the
+     * host's live registry, so a channel added by another component appears
+     * here without a client change.
+     */
+    function NotifyRoutingCard({ form, update, channels, t }) {
+      const setRoute = (channelId, kind, value) => update({
+        routes: {
+          ...form.routes,
+          [channelId]: { ...(form.routes?.[channelId] ?? {}), [kind]: value },
+        },
+      })
+      return h(Card, { title: t('triggers.title'), description: t('triggers.desc') },
+        channels.length === 0
+          ? h('div', { className: 'notify-hint-box' }, t('hub.noChannels'))
+          : h('div', { className: 'notify-matrix' },
+            h('div', { className: 'notify-matrix-row notify-matrix-head' },
+              h('span', { className: 'notify-matrix-label' }, t('triggers.event')),
+              ...channels.map(channel => h('span', { key: channel.id, className: 'notify-matrix-channel', title: channel.label }, channel.label))),
+            ...KINDS.map(kind => h('div', { key: kind, className: 'notify-matrix-row' },
+              h('span', { className: 'notify-matrix-label', title: t(`trigger.${kind}Desc`) }, t(`trigger.${kind}`)),
+              ...channels.map(channel => h('span', { key: channel.id, className: 'notify-matrix-cell' },
+                h(Switch, {
+                  checked: form.routes?.[channel.id]?.[kind] !== false,
+                  label: `${channel.label}: ${t(`trigger.${kind}`)}`,
+                  onChange: value => setRoute(channel.id, kind, value),
+                })))))))
     }
 
     /** Preview the semantic notification and every channel's current view. */
@@ -1028,6 +1056,9 @@ window.__ModuleLoader__.load({
       const [preview, setPreview] = useState(undefined)
       const [insertTarget, setInsertTarget] = useState('body')
       const [variableHint, setVariableHint] = useState(undefined)
+      const [activeTab, setActiveTab] = useState('hub')
+      const tabsId = useId()
+      const tabRefs = useRef({})
       const titleRef = useRef(null)
       const bodyRef = useRef(null)
       const variableCardRef = useRef(null)
@@ -1452,6 +1483,31 @@ window.__ModuleLoader__.load({
         : key.source === 'config' ? t('key.sourceConfig') : key.configured ? t('key.sourceStored') : t('key.sourceNone')
       const keyReadonly = key.configured && key.writable === false
       const keyDescription = key.store === 'config' ? t('key.descConfig') : t('key.desc')
+      const channels = data.status?.channels ?? []
+      const localAvailable = channels.some(channel => channel.id === 'local')
+      const tabs = [
+        { id: 'hub', label: t('tab.hub') },
+        { id: 'bark', label: t('tab.bark') },
+        { id: 'local', label: t('tab.local') },
+      ]
+      const selectTab = (id) => {
+        setActiveTab(id)
+        setVariableHint(undefined)
+      }
+      const onTabKeyDown = (event, index) => {
+        let nextIndex
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length
+        else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length
+        else if (event.key === 'Home') nextIndex = 0
+        else if (event.key === 'End') nextIndex = tabs.length - 1
+        else return
+        event.preventDefault()
+        const next = tabs[nextIndex]
+        selectTab(next.id)
+        if (typeof tabRefs.current[next.id]?.focus === 'function') tabRefs.current[next.id].focus()
+      }
+      const tabId = id => `${tabsId}-tab-${id}`
+      const panelId = id => `${tabsId}-panel-${id}`
 
       return h('div', { className: 'bark-page' },
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
@@ -1462,15 +1518,50 @@ window.__ModuleLoader__.load({
             h('p', { className: 'bark-intro' }, t('intro')),
             h('div', { className: 'bark-pills' },
               h('span', { className: `bark-pill ${data.hub.config.enabled ? 'ok' : 'muted'}` },
-                data.hub.config.enabled ? t('status.enabled') : t('status.disabled')),
-              h('span', { className: `bark-pill ${key.configured ? 'ok' : 'warn'}` },
-                key.configured ? t('status.keyConfigured') : t('status.keyMissing'))))),
+                data.hub.config.enabled ? t('status.enabled') : t('status.disabled'))))),
+
+        h('div', {
+          className: 'notify-tabs',
+          role: 'tablist',
+          'aria-label': t('tabs.label'),
+        }, ...tabs.map((tab, index) => h('button', {
+          key: tab.id,
+          ref: node => { tabRefs.current[tab.id] = node },
+          type: 'button',
+          role: 'tab',
+          id: tabId(tab.id),
+          className: 'notify-tab',
+          'data-notify-tab': tab.id,
+          'aria-selected': activeTab === tab.id ? 'true' : 'false',
+          'aria-controls': panelId(tab.id),
+          tabIndex: activeTab === tab.id ? 0 : -1,
+          onClick: () => { selectTab(tab.id) },
+          onKeyDown: event => { onTabKeyDown(event, index) },
+        }, tab.label))),
 
         notice === undefined ? null : h(Notice, { kind: notice.kind }, notice.text),
 
-        h(NotifyHubCard, { form, update, channels: data.status?.channels ?? [], t }),
+        h('div', {
+          className: 'notify-tab-panel',
+          role: 'tabpanel',
+          id: panelId('hub'),
+          'aria-labelledby': tabId('hub'),
+          'data-notify-panel': 'hub',
+          hidden: activeTab !== 'hub',
+        },
+        h(NotifyHubPolicyCard, { form, update, t }),
+        h(NotifyRoutingCard, { form, update, channels, t }),
         h(HubPreviewCard, { t, refreshKey: savedKey }),
+        h(TraceList, { status: data.status, t })),
 
+        h('div', {
+          className: 'notify-tab-panel',
+          role: 'tabpanel',
+          id: panelId('bark'),
+          'aria-labelledby': tabId('bark'),
+          'data-notify-panel': 'bark',
+          hidden: activeTab !== 'bark',
+        },
         ...(barkReady ? [
         h(Card, { title: t('basic.title') },
           h(Row, { label: t('server.label'), description: t('server.desc') },
@@ -1682,9 +1773,17 @@ window.__ModuleLoader__.load({
             }),
             h('span', { className: 'bark-hint' }, t('unit.perMinute')))),
 
-        ] : [h(Card, { title: t('bark.disabledTitle') }, h('div', { className: 'notify-hint-box' }, t('bark.disabledDesc')))]),
+        ] : [h(Card, { title: t('bark.disabledTitle') }, h('div', { className: 'notify-hint-box' }, t('bark.disabledDesc')))])),
 
-        h(TraceList, { status: data.status, t }),
+        h('div', {
+          className: 'notify-tab-panel',
+          role: 'tabpanel',
+          id: panelId('local'),
+          'aria-labelledby': tabId('local'),
+          'data-notify-panel': 'local',
+          hidden: activeTab !== 'local',
+        },
+        h(localClient.Section, { available: localAvailable })),
 
         h('div', { className: 'bark-footer' },
           notice !== undefined
@@ -1729,8 +1828,8 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M10 19a2 2 0 0 0 4 0' }))
     }
 
-    // Local notification channel component. It keeps its own dictionary,
-    // settings section, and page delivery loop while sharing this client module.
+    // Local notification channel component. It keeps its own dictionary and
+    // delivery loop while sharing this client module and the hub settings page.
     function createLocalClient() {
       const React = require('react')
       const h = React.createElement
@@ -1758,9 +1857,10 @@ window.__ModuleLoader__.load({
 
       /** Copy for the page itself. */
       const en = {
-        nav: 'Local notifications',
         title: 'Local notifications',
         intro: 'Show DSH notifications through the operating system and open the waiting session when one is clicked. The timing and text come from the notification hub.',
+        'disabled.title': 'Local notifications are off',
+        'disabled.desc': 'The notification hub is running, but the local notification component is not active. Enable it on the dsh-notify plugin page to show system notifications.',
         'permission.label': 'System notification permission',
         'permission.desc': 'DSH must be allowed to show notifications. In a browser, allow them for this site when prompted.',
         'permission.granted': 'Allowed',
@@ -1799,9 +1899,10 @@ window.__ModuleLoader__.load({
       }
 
       const zh = {
-        nav: '本地通知',
         title: '本地通知',
         intro: '通过操作系统通知中心显示 DSH 通知，点击通知会打开对应的会话。通知的产生时机和文案仍由通知中心决定。',
+        'disabled.title': '本地通知未启用',
+        'disabled.desc': '通知中心正在运行，但本地通知组件没有启用。请到 dsh-notify 插件页面启用它，才能通过系统通知显示消息。',
         'permission.label': '系统通知权限',
         'permission.desc': '需要允许 DSH 发送通知。在浏览器中，请在提示时允许此站点发送通知。',
         'permission.granted': '已允许',
@@ -1939,6 +2040,8 @@ window.__ModuleLoader__.load({
       }
 
       const CLIENT_ID = createClientId()
+      /** Locale translator bound by apply; the section renders inside the hub page. */
+      let translate
 
       /** Whether this page is the DSH Desktop application. */
       function isDesktop() {
@@ -2340,8 +2443,9 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** The settings section. */
-      function LocalNotificationsPage({ t }) {
+      /** The local notification tab inside the dsh-notify settings page. */
+      function LocalNotificationsSection({ available = true }) {
+        const t = translate
         const [permission, setPermission] = useState(effectivePermission())
         const [requesting, setRequesting] = useState(false)
         const [testing, setTesting] = useState(false)
@@ -2411,6 +2515,10 @@ window.__ModuleLoader__.load({
               h('p', { className: 'notify-local-intro' }, t('intro')),
               h('div', { className: 'notify-local-pills' },
                 h('span', { className: `notify-local-pill ${permissionClass}` }, permissionLabel)))),
+          available
+            ? null
+            : h(Card, { title: t('disabled.title') },
+              h('div', { className: 'notify-local-tail' }, h(Notice, { kind: 'warn' }, t('disabled.desc')))),
           h(Card, { title: t('permission.label'), description: t('permission.desc') },
             h(Row, { label: t('permission.label') },
               permission === 'default'
@@ -2421,7 +2529,7 @@ window.__ModuleLoader__.load({
             !supported ? h(Notice, { kind: 'warn' }, t('openState.unsupported')) : null),
           h(Card, { title: t('test.title'), description: t('test.desc') },
             h(Row, { label: t('test.title') },
-              h('button', { type: 'button', className: 'notify-local-btn', disabled: testing, onClick: () => { void runTest() } },
+              h('button', { type: 'button', className: 'notify-local-btn', disabled: testing || !available, onClick: () => { void runTest() } },
                 testing ? t('test.sending') : t('test.send'))),
             notice === undefined ? null : h(Notice, { kind: notice.kind }, notice.text)),
           h(Card, { title: t('route.title') },
@@ -2432,44 +2540,21 @@ window.__ModuleLoader__.load({
               h('p', { className: 'notify-local-hint' }, t('route.frontmost')))))
       }
 
-      /** Nav glyph for the settings section. */
-      function LocalIcon() {
-        return h('svg', {
-          viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor',
-          strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-        },
-        h('rect', { x: 3, y: 4, width: 18, height: 12, rx: 2 }),
-        h('path', { d: 'M8 20h8' }),
-        h('path', { d: 'M12 16v4' }),
-        h('circle', { cx: 18, cy: 6, r: 2.4, fill: 'currentColor', stroke: 'none' }))
-      }
-
       /**
-       * Mount the delivery loop, settings page, and navigation icon.
+       * Mount the delivery loop independently of the selected settings tab.
        * @param {object} ctx - Client plugin context.
        */
       function apply(ctx) {
-        const t = ctx.locale.bind(NS)
+        translate = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'notify-local: dictionaries')
         ctx.effect(() => startDeliverySupervisor(ctx), 'notify-local: delivery loop')
-        ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
-          name: 'settings.section',
-          id: 'notify-local',
-          order: 28,
-          label: () => t('nav'),
-          locale: NS,
-        }, LocalNotificationsPage)), 'notify-local: settings page')
-        ctx.effect(() => ctx.slots.inject('settings.section.icon', () => ctx.slots.register({
-          name: 'settings.section.icon',
-          id: 'notify-local',
-        }, LocalIcon)), 'notify-local: settings icon')
       }
 
-      return { inject: ['slots', 'locale'], apply }
+      return { apply, Section: LocalNotificationsSection }
     }
 
     /**
-     * Mount the settings page and its navigation icon.
+     * Mount the single notification settings page and its navigation icon.
      * @param {object} ctx - Client plugin context.
      */
     function applyNotify(ctx) {

@@ -83,7 +83,7 @@ const fullSource = (await readFile(CLIENT_PATH, 'utf8')).replace(/\r\n/g, '\n')
 const localMarker = '    // Local notification channel component.'
 const localStart = fullSource.indexOf(localMarker)
 if (localStart < 0) throw new Error('client does not contain the local notification component')
-const localEnd = fullSource.indexOf('    /**\n     * Mount the settings page and its navigation icon.', localStart)
+const localEnd = fullSource.indexOf('    /**\n     * Mount the single notification settings page', localStart)
 if (localEnd < 0) throw new Error('client does not end the local notification component')
 const source = fullSource.slice(0, localStart) + fullSource.slice(localEnd)
 const literalKeys = new Set()
@@ -177,10 +177,17 @@ if (source.includes('DSH_NOTIFY_BARK_DEVICE_KEY') === false) {
   problems.push('notify client: device key reference fallback is not updated')
 }
 
-if (registered.length !== 4) throw new Error(`expected the hub and local settings page and icon registrations, got ${registered.length}`)
-for (const id of ['notify', 'notify-local']) {
-  const entries = registered.filter(entry => entry.options.id === id)
-  if (entries.length !== 2) throw new Error(`expected a settings page and icon for ${id}, got ${entries.length}`)
+if (registered.length !== 2) throw new Error(`expected one settings page and one icon registration, got ${registered.length}`)
+const entries = registered.filter(entry => entry.options.id === 'notify')
+if (entries.length !== 2) throw new Error(`expected the settings page and icon for notify, got ${entries.length}`)
+if (registered.some(entry => entry.options.id === 'notify-local')) {
+  throw new Error('the local notification channel must not register its own settings section')
+}
+for (const marker of [
+  "role: 'tablist'", "role: 'tab'", "role: 'tabpanel'",
+  "'aria-selected'", "'aria-controls'", "data-notify-tab",
+]) {
+  if (!source.includes(marker)) throw new Error(`notification settings is missing the tab marker: ${marker}`)
 }
 
 if (problems.length > 0) {

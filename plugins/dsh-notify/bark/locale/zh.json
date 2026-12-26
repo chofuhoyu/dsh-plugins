@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Bark 渠道",
-    "description": "通过 Bark App 把 DSH 通知推送到 iPhone。在通知设置中配置设备密钥、服务器、标题与正文模板、铃声、分组、图标和点击链接。"
+    "description": "通过 Bark App 把 DSH 通知推送到 iPhone。在「设置 → 通知 → Bark」中配置设备密钥、服务器、标题与正文模板、铃声、分组、图标和点击链接。"
   }
 }

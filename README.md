@@ -115,9 +115,13 @@ npm run preview -- dsh-notify --scenario approval-notify
 ```
 
 命令会打印控制页 URL，例如
-`http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页列出当前分支的场景、
-目标 DSH 地址和预览 kit 状态；不带 `--scenario` 时只启动控制页。场景只有显式指定或从控制页
-点选后才会加载；旧场景留在库里，不会被自动激活。
+`http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页是单列布局：上方是当前预览、
+打开 DSH、重启与关闭操作，下方是当前分支的场景库；不带 `--scenario` 时只启动控制页。场景只有
+显式指定或从控制页点选后才会加载；旧场景留在库里，不会被自动激活。
+
+在控制页上切换场景会就地更新，不刷新整个页面，也不重置滚动位置；`?scenario=<id>` 仍然是可直接
+打开并激活的场景链接。场景的标题、说明、预期、步骤和 `patch` 标注为来自当前分支的
+`scenario.json`，插件名与版本标注为来自 `package.json`；场景详情默认折叠，只有当前场景自动展开。
 
 场景入口：
 
