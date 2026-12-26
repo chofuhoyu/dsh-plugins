@@ -339,6 +339,8 @@ try {
     const title = document.querySelector('#topbarTitle');
     const kicker = document.querySelector('#topbarKicker');
     const section = document.querySelector('#instancePickerTitle');
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    const description = document.querySelector('.view-head-copy p').getBoundingClientRect();
     return {
       bodyTitleCount: document.querySelectorAll('#viewRoot h1').length,
       title: title?.textContent.trim() || '',
@@ -350,6 +352,9 @@ try {
       kickerInstance: kicker?.classList.contains('is-instance'),
       section: section?.textContent.trim() || '',
       sectionSize: parseFloat(getComputedStyle(section).fontSize),
+      topbarHeight: topbar.height,
+      topbarBottom: topbar.bottom,
+      descriptionTop: description.top,
     };
   })()`)
   assert.equal(homeHierarchy.bodyTitleCount, 0, 'the session body must not repeat the page title')
@@ -362,6 +367,7 @@ try {
   assert.equal(homeHierarchy.kickerInstance, false)
   assert.equal(homeHierarchy.section, 'DSH 实例')
   assert.ok(homeHierarchy.sectionSize >= 24, 'instance section keeps its section heading scale')
+  assert.ok(homeHierarchy.descriptionTop - homeHierarchy.topbarBottom <= 24, 'the page description stays close to the topbar')
   assert.ok(await evaluate(`(() => {
     const first = document.querySelector('.directory-panel .remote-session')?.getBoundingClientRect();
     return Boolean(first && first.top >= 0 && first.bottom <= innerHeight);
@@ -440,6 +446,16 @@ try {
   await evaluate("document.querySelector('a.nav-link[data-view=\"keys\"]').click()")
   await until(evaluate, "document.querySelector('.key-label-cell')?.innerText.includes('UI 待删除密钥')", 'enrollment key ledger')
   assert.equal(await evaluate('window.__spaMarker'), 'stay', 'keys view stays in the app')
+  const keysFrame = await evaluate(`(() => {
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    const description = document.querySelector('.view-head-copy p').getBoundingClientRect();
+    return { topbarHeight: topbar.height, topbarBottom: topbar.bottom, descriptionTop: description.top };
+  })()`)
+  assert.ok(Math.abs(keysFrame.topbarHeight - homeHierarchy.topbarHeight) <= 0.5, 'topbar height is consistent between pages')
+  assert.ok(
+    Math.abs((keysFrame.descriptionTop - keysFrame.topbarBottom) - (homeHierarchy.descriptionTop - homeHierarchy.topbarBottom)) <= 0.5,
+    'topbar-to-content spacing is consistent between pages',
+  )
   assert.equal(await evaluate("Boolean(document.querySelector('[data-action=\"revoke-key\"]'))"), false)
   assert.equal(await evaluate(`Boolean(document.querySelector('[data-action="delete-key"][data-id="${disposableKey.id}"]'))`), true)
   assert.equal(await evaluate(`Boolean(document.querySelector('[data-action="delete-key"][data-id="${enrollment.id}"]'))`), false)
