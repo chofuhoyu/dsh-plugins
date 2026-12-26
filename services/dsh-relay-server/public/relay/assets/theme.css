@@ -1861,6 +1861,7 @@ html:where([data-color-scheme="dark"]) {
 }
 .sidebar-card-meta { border-top-color: var(--sidebar-line); }
 .sidebar-card-label { color: var(--sidebar-muted); }
+.sidebar-selfhost { color: var(--orange-deep); }
 .sidebar-radar i { border-color: color-mix(in srgb, var(--lime) 24%, transparent); }
 .sidebar-radar i:nth-child(2) { border-color: color-mix(in srgb, var(--lime) 32%, transparent); }
 .sidebar-radar i:nth-child(3) { background: var(--orange); box-shadow: 0 0 15px color-mix(in srgb, var(--orange) 60%, transparent); }

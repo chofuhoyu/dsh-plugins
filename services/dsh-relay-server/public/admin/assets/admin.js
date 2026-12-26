@@ -6,14 +6,14 @@
 import { initTheme, renderThemeSettings } from '/relay/assets/theme.js';
 
 const VIEW_META = {
-  sessions: { title: '会话', desc: '选择实例与工作区，继续已有会话或新建会话。' },
-  newSession: { title: '新建会话', desc: '选择工作区、审查模式和模型，创建一个不携带当前上下文的新会话。' },
-  instances: { title: '实例', desc: '查看已接入的 DSH 实例、插件版本和连接状态。重命名只影响中继显示的名称。' },
-  keys: { title: '连接密钥', desc: '生成一次性连接密钥，让新的 DSH 实例接入中继。密钥明文只在创建时显示一次。' },
-  links: { title: '会话链接', desc: '管理发送到 DSH 通知中的会话链接，可随时重置或停用。' },
-  storage: { title: '实例存储', desc: '查看中继保存的会话快照与占用空间，并清理缓存。' },
-  audit: { title: '审计日志', desc: '追踪账号、实例与链接的操作记录。' },
-  settings: { title: '设置', desc: '管理外观、管理员名称、中继地址和登录安全。' },
+  sessions: { title: '会话', kicker: 'SESSIONS', desc: '选择一台在线的 DSH 实例，进入工作区继续已有会话，或新建一个会话。' },
+  newSession: { title: '新建会话', kicker: 'NEW SESSION', desc: '选择工作区、审查模式和模型，创建一个不携带当前上下文的新会话。' },
+  instances: { title: '实例', kicker: 'INSTANCES', desc: '查看每台已接入的 DSH 实例、插件版本和连接状态。重命名只影响这里显示的名称。' },
+  keys: { title: '连接密钥', kicker: 'ENROLLMENT KEYS', desc: '生成一次性连接密钥，让新的 DSH 实例安全接入中继。密钥明文只在创建时显示一次。' },
+  links: { title: '会话链接', kicker: 'SESSION LINKS', desc: '管理发送到 DSH 通知中的会话链接。链接默认脱敏显示，可随时重置或停用。' },
+  storage: { title: '实例存储', kicker: 'SESSION STORAGE', desc: '查看中继为每台 DSH 实例保存的会话快照与占用空间，并清理单个会话、单台实例或全部缓存。' },
+  audit: { title: '审计日志', kicker: 'AUDIT TRAIL', desc: '追踪账号操作、实例接入与链接变更。事件详情以 JSON 记录，便于核对与排查。' },
+  settings: { title: '设置', kicker: 'SETTINGS', desc: '管理外观主题、管理员名称、中继公开地址、临时上传时限，以及通行密钥与登录会话。' },
 };
 
 const VIEW_PATHS = {
@@ -1372,8 +1372,10 @@ function updateNav(view) {
   });
   const sessionTitleLink = $('#sideSessionsTitle');
   if (sessionTitleLink) sessionTitleLink.classList.toggle('active', view === 'session' || view === 'sessions' || view === 'newSession');
+  const app = $('#topbarApp');
   const kicker = $('#topbarKicker');
   if (view === 'session') {
+    if (app) app.hidden = true;
     const label = state.activeSession?.instanceLabel || '';
     if (kicker) {
       kicker.textContent = label;
@@ -1382,12 +1384,11 @@ function updateNav(view) {
     return;
   }
   const meta = VIEW_META[view] || VIEW_META.sessions;
-  const title = $('#topbarTitle');
+  if (app) app.hidden = false;
   if (kicker) {
     kicker.textContent = '';
     kicker.hidden = true;
   }
-  if (title) title.textContent = meta.title;
   document.title = `${meta.title} · DSH Relay Server`;
 }
 
@@ -1403,13 +1404,13 @@ function applySessionChrome(active) {
   const livePill = $('#livePill');
   const statusPill = $('#statusPill');
   const lastUpdated = $('#lastUpdated');
-  const topbarTitle = $('#topbarTitle');
+  const topbarApp = $('#topbarApp');
   const sessionTitle = $('#sessionTitle');
   const kicker = $('#topbarKicker');
   if (livePill) livePill.hidden = active;
   if (statusPill) statusPill.hidden = !active;
   if (lastUpdated) lastUpdated.hidden = active;
-  if (topbarTitle) topbarTitle.hidden = active;
+  if (topbarApp) topbarApp.hidden = active;
   if (sessionTitle) sessionTitle.hidden = !active;
   if (kicker) {
     if (!active) {
@@ -1549,7 +1550,11 @@ function skeletonLine(width = '100%', height = 12) {
 
 function renderViewHead(meta, { actions = '', className = '' } = {}) {
   return `<div class="view-head ${className}">
-    <div class="view-head-copy"><p>${esc(meta.desc)}</p></div>
+    <div class="view-head-copy">
+      <p class="eyebrow">${esc(meta.kicker)}</p>
+      <h1>${esc(meta.title)}</h1>
+      <p>${esc(meta.desc)}</p>
+    </div>
     ${actions ? `<div class="view-actions">${actions}</div>` : ''}
   </div>`;
 }
@@ -1765,8 +1770,8 @@ function renderDirectoryBody(selectedInstance) {
     : `<p class="remote-empty">这个实例还没有登记的工作区。<br>在 DSH 中添加并打开一个工作区后，再回到这里刷新。</p>`;
   return `<div class="remote-layout">
     <aside class="remote-workspaces" aria-label="工作区">
-      <div class="remote-pane-head">
-        <h2>工作区</h2>
+      <div class="remote-section-head">
+        <div><p class="remote-kicker">工作区</p><h2>选择工作区</h2></div>
         <span class="remote-count-pill" id="remoteWorkspaceCount">${searching ? `${filteredWorkspaces.length}/${workspaces.length}` : workspaces.length}</span>
       </div>
       ${workspaces.length ? renderWorkspaceSearchField({
@@ -2293,14 +2298,20 @@ async function submitCreateSession(form) {
 }
 
 function renderSessions() {
+  const meta = VIEW_META.sessions;
   const instances = activeDirectoryInstances();
   const online = instances.filter((item) => item.online);
   const offline = instances.filter((item) => !item.online);
   const selected = instances.find((item) => item.id === state.directory.instanceId) || null;
   const summaryText = instances.length === 0 ? '等待实例接入' : `${online.length} 台在线 · ${instances.length} 台已接入`;
+  const head = renderViewHead(meta, {
+    className: 'sessions-head',
+    actions: `<span class="sessions-summary ${online.length ? '' : 'is-empty'}"><i aria-hidden="true"></i>${esc(summaryText)}</span>
+      <button type="button" class="btn btn-soft btn-sm" data-action="refresh-directory">${icon('refresh', 15)}<span>刷新目录</span></button>`,
+  });
 
   if (instances.length === 0) {
-    return `<div class="sessions-home">
+    return `<div class="sessions-home">${head}
       <section class="panel sessions-empty">
         <div class="empty-state">
           <span class="empty-icon">${icon('server', 24)}</span>
@@ -2313,12 +2324,9 @@ function renderSessions() {
   }
 
   const picker = `<section class="instance-picker" aria-labelledby="instancePickerTitle">
-    <div class="instance-picker-bar">
-      <h2 class="instance-picker-title" id="instancePickerTitle">DSH 实例</h2>
-      <div class="instance-picker-tools">
-        <span class="sessions-summary ${online.length ? '' : 'is-empty'}"><i aria-hidden="true"></i>${esc(summaryText)}</span>
-        <button type="button" class="btn btn-soft btn-sm" data-action="refresh-directory">${icon('refresh', 15)}<span>刷新目录</span></button>
-      </div>
+    <div class="section-line">
+      <div class="section-heading"><p class="section-kicker">在线实例</p><h2 id="instancePickerTitle">DSH 实例</h2></div>
+      <span class="section-note">只有在线实例可以读取工作区与新建会话</span>
     </div>
     ${online.length
       ? `<div class="instance-cards">${online.map(renderDirectoryInstanceCard).join('')}</div>`
@@ -2332,7 +2340,7 @@ function renderSessions() {
   } else if (selected && !selected.online) {
     directory = `<section class="directory-panel" aria-label="${esc(labelOfInstance(selected))} 的工作区与会话">${renderDirectoryBody(selected)}</section>`;
   }
-  return `<div class="sessions-home">${picker}${directory}</div>`;
+  return `<div class="sessions-home">${head}${picker}${directory}</div>`;
 }
 
 let directorySeq = 0;

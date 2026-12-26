@@ -335,8 +335,30 @@ try {
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 工作区/)
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /UI 会话/)
   assert.match(await evaluate("document.querySelector('#sideSessions').innerText"), /UI 工作区/)
-  assert.equal(await evaluate("document.querySelector('#viewRoot h1')?.textContent || ''"), '', 'session home must not repeat the page title')
-  assert.equal(await evaluate("document.querySelector('#topbarTitle').textContent.trim()"), '会话')
+  const homeHierarchy = await evaluate(`(() => {
+    const title = document.querySelector('#viewRoot h1');
+    const section = document.querySelector('#instancePickerTitle');
+    return {
+      titleCount: document.querySelectorAll('#viewRoot h1').length,
+      title: title?.textContent.trim() || '',
+      titleSize: parseFloat(getComputedStyle(title).fontSize),
+      section: section?.textContent.trim() || '',
+      sectionSize: parseFloat(getComputedStyle(section).fontSize),
+      eyebrow: document.querySelector('.view-head .eyebrow')?.textContent.trim() || '',
+      topbarApp: document.querySelector('#topbarApp')?.textContent.trim() || '',
+      topbarAppHidden: document.querySelector('#topbarApp')?.hidden,
+      topbarTitle: Boolean(document.querySelector('#topbarTitle')),
+    };
+  })()`)
+  assert.equal(homeHierarchy.titleCount, 1, 'session home keeps one page title')
+  assert.equal(homeHierarchy.title, '会话')
+  assert.ok(homeHierarchy.titleSize >= 36, 'page title keeps its large heading scale')
+  assert.equal(homeHierarchy.section, 'DSH 实例')
+  assert.ok(homeHierarchy.sectionSize >= 24, 'instance section keeps its section heading scale')
+  assert.equal(homeHierarchy.eyebrow, 'SESSIONS', 'the English eyebrow stays as decoration')
+  assert.equal(homeHierarchy.topbarApp, 'DSH Relay Server')
+  assert.equal(homeHierarchy.topbarAppHidden, false)
+  assert.equal(homeHierarchy.topbarTitle, false, 'the topbar must not repeat the page title')
   assert.equal(await evaluate("document.querySelector('#topbarKicker').hidden"), true)
   assert.ok(await evaluate(`(() => {
     const first = document.querySelector('.directory-panel .remote-session')?.getBoundingClientRect();

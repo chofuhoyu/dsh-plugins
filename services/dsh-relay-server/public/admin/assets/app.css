@@ -140,6 +140,11 @@
 
 .topbar-left { flex: 1 1 auto; min-width: 0; }
 .topbar-context { flex: 1 1 auto; min-width: 0; }
+.topbar-app {
+  display: block; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600;
+  letter-spacing: 0.14em; color: var(--muted); text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .topbar-kicker {
   margin-bottom: 1px; font-family: var(--font-sans); font-size: 11px; font-weight: 550;
   letter-spacing: 0; color: var(--muted); text-transform: none;
@@ -151,12 +156,11 @@
 .topbar-right .live-pill[hidden], .topbar-right .relay-status[hidden], .topbar-title[hidden] { display: none !important; }
 @media (max-width: 760px) {
   .topbar-right .relay-status { height: 32px; padding: 0 9px; gap: 5px; font-size: 10.5px; }
+  .topbar-app { display: none; }
   .topbar-context .session-title { font-size: 19px; }
 }
 
-.view-head { align-items: center; margin-bottom: 16px; gap: 12px 20px; }
-.view-head-copy { max-width: 72ch; }
-.view-head p { margin: 0; font-size: 12.5px; line-height: 1.65; }
+.view-head { margin-bottom: 20px; }
 
 /* --------------------------------------------------------------------------
    App/session frame glue
@@ -187,20 +191,21 @@ html.keyboard-open body.session-active .topbar { display: none; }
    Session-first home: online instance cards + workspace/session directory
    -------------------------------------------------------------------------- */
 
-.sessions-home { display: grid; gap: 14px; }
+.sessions-home { display: grid; gap: 16px; }
+.sessions-head { margin-bottom: 0; }
 .sessions-summary {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px;
+  display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px;
   border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 253, 247, 0.55);
-  color: var(--ink-soft); font-size: 11px; white-space: nowrap;
+  color: var(--ink-soft); font-size: 11.5px; white-space: nowrap;
 }
 .sessions-summary i { width: 7px; height: 7px; border-radius: 50%; background: #2b9a6d; box-shadow: 0 0 0 3px rgba(43, 154, 109, 0.13); }
 .sessions-summary.is-empty i { background: #a3aaa2; box-shadow: none; }
 
-.instance-picker { display: grid; gap: 9px; }
-.instance-picker-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px 14px; flex-wrap: wrap; }
-.instance-picker-title { margin: 0; color: var(--ink); font-family: var(--font-sans); font-size: 12.5px; font-weight: 700; line-height: 1.4; letter-spacing: 0; }
-.instance-picker-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.instance-picker { display: grid; gap: 12px; }
+.section-line { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
 .section-kicker { margin: 0 0 3px; color: var(--orange-deep); font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: 0.13em; }
+.section-line h2 { margin: 0; color: var(--ink); font-family: var(--font-display); font-size: 25px; font-weight: 600; line-height: 1.2; letter-spacing: -0.025em; }
+.section-note { color: var(--muted); font-size: 11px; line-height: 1.6; }
 .instance-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(238px, 1fr)); gap: 9px; }
 .instance-card {
   display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; padding: 9px 11px;
@@ -250,17 +255,15 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .directory-panel .remote-session { border-radius: 12px; padding: 10px 12px; }
 .directory-panel .remote-session-list { gap: 6px; }
 .directory-panel .remote-session-head { margin-bottom: 12px; }
-.directory-panel .remote-session-head h2 { font-size: 20px; }
+.directory-panel .remote-session-head h2 { font-size: 22px; }
 .directory-panel .remote-session-copy strong { font-size: 12.8px; }
 .directory-panel .remote-session-copy span { font-size: 10.5px; }
 .directory-panel .remote-other { margin-top: 18px; padding-top: 16px; }
 .directory-panel .remote-empty { padding: 18px 4px; }
 .directory-panel > .empty-state { padding: 34px 22px; border-radius: 0; }
 
-.remote-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 10px; }
-.remote-pane-head h2 { margin: 0; color: var(--ink); font-family: var(--font-sans); font-size: 13px; font-weight: 700; line-height: 1.4; letter-spacing: 0; }
 .remote-other-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.remote-other-head h3 { margin: 0; color: var(--ink); font-family: var(--font-sans); font-size: 13px; font-weight: 700; line-height: 1.4; }
+.remote-other-head h3 { margin: 0; color: var(--ink); font-family: var(--font-sans); font-size: 16px; font-weight: 700; line-height: 1.4; }
 .remote-other-head > span:not(.remote-count-pill) { color: var(--muted); font-size: 10.5px; }
 .remote-other-head .remote-count-pill { margin-left: auto; }
 
@@ -275,7 +278,7 @@ html.keyboard-open body.session-active .topbar { display: none; }
   body.sessions-view .app-shell { height: 100dvh; min-height: 0; overflow: hidden; }
   body.sessions-view .main-col { height: 100dvh; min-height: 0; overflow: hidden; }
   body.sessions-view .view-wrap { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-  body.sessions-view .sessions-home { flex: 1 1 auto; min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  body.sessions-view .sessions-home { flex: 1 1 auto; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
   body.sessions-view .directory-panel { display: flex; flex-direction: column; min-height: 0; }
   body.sessions-view .directory-panel > .remote-layout { flex: 1 1 auto; min-height: 0; }
   body.sessions-view .directory-panel > .empty-state { flex: 1 1 auto; }
@@ -390,13 +393,13 @@ html.keyboard-open body.session-active .topbar { display: none; }
   .create-workspace-list { max-height: 320px; }
 }
 @media (max-width: 760px) {
-  .sessions-home { gap: 12px; }
+  .sessions-home { gap: 14px; }
   .instance-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .instance-picker-bar { gap: 8px; }
+  .section-line h2 { font-size: 22px; }
   .directory-panel { border-radius: 19px; }
   .directory-panel .remote-workspaces { padding: 16px 14px; }
   .directory-panel .remote-sessions-col { padding: 17px 15px 19px; }
-  .directory-panel .remote-session-head h2 { font-size: 19px; }
+  .directory-panel .remote-session-head h2 { font-size: 22px; }
   .new-session-head .view-actions { width: 100%; }
   .create-card { padding: 16px 15px 18px; border-radius: 19px; }
   .create-card-head h2 { font-size: 22px; }
