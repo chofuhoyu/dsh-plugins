@@ -5,6 +5,7 @@
   "scripts": {
     "preview": "node scripts/preview/runner.mjs",
     "preview:check": "node scripts/preview/check.mjs",
-    "preview:test": "node --test scripts/preview/runtime.test.mjs scripts/preview/portal.test.mjs scripts/preview/kit/history.test.mjs"
+    "preview:test": "node --test scripts/preview/runtime.test.mjs scripts/preview/portal.test.mjs scripts/preview/kit/history.test.mjs",
+    "test:release": "node --test scripts/release-plugin.test.mjs"
   }
 }
