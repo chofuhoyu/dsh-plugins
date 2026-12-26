@@ -1130,6 +1130,18 @@ var CODE_GUTTER_WIDTH = 44;
 var CODE_RIGHT_PADDING = 10;
 var CODE_PIN_RESERVE = 28;
 var CODE_SAFETY = 8;
+var OVERLAY_SIDEBAR_TRANSITION = [
+  "left",
+  "top",
+  "width",
+  "height"
+].map((property) => `${property} var(--ds-transition-duration-slow) var(--ds-ease-in-out)`).join(", ");
+function overlaySidebarWidth(frame) {
+  const match = /^(\d+(?:\.\d+)?)px/.exec(frame.style.gridTemplateColumns.trim());
+  if (match === null) return null;
+  const value = Number.parseFloat(match[1] ?? "");
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
 function resolveOverlayHosts(element) {
   const explicit = element.closest("[data-arf-overlay-host]");
   const content = element.closest("[data-conversation-content]");
@@ -1554,12 +1566,22 @@ function CommandReviewCard(props) {
       }
       const sidebarCollapsed = hosts.frame?.hasAttribute("data-sidebar-collapsed") === true;
       const drawerOpen = hosts.frame?.hasAttribute("data-sidebar-drawer") === true && !sidebarCollapsed;
+      const animating = hosts.frame?.hasAttribute("data-animating") === true;
+      const columnRight = columnRect.left + columnRect.width;
       let left = columnRect.left;
       let width = columnRect.width;
-      if (!hosts.explicit && sidebarCollapsed && hosts.frame !== null) {
+      if (!hosts.explicit && hosts.frame !== null) {
         const frameRect = hosts.frame.getBoundingClientRect();
-        left = frameRect.left;
-        width = Math.max(0, columnRect.left + columnRect.width - frameRect.left);
+        if (sidebarCollapsed) {
+          left = frameRect.left;
+          width = Math.max(0, columnRight - left);
+        } else {
+          const targetSidebar = overlaySidebarWidth(hosts.frame);
+          if (targetSidebar !== null) {
+            left = frameRect.left + targetSidebar;
+            width = Math.max(0, columnRight - left);
+          }
+        }
       }
       if (width <= 0) {
         setOverlayRect(null);
@@ -1583,7 +1605,8 @@ function CommandReviewCard(props) {
         insetLeft: Math.max(0, sharedLeft - left),
         insetTop: Math.max(0, sharedTop - columnRect.top),
         drawerOpen,
-        fallbackChrome
+        fallbackChrome,
+        animating
       });
     };
     update();
@@ -1595,7 +1618,7 @@ function CommandReviewCard(props) {
     attributeObserver?.observe(document.documentElement, {
       attributes: true,
       subtree: true,
-      attributeFilter: ["data-sidebar-collapsed", "data-sidebar-drawer", "data-sidebar-instant", "data-fullscreen"]
+      attributeFilter: ["data-sidebar-collapsed", "data-sidebar-drawer", "data-sidebar-instant", "data-animating", "data-fullscreen"]
     });
     return () => {
       setRaisedLeading(null);
@@ -2449,6 +2472,7 @@ function CommandReviewCard(props) {
                 // The sidebar drawer paints above the frame; let it cover the
                 // inspector while it is open instead of hiding behind the portal.
                 zIndex: overlayRect.drawerOpen ? 60 : void 0,
+                transition: overlayRect.animating ? OVERLAY_SIDEBAR_TRANSITION : void 0,
                 "--arf-chrome-inset-left": `${overlayRect.insetLeft}px`,
                 "--arf-chrome-inset-top": `${overlayRect.insetTop}px`
               },

@@ -279,6 +279,25 @@ describe('command inspector card', () => {
     })
   })
 
+  it('animates toward the sidebar track target instead of its live column edge', async () => {
+    routeFetch()
+    renderPanel({ useChat: useChatWithCommand('echo ok') })
+    const frame = document.querySelector<HTMLElement>('[data-test-frame]')!
+    frame.setAttribute('data-animating', '')
+    frame.style.gridTemplateColumns = '280px minmax(0px, 1fr) minmax(0px, 0px)'
+    mockRect(frame, { left: 0, top: 0, width: 1440, height: 900 })
+    const center = document.querySelector<HTMLElement>('[data-test-center]')!
+    mockRect(center, { left: 56, top: 0, width: 1384, height: 900 })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => {
+      const overlay = document.querySelector<HTMLElement>('[data-arf-overlay]')
+      expect(overlay?.style.left).toBe('280px')
+      expect(overlay?.style.width).toBe('1160px')
+      expect(overlay?.style.transition).toContain('left var(--ds-transition-duration-slow)')
+    })
+  })
+
   it('keeps DSH window-chrome controls above the inspector while the sidebar is collapsed', async () => {
     routeFetch()
     const { container } = renderPanel({ useChat: useChatWithCommand('echo ok') })

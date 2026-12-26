@@ -59,6 +59,19 @@ const CODE_RIGHT_PADDING = 10
 const CODE_PIN_RESERVE = 28
 const CODE_SAFETY = 8
 
+/** Match DSH's sidebar track transition while the overlay changes columns. */
+const OVERLAY_SIDEBAR_TRANSITION = [
+  'left', 'top', 'width', 'height',
+].map(property => `${property} var(--ds-transition-duration-slow) var(--ds-ease-in-out)`).join(', ')
+
+/** Read the frame's target first grid track, which is the settled sidebar width. */
+function overlaySidebarWidth(frame: HTMLElement): number | null {
+  const match = /^(\d+(?:\.\d+)?)px/.exec(frame.style.gridTemplateColumns.trim())
+  if (match === null) return null
+  const value = Number.parseFloat(match[1] ?? '')
+  return Number.isFinite(value) && value >= 0 ? value : null
+}
+
 interface OverlayGeometry {
   readonly left: number
   readonly top: number
@@ -68,6 +81,7 @@ interface OverlayGeometry {
   readonly insetTop: number
   readonly drawerOpen: boolean
   readonly fallbackChrome: boolean
+  readonly animating: boolean
 }
 
 interface OverlayHosts {
@@ -548,12 +562,22 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       }
       const sidebarCollapsed = hosts.frame?.hasAttribute('data-sidebar-collapsed') === true
       const drawerOpen = hosts.frame?.hasAttribute('data-sidebar-drawer') === true && !sidebarCollapsed
+      const animating = hosts.frame?.hasAttribute('data-animating') === true
+      const columnRight = columnRect.left + columnRect.width
       let left = columnRect.left
       let width = columnRect.width
-      if (!hosts.explicit && sidebarCollapsed && hosts.frame !== null) {
+      if (!hosts.explicit && hosts.frame !== null) {
         const frameRect = hosts.frame.getBoundingClientRect()
-        left = frameRect.left
-        width = Math.max(0, columnRect.left + columnRect.width - frameRect.left)
+        if (sidebarCollapsed) {
+          left = frameRect.left
+          width = Math.max(0, columnRight - left)
+        } else {
+          const targetSidebar = overlaySidebarWidth(hosts.frame)
+          if (targetSidebar !== null) {
+            left = frameRect.left + targetSidebar
+            width = Math.max(0, columnRight - left)
+          }
+        }
       }
       if (width <= 0) {
         setOverlayRect(null)
@@ -586,6 +610,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
         insetTop: Math.max(0, sharedTop - columnRect.top),
         drawerOpen,
         fallbackChrome,
+        animating,
       })
     }
     update()
@@ -599,7 +624,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     attributeObserver?.observe(document.documentElement, {
       attributes: true,
       subtree: true,
-      attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-drawer', 'data-sidebar-instant', 'data-fullscreen'],
+      attributeFilter: ['data-sidebar-collapsed', 'data-sidebar-drawer', 'data-sidebar-instant', 'data-animating', 'data-fullscreen'],
     })
     return () => {
       setRaisedLeading(null)
@@ -1437,6 +1462,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               // The sidebar drawer paints above the frame; let it cover the
               // inspector while it is open instead of hiding behind the portal.
               zIndex: overlayRect.drawerOpen ? 60 : undefined,
+              transition: overlayRect.animating ? OVERLAY_SIDEBAR_TRANSITION : undefined,
               '--arf-chrome-inset-left': `${overlayRect.insetLeft}px`,
               '--arf-chrome-inset-top': `${overlayRect.insetTop}px`,
             } as CSSProperties}
