@@ -441,6 +441,11 @@ try {
     return box.width >= 150 && box.height >= 28;
   })()`), 'the sidebar title link must fill most of the header row')
   assert.ok(await evaluate(`(() => {
+    const count = document.querySelector('#sideOnlineCount').getBoundingClientRect();
+    const button = document.querySelector('.side-new-btn').getBoundingClientRect();
+    return button.left - count.right >= 15;
+  })()`), 'the online count must keep clear space from the new-session button')
+  assert.ok(await evaluate(`(() => {
     const box = document.querySelector('.side-sessions-all').getBoundingClientRect();
     return box.width >= 200 && box.height >= 36;
   })()`), 'the all-sessions link must span the sidebar card')
