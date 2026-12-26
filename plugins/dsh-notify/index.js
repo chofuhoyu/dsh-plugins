@@ -3,9 +3,9 @@
  * that need the user, composes one semantic notification, routes it per
  * event family and channel, and records how each delivery was assembled.
  *
- * This bundle's `bark` component is a notification channel. Other channels
- * (including a future client-side local notification channel) can register
- * through the `notify` service without changing the hub.
+ * This bundle's `bark` and `local` components are notification channels that
+ * register through the `notify` service. Other channels can do the same
+ * without changing the hub.
  */
 
 import { NotificationHub } from './host/hub.js'
