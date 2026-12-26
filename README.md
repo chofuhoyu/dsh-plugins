@@ -127,6 +127,13 @@ npm run preview -- dsh-notify --scenario approval-notify
   preview API 提供 `waitFor`、`waterfall`、`emit`、`readFixture`、`cleanup` 和 `ctx`。
 - 场景 manifest 的 `patch` 数组会成为本次运行的 DSH `--patch` 覆盖层，用来设置预览专用配置。
 
+每个预览的 mock DSH 都由 `dsh-preview-kit` 预置为可直接操作的状态：不会自动弹出 API Key
+或登录引导，当前版本的预览版说明已标为已读；默认工作区位于本次隔离运行的
+`.preview/<branch>-<hash>/<scenario>/workspace/deepseek-harness/default-workspace`，不会使用
+用户 Documents 下的真实默认工作区。启动时还会写入三条已完成的示例会话，侧栏可直接打开查看；
+这些只是静态会话记录，不调用模型。需要专门验证首次引导的场景，可在 `patch` 中覆盖
+`ui-settings-models.credentialOnboarding` 或 `ui-settings-general.welcomeNoticeVersion`。
+
 预览运行时使用 `.preview/<branch>-<hash>/<scenario>`，由 `.gitignore` 排除；插件的 `files`
 不包含 `preview/`，`scripts/preview/` 也不在市场索引里。提交前运行：
 

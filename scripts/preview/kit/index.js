@@ -10,6 +10,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { seedPreviewHistory } from './seed.js'
 
 export const name = 'preview-kit'
 
@@ -89,6 +90,12 @@ export function apply(ctx) {
 
   ctx.effect(() => {
     void (async () => {
+      if (process.env.DSH_PREVIEW_WORKSPACE_DIR) {
+        await seedPreviewHistory(ctx, {
+          waitFor: (name, timeoutMs) => waitFor(ctx, name, timeoutMs),
+          log: (message) => console.log(`[preview-kit] ${message}`),
+        })
+      }
       if (!scenarioDir) {
         writeStatus(statusFile, { ok: true, scenarioId: null, applied: false, message: 'no scenario selected' })
         return
