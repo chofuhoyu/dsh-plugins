@@ -80,12 +80,15 @@ npm run preview -- --scenario pending-review
 命令打印控制页，例如 `http://127.0.0.1:<port>/__preview?scenario=pending-review`。控制页列出
 `preview/scenarios/` 中的场景；没有 `--scenario` 时只显示场景选择，不启动 relay server。
 场景只有被命令指定或从控制页显式点选后才会加载，旧场景留在库里、不会自动生效。切换到另一个
-场景会重建隔离数据库和 fake DSH，不复用上一个场景的状态。
+场景会重建隔离数据库和 fake DSH，不复用上一个场景的状态；控制页支持页面内无刷新切换和关闭当前
+场景，关闭只停止当前 relay server 与 fake DSH，保留控制页。
 
 预览网关只监听本机回环地址，在服务端前面注入一个预置管理员会话以跳过通行密钥登录；服务端
 自身的账号、CSRF、Origin 和会话校验仍然生效，浏览器拿不到该会话 Cookie。真实 relay server 的
 `src/` 和 `public/` 不做预览分支，也不注册 `/__preview`；`preview/` 不在 `Dockerfile` 的复制
-清单和 `.dockerignore` 中。控制页由预览网关提供，生产镜像里不存在。
+清单中，并在 `.dockerignore` 中排除。控制页前端来自仓库根 `scripts/preview/control/` 的共享
+实现，由预览网关挂载，与插件预览使用同一套页面和控制协议；它是开发预览代码，只在 monorepo
+检出中运行，生产镜像里不存在。
 
 场景格式：
 
