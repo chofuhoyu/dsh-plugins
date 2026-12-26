@@ -300,6 +300,23 @@ export function createRelayServer(options) {
     return overview
   }
 
+  function latestSessionTimestamp(catalog) {
+    let latest = null
+    for (const workspace of Array.isArray(catalog?.workspaces) ? catalog.workspaces : []) {
+      for (const session of Array.isArray(workspace?.sessions) ? workspace.sessions : []) {
+        const updatedAt = Number(session?.updatedAt)
+        if (!Number.isFinite(updatedAt)) continue
+        if (latest === null || updatedAt > latest) latest = updatedAt
+      }
+    }
+    for (const session of Array.isArray(catalog?.otherSessions) ? catalog.otherSessions : []) {
+      const updatedAt = Number(session?.updatedAt)
+      if (!Number.isFinite(updatedAt)) continue
+      if (latest === null || updatedAt > latest) latest = updatedAt
+    }
+    return latest
+  }
+
   const hub = new RelayHub({ store, getAdminOverview: adminOverview })
   if (hub.snapshotRuntime().onlinePlugins === undefined) {
     // Kept for clarity: online counts are computed from activeRooms below.
@@ -980,6 +997,20 @@ export function createRelayServer(options) {
       } catch (error) {
         return json(res, bodyErrorStatus(error), errorPayload(error))
       }
+    }
+
+    if (path === '/admin/api/remote/activity' && method === 'GET') {
+      if (!requireAdmin(req, res)) return
+      const online = hub.adminOverview().instances.filter((instance) => instance.online)
+      const instances = await Promise.all(online.map(async (instance) => {
+        try {
+          const catalog = await hub.remoteCatalog(instance.id)
+          return { id: instance.id, latestSessionAt: latestSessionTimestamp(catalog) }
+        } catch (error) {
+          return { id: instance.id, latestSessionAt: null, error: errorPayload(error) }
+        }
+      }))
+      return json(res, 200, { ok: true, instances })
     }
 
     if (path === '/admin/api/remote/open' && method === 'POST') {

@@ -132,7 +132,7 @@ const state = {
   passkeys: null,
   username: '',
   role: '',
-  directory: { instanceId: '', workspaceId: '', sessionQuery: '', catalog: null, loading: false, error: '', busySessionId: '', loadedOnce: false },
+  directory: { instanceId: '', workspaceId: '', sessionQuery: '', catalog: null, activity: {}, loading: false, error: '', busySessionId: '', loadedOnce: false },
   creation: {
     instanceId: '', workspaceQuery: '', permissionPreset: '', modelKey: '', modelQuery: '',
     reasoningEffort: '', submitting: false, error: '',
@@ -1605,6 +1605,35 @@ function activeDirectoryInstances() {
   return directoryInstances().filter((item) => item && item.status !== 'revoked');
 }
 
+function instanceActivityAt(instance) {
+  const value = Number(state.directory.activity?.[instance?.id]);
+  return Number.isFinite(value) ? value : 0;
+}
+
+function applyInstanceActivity(data) {
+  const next = { ...(state.directory.activity || {}) };
+  for (const item of asArray(data?.instances)) {
+    const id = String(item?.id || '');
+    if (!id || item.error) continue;
+    const at = Number(item.latestSessionAt);
+    next[id] = Number.isFinite(at) ? at : 0;
+  }
+  state.directory.activity = next;
+}
+
+function sortedDirectoryInstances() {
+  return activeDirectoryInstances()
+    .map((instance, index) => ({ instance, index }))
+    .sort((left, right) => {
+      const onlineDelta = Number(Boolean(right.instance.online)) - Number(Boolean(left.instance.online));
+      if (onlineDelta) return onlineDelta;
+      const activityDelta = instanceActivityAt(right.instance) - instanceActivityAt(left.instance);
+      if (activityDelta) return activityDelta;
+      return left.index - right.index;
+    })
+    .map((entry) => entry.instance);
+}
+
 function directorySessionTitle(session) {
   return String(session?.title || '').trim() || '未命名会话';
 }
@@ -1998,7 +2027,7 @@ function renderCreateModelExtras(models, creation) {
 function renderNewSession() {
   const meta = VIEW_META.newSession;
   const dir = state.directory;
-  const instances = activeDirectoryInstances();
+  const instances = sortedDirectoryInstances();
   const online = instances.filter((item) => item.online);
   const selectedInstance = instances.find((item) => item.id === dir.instanceId) || null;
   const back = `<a class="btn btn-ghost btn-sm" href="/">${icon('arrowRight', 15, 'flip-x')}<span>返回会话</span></a>`;
@@ -2283,7 +2312,7 @@ async function submitCreateSession(form) {
 
 function renderSessions() {
   const meta = VIEW_META.sessions;
-  const instances = activeDirectoryInstances();
+  const instances = sortedDirectoryInstances();
   const online = instances.filter((item) => item.online);
   const offline = instances.filter((item) => !item.online);
   const selected = instances.find((item) => item.id === state.directory.instanceId) || null;
@@ -2338,12 +2367,17 @@ async function loadDirectory({ render = true } = {}) {
   state.directory.error = '';
   if (render) renderDirectorySurfaces();
   try {
-    const overview = await api('/admin/api/overview');
+    const activityRequest = api('/admin/api/remote/activity').catch((error) => {
+      if (error?.isAuth) throw error;
+      return null;
+    });
+    const [overview, activity] = await Promise.all([api('/admin/api/overview'), activityRequest]);
     if (seq !== directorySeq) return false;
     applyOverviewMeta(overview);
     if (Array.isArray(overview.instances)) state.instances = overview.instances;
     if (Array.isArray(overview.links)) state.links = overview.links;
-    const instances = activeDirectoryInstances();
+    if (activity) applyInstanceActivity(activity);
+    const instances = sortedDirectoryInstances();
     let chosen = instances.find((item) => item.id === state.directory.instanceId);
     if (!chosen) {
       let preferred = '';
@@ -2479,7 +2513,7 @@ function renderSidebarDirectory() {
   const host = $('#sideSessions');
   const select = $('#sideInstanceSelect');
   const onlineCount = $('#sideOnlineCount');
-  const instances = activeDirectoryInstances();
+  const instances = sortedDirectoryInstances();
   const online = instances.filter((item) => item.online).length;
   if (onlineCount) onlineCount.textContent = instances.length ? `${online} 台在线` : '';
   if (select) {

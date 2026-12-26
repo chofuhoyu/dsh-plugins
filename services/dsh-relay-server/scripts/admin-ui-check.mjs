@@ -195,7 +195,7 @@ plugin2.on('message', async (raw) => {
       if (message.method === 'catalog.list') {
         result = {
           workspaces: [{ id: 'ws-remote', title: '远端工作区', path: '/work/remote', sessions: [
-            { sessionId: 'ui-remote-session', title: '第二实例会话', updatedAt: Date.now(), running: false, blank: false, agentAvailable: true },
+            { sessionId: 'ui-remote-session', title: '第二实例会话', updatedAt: now - 5000, running: false, blank: false, agentAvailable: true },
           ] }],
           otherSessions: [],
           createOptions: {
@@ -327,6 +327,11 @@ try {
   assert.equal(app.store.getAdminAccount()?.username, initialAdminUsername)
   assert.equal(await evaluate('location.pathname'), '/', 'sign-in lands on the session directory')
   await until(evaluate, "document.querySelector('.instance-card') && document.querySelector('.directory-panel .remote-session')", 'session-first home')
+  // The instance with the newest session comes first in both selectors and is
+  // the default directory, even though the other instance enrolled later.
+  assert.equal(await evaluate("document.querySelector('.instance-card')?.dataset.id"), enrolled.instanceId)
+  assert.equal(await evaluate("document.querySelector('.instance-card.is-active')?.dataset.id"), enrolled.instanceId)
+  assert.equal(await evaluate("document.querySelector('#sideInstanceSelect option')?.value"), enrolled.instanceId)
   if (await evaluate(`!document.querySelector('.instance-card.is-active[data-id="${enrolled.instanceId}"]')`)) {
     await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled.instanceId}"]').click()`)
   }
