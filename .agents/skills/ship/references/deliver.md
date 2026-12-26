@@ -11,7 +11,7 @@
 - 只交付当前任务涉及的仓库。先确认当前分支、工作区和本任务的改动；关联仓库只有在本任务确实改动了它、按生产部署规则需要更新它、或使用了它的任务 worktree 时才算在内，不要顺带发布所有关联项目。
 - 生产镜像只为受本任务影响且确有生产部署的组件构建。生产部署只在本次任务更新了生产镜像，或改动了生产部署声明时执行。当前对应关系是：
   - `dsh-plugins`：通过索引发布插件；其中 `services/dsh-relay-server/` 有生产镜像 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server`，从已合入本仓库 `main` 的提交构建。
-  - `chofuhoyu/server`：声明式部署仓库。GitHub `main` 的 `k3s/manifests/` 是权威部署声明；私有 Gitee 仓库 `rankrev/server` 只作为 `tencent` 的生产拉取镜像，由本机 ship 把同一 commit 从 GitHub 单向同步过去；`tencent` 上的 Flux 从 Gitee 调和到 K3s。中继镜像更新后，在该仓库把 `k3s/manifests/apps/dsh-relay-server/deployment.yaml` 的镜像标签固定到新的中继提交、合入并推送 GitHub `main`，再把同一 commit 同步到 Gitee；本任务若改了它，同样按普通仓库合并、推送并同步。K3s 迁移完成前，生产仍按该仓库 README 的 Compose 流程执行，本 skill 不自动部署。
+  - `chofuhoyu/server`：声明式部署仓库。GitHub `main` 的 `k3s/manifests/` 是权威部署声明；私有 Gitee 仓库 `rankrev/server` 只作为 `tencent` 的生产拉取镜像；`tencent` 上的 Flux 从 Gitee 调和到 K3s。中继镜像更新后，在 dsh-plugins 任务 worktree 运行 `node scripts/release-service.mjs dsh-relay-server --source <完整 main 提交> --server-repo <server 仓库主检出>`，由脚本在 server 仓库锁内生成服务 pin 的 `[release] Pin ...` 提交、推送 GitHub 并同步 Gitee；不要手工编辑服务镜像 pin。本任务若改了 server 的非镜像声明，仍按普通仓库流程合并、推送。K3s 迁移完成前，生产仍按该仓库 README 的 Compose 流程执行，本 skill 不自动部署。
 - 只为实际改动且进入生产镜像的组件构建镜像；只有文档、测试或仓库说明改动时不重建镜像、不部署生产环境。无法判断是否受影响时停下询问。
 - 用户若在调用 skill 时附加了“不部署”“只推送”等限制，以用户的明确限制为准。
 
@@ -98,7 +98,7 @@
 1. 确认 `services/dsh-relay-server/` 的改动已经随 `dsh-plugins` 任务分支合入本地 `main` 并推送到 `origin/main`，镜像要构建的提交在 `origin/main` 的历史中，且相关检出干净。只有服务的运行时源码、生产依赖或 Dockerfile 改变时才执行；仅改文档、测试、预览或脚本时跳过本节。
 2. 使用 `services/dsh-relay-server/README.md` 约定的镜像名和不可变提交标签（当前为 `-amd64` 后缀的短提交号，对应 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<短提交号>-amd64`），以 `services/dsh-relay-server/` 为构建上下文、在该目录的 Dockerfile 构建 `linux/amd64` 镜像。构建前确认同名标签不会覆盖不同提交的镜像；无法确认时停下询问。不要用仓库根目录作为构建上下文。
 3. 本机是 Windows 或 WSL 时使用 `docker`，macOS 使用 `container` CLI，按该 CLI 的方式构建并推送同一镜像引用。不要因为本机 CLI 不同而修改服务器侧命令或凭据配置。若缺少本地 registry 登录，请用户自行登录；不要读取、打印或提交凭据、`.env` 或其它机密。
-4. 只有 `push` 成功才算完成。记录实际推送的镜像名、不可变标签，以及可获得的 digest；失败时停下并报告，不要清理 worktree。
+4. 只有 `push` 成功才算完成。记录实际推送的镜像名、不可变标签、可获得的 digest，以及构建所用的**完整 dsh-plugins main 提交**；第 8 节的服务发布脚本要用这个提交校验候选镜像来源。失败时停下并报告，不要清理 worktree。
 
 镜像推送成功后，如果本次任务需要更新生产环境，继续执行第 8 节；否则直接进入第 9 节。不要删除、回滚或重打已有镜像标签。
 
@@ -116,15 +116,33 @@ ssh tencent 'systemctl is-active --quiet k3s && kubectl -n flux-system get kusto
 
 命令失败时停止并报告：K3s/Flux 迁移尚未完成，不要运行旧的 `deploy.zsh`/`deploy.ps1`，也不要手工改服务器上的声明；按部署仓库的迁移文档处理。迁移完成前，生产仍以 Compose 声明为准，本 skill 不负责自动部署。
 
-### 8.2 更新部署声明并推送 GitHub
+### 8.2 服务镜像发布：使用 `scripts/release-service.mjs`
 
-1. 第 7 节推送了新镜像时，在 `chofuhoyu/server` 把 `k3s/manifests/apps/dsh-relay-server/deployment.yaml` 的 `image` 固定为 `ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<dsh-plugins 提交号>-amd64`，提交号使用第 5 节合入并推送的提交。不要使用可变标签，也不要改旧的 `stacks/dsh-relay-server/compose.yaml`。使用与当前任务相同的分支名创建或使用该仓库的任务 worktree，把改动提交到任务分支，再按第 3–5 节的普通仓库流程合入本地 `main` 并推送到 `origin/main`；不要直接在主检出编辑。
-2. 确认部署仓库的主检出在本地 `main`、工作区干净，并与 `origin/main` 一致。第 5 节已经推送 `server` 的 `main`；如果本任务只修改了服务镜像，也必须在这次推送完成后再继续。
-3. 不要把 `server` 的声明上传到 `/home/ubuntu/server`，不要运行 `deploy.zsh`/`deploy.ps1`，不要为生产运行 `docker compose`。成功部署的路径只有：GitHub `main` → Gitee 生产镜像 → Flux → K3s。
+1. 第 7 节推送了新镜像后，记录构建所用的完整 dsh-plugins main 提交，作为下面的 `--source`；不能用短标签或旧提交。
+2. 如果本任务还修改了 `chofuhoyu/server` 的非镜像声明（K3s 配置、其他文件等），先用与当前任务相同的分支名创建或使用该仓库的任务 worktree，按第 3–5 节的普通仓库流程把这些声明合入本地 `main` 并推送到 GitHub `origin/main`。不要改服务的 `image` 行；`release-service.mjs` 会生成服务 pin。若同时有服务镜像发布，不要手工同步 Gitee，脚本会在同一个 server main 上完成同步。
+3. 在干净的 dsh-plugins 任务 worktree 运行：
 
-### 8.3 同步 Gitee 生产镜像并验证 SHA
+   ```bash
+   node scripts/release-service.mjs dsh-relay-server \
+     --source <第 7 节记录的完整提交> \
+     --server-repo <server 仓库主检出>
+   ```
 
-在 `chofuhoyu/server` 的主检出（本地 `main`）执行：
+   脚本在 `chofuhoyu/server` 仓库公共目录的 `release-service.lock` 锁内执行：
+
+   - 校验 `--source` 就是当前 GitHub `origin/main`，且任务分支的提交已经进入 `origin/main`；否则拒绝，避免把旧镜像或缺提交的镜像 pin 到生产。
+   - 校验 server `main` 与 GitHub `origin/main` 同步（落后时只快进；dirty 或领先时停止）。
+   - 校验当前 server pin 的源提交是候选源提交的祖先，并校验 `services/dsh-relay-server` 自当前 pin 以来有变化；拒绝降级和没有服务变化的重复发布。
+   - 在 server `main` 生成 `[release] Pin dsh-relay-server to <短提交号>` 提交，记录完整 source、服务版本和镜像标签；不编辑 server 任务 worktree。
+   - 推送 server `main` 到 GitHub，再只通过 SSH 把同一个提交同步到 Gitee `rankrev/server` 并校验 SHA；不 force push，不使用 HTTP 认证。
+
+   脚本输出 server release commit 和 GitHub/Gitee 校验结果。确认 Gitee 与 GitHub 的 SHA 都等于该提交。
+4. 如果脚本报告候选源提交不是当前 `origin/main`（main 在构建后前进），回到任务 worktree 把最新 `main` 合并进任务分支、重跑检查、推送 GitHub，并重新构建/推送镜像，然后重新运行脚本；不要用旧镜像继续。若脚本因 server main 不干净、落后/领先或 Gitee 拒绝而失败，停下并报告，不要手工改 pin，也不要 force push。
+5. 服务发布只走这个脚本；不要手工编辑 `k3s/manifests/apps/dsh-relay-server/deployment.yaml` 的 `image` 行。脚本成功后继续 8.4。
+
+### 8.3 没有新的服务镜像时：同步 server 声明
+
+如果本任务只修改了 `chofuhoyu/server` 的声明而没有新的中继镜像，先用同名任务 worktree 按普通仓库流程提交、合入本地 `main` 并推送到 GitHub `origin/main`，再在 server 主检出执行：
 
 ```bash
 git -C <server 主检出> fetch --quiet origin main
@@ -136,8 +154,8 @@ test "$remote" = "$sha"
 
 - 只通过 SSH 推送 `main`，不使用 `--force`，不使用 HTTP 认证。
 - `rankrev/server` 是私有、仅生产用的 Gitee 镜像，不是权威源或备份；本地不得用它 `fetch`/`pull`，也不得把它的内容当作发布依据。
-- 如果 push 被拒绝或 `remote` 与 `sha` 不一致，停下并报告。Gitee 的 `main` 可能不是 GitHub `main` 的后代；不要 force push，也不要把 Gitee 的落后状态当作成功。
-- `sha` 必须是 GitHub `origin/main` 的提交；确认本次任务对 `chofuhoyu/server` 的提交已经包含在其中。
+- 如果 push 被拒绝或 `remote` 与 `sha` 不一致，停下并报告；Gitee 的 `main` 可能不是 GitHub `main` 的后代。不要 force push。
+- 如果本任务同时有服务镜像发布，已在 8.2 通过脚本完成同步，不要再执行本节。
 
 ### 8.4 触发并等待 Flux 调和
 
@@ -148,7 +166,7 @@ ssh tencent 'kubectl -n flux-system get kustomization server'
 ssh tencent 'kubectl -n apps rollout status deployment/dsh-relay-server --timeout=300s'
 ```
 
-确认 `GitRepository/server` 读取的提交和 `Kustomization/server` 的 `lastAppliedRevision` 都是上面的 `sha`，且 `Kustomization` 为 Ready。Flux 每个调和周期也会自动检查 Gitee；这里显式触发是为了立即验证。
+确认 `GitRepository/server` 读取的提交和 `Kustomization/server` 的 `lastAppliedRevision` 都是本次 server `main` 的提交（8.2 脚本输出的 release commit，或 8.3 中同步的 `sha`），且 `Kustomization` 为 Ready。Flux 每个调和周期也会自动检查 Gitee；这里显式触发是为了立即验证。
 
 ### 8.5 验证服务
 
@@ -162,6 +180,7 @@ curl -fsS https://dsh.ryohai.fun/healthz
 ### 8.6 不要做
 
 - 不要在 `tencent` 上手工修改 Deployment、Service 或 Ingress 来替代部署仓库提交；Flux 会覆盖它们。
+- 不要手工编辑 server 仓库的 `k3s/manifests/apps/dsh-relay-server/deployment.yaml` 镜像 pin；服务镜像发布只通过 `scripts/release-service.mjs`。
 - 不要用 `scp` 上传部署仓库，不要运行旧的 `deploy.zsh`/`deploy.ps1`。
 - 不要把 Gitee 当作日常 Git 远端、备份或权威历史；只在本节的生产同步中使用它，且只同步 `main`。
 
@@ -172,11 +191,11 @@ curl -fsS https://dsh.ryohai.fun/healthz
 - 每个相关仓库的任务分支已经包含在本地 `main` 中，且代码和版本提交已从本地 `main` 推送到对应仓库的 `origin/main`；主检出在 `main` 且工作区干净；若其他并行 ship 正在途，允许本地 `main` 暂时领先于 `origin/main`，但本次任务的提交必须已包含在两者中；插件版本提交由第 4 节脚本生成并快进进入 `main`，功能提交未被改写；
 - `dsh-plugins` 的索引已刷新，索引提交已随任务分支合入本地 `main` 并推送到 `origin/main`（仅当本次改变了 `plugins/`、`plugins.txt` 或插件版本时需要）；
 - 受影响组件的生产镜像已成功推送（如果有）；
-- 需要部署时，部署仓库的 K3s 声明已合入本地 `main` 并推送到 GitHub `origin/main`，同一 commit 已同步到 Gitee 生产镜像并验证 SHA，Flux 已从 Gitee 调和成功，受影响服务的运行镜像与健康检查验证通过；
+- 需要部署时，受影响服务的 server pin 已由 `scripts/release-service.mjs` 生成并推送到 GitHub `origin/main`（或纯 server 声明变更已按普通仓库流程推送），同一 commit 已同步到 Gitee 生产镜像并验证 SHA，Flux 已从 Gitee 调和成功，受影响服务的运行镜像与健康检查验证通过；
 - 工作区干净，没有未完成或未合并的任务改动。
 
 完成后，`/ship-noclean` 停下并报告。`/ship` 只有在上述条件全部满足后，才继续按 `.agents/skills/ship/references/cleanup.md` 清理。
 
-汇报至少包含：涉及的仓库与提交、任务分支合入本地 `main` 的结果（主检出路径、合入提交、本地 `main` 与 `origin/main` 是否一致）、推送结果、发布或被改动的插件与服务版本、索引提交（如有）、镜像引用与 digest（如有）、部署仓库的 GitHub 提交、Gitee 生产镜像的 SHA、Flux 应用的 revision、实际部署的镜像标签与验证结果、清理结果（或 `/ship-noclean` 保留的 worktree 与分支），以及任何未完成或被阻塞的事项。不要声称做过未实际成功的操作。
+汇报至少包含：涉及的仓库与提交、任务分支合入本地 `main` 的结果（主检出路径、合入提交、本地 `main` 与 `origin/main` 是否一致）、推送结果、发布或被改动的插件与服务版本、索引提交（如有）、镜像引用与 digest（如有）、服务 pin 的 dsh-plugins 源提交、server release commit、Gitee 生产镜像的 SHA、Flux 应用的 revision、实际部署的镜像标签与验证结果、清理结果（或 `/ship-noclean` 保留的 worktree 与分支），以及任何未完成或被阻塞的事项。不要声称做过未实际成功的操作。
 
 如果自动审查器或审批拒绝工具调用，停下并报告原因；不要换工具、改编码或拆分命令来绕开同一拒绝。授权表述不清时，请用户在当前任务中重新明确动作、目标与范围。

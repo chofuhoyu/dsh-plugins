@@ -127,6 +127,11 @@ docker push ccr.ccs.tencentyun.com/ryohai/dsh-relay-server:<提交号>-amd64
 docker compose exec <service> npm run cli -- bootstrap
 ```
 
+K3s 迁移完成后，生产镜像 pin 由仓库根目录的 `scripts/release-service.mjs` 写入部署仓库，并在
+server `main` 生成 `[release] Pin ...` 提交；上面的 Compose 初始化命令只用于迁移前或回退，
+K3s 下使用 `kubectl -n apps exec deploy/dsh-relay-server -- npm run cli -- bootstrap`。迁移步骤见
+部署仓库的 `doc/migrate-to-k3s.md`。
+
 将初始化码在 `https://dsh.ryohai.fun/` 输入、设置管理员名称并为该账号创建通行密钥。初始化码只在服务器终端显示，登记成功后立即失效；完成前不要暴露服务器 SSH 或容器执行权限。
 
 ### 备份

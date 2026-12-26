@@ -224,10 +224,18 @@ npm run preview -- --scenario pending-review
 
 中继服务通过生产镜像发布，不发布市场插件、不刷新索引、不升插件版本。修改
 `services/dsh-relay-server/` 的运行时源码、生产依赖或 Dockerfile 后，按 `/ship` 流程从已合入
-`main` 的提交构建镜像并推送到 TCR，然后在 `chofuhoyu/server` 把
-`k3s/manifests/apps/dsh-relay-server/deployment.yaml` 的镜像标签固定到新提交，推送 GitHub
-`main`，再把同一 commit 同步到 Gitee 生产镜像 `rankrev/server`；Flux 从 Gitee 调和到
-`tencent` 的 K3s。Gitee 只用于 `tencent` 生产拉取，不是权威源或备份；K3s 迁移完成前仍按
+`main` 的提交构建镜像并推送到 TCR，然后在 `dsh-plugins` 任务 worktree 运行：
+
+```sh
+node scripts/release-service.mjs dsh-relay-server \
+  --source <已合入 main 的完整提交> \
+  --server-repo <chofuhoyu/server 主检出>
+```
+
+脚本在 `chofuhoyu/server` 仓库公共目录的锁内确认候选源提交就是当前 GitHub `main`，在 server
+`main` 生成 `[release] Pin dsh-relay-server to <短提交号>` 提交，推送 GitHub，再把同一提交同步
+到 Gitee 生产镜像 `rankrev/server`；Flux 从 Gitee 调和到 `tencent` 的 K3s。不要手工改 server
+部署清单里的镜像 pin。Gitee 只用于 `tencent` 生产拉取，不是权威源或备份；K3s 迁移完成前仍按
 部署仓库的 Compose/迁移流程执行。服务的 `version` 在服务自己的发布提交中维护，生产镜像仍以
 提交号标识；服务不创建发布 tag。
 
@@ -276,6 +284,7 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 |---|---|
 | `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件与服务包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
+| `scripts/release-service.mjs` | 在 server 仓库锁内校验候选源提交、生成服务 pin 的 `[release]` 提交并同步 GitHub/Gitee。 |
 | `scripts/config/merge-config.sh` | 合并 `dsh-cost-meter` 的用户设置和本地 token，输出完整配置。 |
 
 完整的流程、提交约定和插件边界见 [`AGENTS.md`](AGENTS.md)。

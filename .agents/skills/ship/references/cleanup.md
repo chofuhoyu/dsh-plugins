@@ -6,7 +6,7 @@
 
 全部适用条件必须满足，否则不要删除任何对象：
 
-- `deliver.md` 的交付已经完整成功：每个相关仓库的任务分支已合入本地 `main`，本次任务的提交已从主检出推送到 `origin/main`；`dsh-plugins` 索引已刷新，索引提交已随任务分支合入本地 `main` 并推送（如有推进）；受影响生产镜像已推送（如有）；需要部署时部署仓库的声明已合入并推送 GitHub `origin/main`，同一 commit 已同步到 Gitee 生产镜像并验证 SHA，Flux 已从 Gitee 调和成功且生产环境验证通过；相关 worktree 没有未提交改动。其他并行 ship 可以让本地 `main` 暂时领先于 `origin/main`，这不妨碍本次任务清理，只要本次任务的提交已经进入 `origin/main`。
+- `deliver.md` 的交付已经完整成功：每个相关仓库的任务分支已合入本地 `main`，本次任务的提交已从主检出推送到 `origin/main`；`dsh-plugins` 索引已刷新，索引提交已随任务分支合入本地 `main` 并推送（如有推进）；受影响生产镜像已推送（如有）；需要部署时，服务 pin 已由 `scripts/release-service.mjs` 生成并推送 GitHub（或 server 的非镜像声明已按普通流程推送），同一 commit 已同步到 Gitee 生产镜像并验证 SHA，Flux 已从 Gitee 调和成功且生产环境验证通过；相关 worktree 没有未提交改动。其他并行 ship 可以让本地 `main` 暂时领先于 `origin/main`，这不妨碍本次任务清理，只要本次任务的提交已经进入 `origin/main`。
 - 当前任务的授权仍有效，且用户没有明确要求保留 worktree。`/ship` 默认包含清理；`/ship-noclean` 明确不包含。
 
 ## 只删除本任务的对象
