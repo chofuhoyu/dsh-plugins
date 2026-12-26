@@ -453,6 +453,12 @@ try {
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"workspace-write\"]').checked"), false)
   assert.equal(await evaluate("document.querySelector('input[name=\"modelKey\"][value=\"\"]').checked"), true)
+  assert.equal(await evaluate("document.querySelector('.create-model-grid .create-model-choice').getAttribute('title')"), '通用模型')
+  assert.equal(await evaluate("document.querySelector('.create-model-follow .create-model-choice').getAttribute('title')"), '不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。')
+  assert.equal(await evaluate("document.querySelector('.create-model-choice .create-choice-copy > span:not(.sr-only)') === null"), true)
+  const columnBottoms = await evaluate("[...document.querySelectorAll('.create-column')].map(column => Math.round(column.querySelector('.create-card:last-child').getBoundingClientRect().bottom))")
+  assert.equal(columnBottoms.length, 2)
+  assert.equal(columnBottoms[0], columnBottoms[1])
   await screenshot('desktop-new-session.png')
   await evaluate(`(() => {
     const input = document.querySelector('#createWorkspaceSearch');
@@ -559,6 +565,67 @@ try {
   await send('Page.navigate', { url: `${base}/admin/#storage` })
   await until(evaluate, "location.pathname === '/storage' && document.querySelector('.storage-instance')", 'legacy hash bookmark migrated to /storage')
 
+  // The session-link registry keeps every row action in one horizontal group,
+  // exposes the full session ID, and does not reflow when a token is revealed.
+  const layoutSessionId = 'session-83f2c9a1-5d4e-4b7a-9c2f-6e8d0a1b3c5d'
+  const layoutTitle = '用于验证完整会话 ID 与令牌操作长标题的会话'
+  app.store.ensureLink(enrolled.instanceId, layoutSessionId, layoutTitle)
+  app.store.rotateLink(enrolled.instanceId, layoutSessionId, layoutTitle, 'admin')
+  app.store.rotateLink(enrolled.instanceId, layoutSessionId, layoutTitle, 'admin')
+  const layoutLink = app.store.getLinkByPair(enrolled.instanceId, layoutSessionId)
+  const disabledSessionId = 'session-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+  app.store.ensureLink(enrolled.instanceId, disabledSessionId, '已停用的旧会话')
+  app.store.disableLinkByPair(enrolled.instanceId, disabledSessionId, 'admin')
+
+  await evaluate("window.__spaMarker = 'stay'; document.querySelector('a.nav-link[data-view=\"links\"]').click()")
+  await until(evaluate, "location.pathname === '/links' && document.querySelector('.links-panel .data-table')", 'session links registry')
+  assert.equal(await evaluate('window.__spaMarker'), 'stay', 'links view stays in the app')
+  assert.match(await evaluate("document.querySelector('.links-panel .instances-note').innerText"), /仍需使用管理员通行密钥登录/)
+  const layoutRow = (id) => evaluate(`(() => {
+    const row = [...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(id)}));
+    if (!row) return null;
+    const actions = [...row.querySelectorAll('.token-actions .inline-icon-btn')];
+    const sessionId = row.querySelector('.link-session-id');
+    const sessionCopy = row.querySelector('.link-session-line .inline-icon-btn');
+    const token = row.querySelector('.token-mono');
+    return {
+      rowText: row.innerText,
+      actions: actions.length,
+      actionTops: actions.map(el => Math.round(el.getBoundingClientRect().top)),
+      actionRights: actions.map(el => Math.round(el.getBoundingClientRect().right)),
+      sessionId: sessionId?.textContent || '',
+      sessionIdClipped: sessionId ? sessionId.scrollWidth > sessionId.clientWidth + 1 : false,
+      sessionCopyTop: sessionCopy ? Math.round(sessionCopy.getBoundingClientRect().top) : 0,
+      sessionIdTop: sessionId ? Math.round(sessionId.getBoundingClientRect().top) : 0,
+      token: token?.textContent || '',
+      revealed: token?.classList.contains('is-revealed') || false,
+      tokenFont: token ? parseFloat(getComputedStyle(token).fontSize) : 0,
+      sessionIdFont: sessionId ? parseFloat(getComputedStyle(sessionId).fontSize) : 0,
+    };
+  })()`)
+  const beforeReveal = await layoutRow(layoutSessionId)
+  assert.ok(beforeReveal, 'layout link row exists')
+  assert.equal(beforeReveal.sessionId, layoutSessionId)
+  assert.equal(beforeReveal.sessionIdClipped, false, 'session ID must be fully visible')
+  assert.ok(Math.abs(beforeReveal.sessionCopyTop - beforeReveal.sessionIdTop) <= 8, 'session copy button must stay beside the session ID')
+  assert.equal(beforeReveal.actions, 4)
+  assert.equal(new Set(beforeReveal.actionTops).size, 1, 'token actions must share one row')
+  assert.ok(beforeReveal.tokenFont >= 11, `token font size ${beforeReveal.tokenFont}`)
+  assert.ok(beforeReveal.sessionIdFont >= 11, `session ID font size ${beforeReveal.sessionIdFont}`)
+  assert.match(beforeReveal.rowText, /已重置 2 次/)
+  assert.doesNotMatch(beforeReveal.rowText, /\bG\d+\b/)
+  await evaluate(`(() => {
+    const row = [...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(layoutSessionId)}));
+    row.querySelector('[data-action="toggle-token"]').click();
+  })()`)
+  await until(evaluate, `[...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(layoutSessionId)}))?.querySelector('.token-mono.is-revealed')`, 'full token revealed')
+  const afterReveal = await layoutRow(layoutSessionId)
+  assert.equal(afterReveal.token, layoutLink.token)
+  assert.equal(afterReveal.actions, 4)
+  assert.equal(new Set(afterReveal.actionTops).size, 1, 'revealing the token must keep actions on one row')
+  assert.equal(new Set(afterReveal.actionRights).size, 4, 'revealing the token must not turn actions into a square grid')
+  await screenshot('desktop-links.png')
+
   // A signed-out browser is sent to the shared login, then returns to the
   // exact session link after authenticating with the current admin account.
   await send('Network.enable')
@@ -612,6 +679,26 @@ try {
   await until(evaluate, "location.pathname === '/' && document.querySelector('.instance-card') && !document.body.classList.contains('nav-open')", 'mobile session home')
   await sleep(250)
   await screenshot('mobile-home.png')
+
+  // The registry must stay inside the phone viewport; long session IDs wrap
+  // and the token actions still keep their single horizontal row.
+  await send('Page.navigate', { url: `${base}/links` })
+  await until(evaluate, `location.pathname === '/links' && [...document.querySelectorAll('.link-session-id')].some(el => el.textContent === ${JSON.stringify(layoutSessionId)})`, 'mobile session links registry')
+  const mobileLinks = await evaluate(`(() => {
+    const row = [...document.querySelectorAll('.links-panel tbody tr')].find(tr => tr.innerText.includes(${JSON.stringify(layoutSessionId)}));
+    const actions = [...row.querySelectorAll('.token-actions .inline-icon-btn')];
+    return {
+      innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      actionTops: actions.map(el => Math.round(el.getBoundingClientRect().top)),
+      actionCount: actions.length,
+      rowRight: Math.round(row.getBoundingClientRect().right),
+    };
+  })()`)
+  assert.ok(mobileLinks.scrollWidth <= mobileLinks.innerWidth, 'links page must not overflow the phone viewport')
+  assert.equal(mobileLinks.actionCount, 4)
+  assert.equal(new Set(mobileLinks.actionTops).size, 1, 'mobile token actions must share one row')
+  assert.ok(mobileLinks.rowRight <= mobileLinks.innerWidth, 'link row must stay inside the phone viewport')
   await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false })
   await sleep(200)
 
