@@ -1,8 +1,9 @@
 /**
- * Preview data for the row icon: two stored Sessions with the same recorded
- * worktree, one whose working directory is still inside it and one that has
- * returned to the project directory. The real worktree projection owns the
- * view value; no model or remote service is used.
+ * Preview data for the row icon: stored Sessions that show how the icon
+ * follows worktrees recorded in their logs. One Session started in a worktree,
+ * one created and entered one with the worktree tool, one entered an existing
+ * worktree with the tool, and one returned to the project directory. The real
+ * worktree projections own the view values; no model or remote service is used.
  */
 
 import { mkdirSync } from 'node:fs'
@@ -13,24 +14,53 @@ const WORKTREE_BRANCH = 'preview-worktree-row-icon'
 const BASE_COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const SESSIONS = [
   {
-    id: 'preview-sample-worktree-active',
-    title: '示例会话：在自己的工作树中',
+    id: 'preview-sample-worktree-tool-created',
+    title: '示例会话：工具新建并进入工作树',
     createdAgoMs: 30_000,
-    inWorktree: true,
-    user: '确认这个会话正在自己的工作树中运行。',
-    assistant: '这个会话的工作目录位于自己的工作树内，因此会话行应显示分支图标。',
+    mode: 'tool-created',
+    worktreeName: 'row-icon-tool-created',
+    user: '用 enter_worktree 新建并进入一个工作树。',
+    assistant: '这个会话通过工作树工具新建并进入工作树，因此会话行应显示分支图标。',
+  },
+  {
+    id: 'preview-sample-worktree-tool-entered',
+    title: '示例会话：工具进入已有工作树',
+    createdAgoMs: 90_000,
+    mode: 'tool-entered',
+    worktreeName: 'row-icon-tool-entered',
+    user: '用 enter_worktree 进入已有的工作树。',
+    assistant: '这个会话通过工作树工具进入已有工作树，因此会话行应显示分支图标。',
+  },
+  {
+    id: 'preview-sample-worktree-started',
+    title: '示例会话：启动时在工作树中',
+    createdAgoMs: 150_000,
+    mode: 'started',
+    worktreeName: 'row-icon-started',
+    user: '确认这个会话启动时就在工作树中。',
+    assistant: '这个会话在新建时就请求了工作树，因此会话行应显示分支图标。',
   },
   {
     id: 'preview-sample-worktree-left',
-    title: '示例会话：已回到项目目录',
+    title: '示例会话：已退出工作树',
     createdAgoMs: 10 * 60_000,
-    inWorktree: false,
-    user: '这个会话已经切换回项目目录了吗？',
-    assistant: '这个会话的工作目录已经回到项目目录，因此会话行不应显示工作树图标。',
+    mode: 'left',
+    worktreeName: 'row-icon-left',
+    user: '这个会话已经退出工作树了吗？',
+    assistant: '这个会话已经回到项目目录，因此会话行不应显示工作树图标。',
   },
 ]
 
-function buildEvents({ id, title, user, assistant }, createdAt, worktreePath, projectPath) {
+function createdRecord(sample, worktreePath, projectPath) {
+  return {
+    path: worktreePath,
+    branch: WORKTREE_BRANCH,
+    baseCommit: BASE_COMMIT,
+    repositoryRoot: projectPath,
+  }
+}
+
+function buildEvents(sample, createdAt, projectPath, worktreePath) {
   let seq = 0
   let time = createdAt
   const events = []
@@ -38,46 +68,68 @@ function buildEvents({ id, title, user, assistant }, createdAt, worktreePath, pr
     events.push({ type, data, ...extra, seq: seq++, time: time++ })
   }
 
-  // The worktree records must precede the turn and step boundaries that lock
-  // the projection. Both Sessions share the recorded creation; only the header
-  // working directory differs.
-  add('plugin:worktree/request', { action: 'request', from: 'refs/heads/main' }, { ignorable: true })
-  add('plugin:worktree/created', {
-    path: worktreePath,
-    branch: WORKTREE_BRANCH,
-    baseCommit: BASE_COMMIT,
-    repositoryRoot: projectPath,
-  }, { ignorable: true })
+  if (sample.mode === 'started') {
+    add('plugin:worktree/request', { action: 'request', from: 'refs/heads/main' }, { ignorable: true })
+  }
 
   add('turn/start', { turn: 1 })
   add('user/message', {
-    id: `${id}-user-1`,
+    id: `${sample.id}-user-1`,
     role: 'user',
-    content: [{ type: 'text', text: user }],
+    content: [{ type: 'text', text: sample.user }],
     source: { kind: 'user' },
   }, { surfaceOp: 'append' })
-  add('session/title', { title, messageSeqs: [], source: { kind: 'user' } })
+  add('session/title', { title: sample.title, messageSeqs: [], source: { kind: 'user' } })
+
+  if (sample.mode === 'started') {
+    add('workspace-root/change', { cwd: worktreePath })
+    add('plugin:worktree/created', createdRecord(sample, worktreePath, projectPath), { ignorable: true })
+  }
+
   add('step/start', { turn: 1, step: 1 })
   add('assistant/message', {
     turn: 1,
     step: 1,
     message: {
-      id: `${id}-assistant-1`,
+      id: `${sample.id}-assistant-1`,
       role: 'assistant',
-      content: [{ type: 'text', text: assistant }],
+      content: [{ type: 'text', text: sample.assistant }],
       source: { kind: 'model', provider: 'preview-fixture', model: 'deterministic' },
     },
     stream: [
       { type: 'chunk', time: 0, chunk: { type: 'block-start', index: 0, blockType: 'text' } },
-      { type: 'text-chunks', time0: 0, index: 0, dt: [], texts: [assistant] },
-      { type: 'chunk', time: 0, chunk: { type: 'block-end', index: 0, block: { type: 'text', text: assistant } } },
+      { type: 'text-chunks', time0: 0, index: 0, dt: [], texts: [sample.assistant] },
+      { type: 'chunk', time: 0, chunk: { type: 'block-end', index: 0, block: { type: 'text', text: sample.assistant } } },
       { type: 'chunk', time: 0, chunk: { type: 'finish', reason: { kind: 'stop' } } },
     ],
   }, { surfaceOp: 'append' })
+
+  if (sample.mode === 'tool-created' || sample.mode === 'left') {
+    add('workspace-root/change', { cwd: worktreePath })
+    add('plugin:worktree/created', createdRecord(sample, worktreePath, projectPath), { ignorable: true })
+  } else if (sample.mode === 'tool-entered') {
+    add('workspace-root/change', { cwd: worktreePath })
+    add('plugin:worktree/entered', {
+      path: worktreePath,
+      branch: WORKTREE_BRANCH,
+      repositoryRoot: projectPath,
+    }, { ignorable: true })
+  }
+
+  if (sample.mode === 'left') add('workspace-root/change', { cwd: projectPath })
+
   add('step/end', { turn: 1, step: 1 })
   add('turn/end', { turn: 1, reason: { kind: 'completed' } })
 
   return events
+}
+
+async function waitForProjection(projections, key, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  while (!projections.summaryKeys().has(key)) {
+    if (Date.now() >= deadline) throw new Error(`the preview did not register the ${key} projection`)
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
 }
 
 export default async function apply(preview) {
@@ -89,11 +141,9 @@ export default async function apply(preview) {
   const projectionCache = await preview.waitFor('sessionProjectionCache', 20_000)
   await preview.waitFor('worktrees', 20_000)
   const projections = await preview.waitFor('sessionProjections', 20_000)
+  await waitForProjection(projections, 'sessionWorktree')
+  await waitForProjection(projections, 'worktreeRowIcon')
   preview.log('scenario: worktree and projection services are ready')
-
-  if (!projections.summaryKeys().has('sessionWorktree')) {
-    throw new Error('the worktree service did not register the sessionWorktree projection')
-  }
 
   const projectPath = workingDirectory.defaultDirectory
   const workspace = workspaceRegistry.list().find((item) => {
@@ -105,25 +155,23 @@ export default async function apply(preview) {
   })
   if (workspace === undefined) throw new Error('the preview default workspace is unavailable')
 
-  const worktreePath = join(dirname(projectPath), 'worktrees', 'row-icon-worktree')
-  mkdirSync(worktreePath, { recursive: true })
-
   const now = Date.now()
   for (const sample of SESSIONS) {
     const createdAt = now - sample.createdAgoMs
-    const cwd = sample.inWorktree ? worktreePath : projectPath
+    const worktreePath = join(dirname(projectPath), 'worktrees', sample.worktreeName)
+    mkdirSync(worktreePath, { recursive: true })
     let data
     try {
-      preview.log(`scenario: creating ${sample.id} with cwd ${cwd}`)
+      preview.log(`scenario: creating ${sample.id} with header cwd ${projectPath} and worktree ${worktreePath}`)
       data = await sessionData.create({
         version: SESSION_FORMAT_VERSION,
         id: sample.id,
         createdAt,
         isSeeded: false,
-        cwd,
+        cwd: projectPath,
         delegationDepth: 0,
         agentPreset: 'standard',
-      }, { seed: buildEvents(sample, createdAt, worktreePath, projectPath) })
+      }, { seed: buildEvents(sample, createdAt, projectPath, worktreePath) })
       const session = sessions.prepare(data, { mode: 'create' })
       await data.flush()
       await projectionCache.write(session)
@@ -137,5 +185,5 @@ export default async function apply(preview) {
     }
   }
 
-  preview.log(`created worktree preview Sessions in ${projectPath}: active=${SESSIONS[0].id}, returned=${SESSIONS[1].id}`)
+  preview.log(`created worktree preview Sessions in ${projectPath}: ${SESSIONS.map(sample => sample.id).join(', ')}`)
 }

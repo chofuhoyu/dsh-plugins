@@ -26,8 +26,8 @@ window.__ModuleLoader__.load({
     };
 
     function WorktreeRowIcon({ sessionId, useSessions, t }) {
-      const worktree = useSessions(state => state.byId[sessionId]?.projectionValues?.sessionWorktree ?? null);
-      if (worktree === null) return null;
+      const inside = useSessions(state => state.byId[sessionId]?.projectionValues?.worktreeRowIcon === true);
+      if (!inside) return null;
       return h(
         'span',
         {

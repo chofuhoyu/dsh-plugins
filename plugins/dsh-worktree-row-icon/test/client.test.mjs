@@ -93,20 +93,20 @@ test('registers the trailing icon and all locale dictionaries', () => {
   assert.equal(dicts.en[KEY], 'In its own worktree')
 })
 
-test('renders only while the Session is inside its own worktree', () => {
+test('renders only while the Session is inside a recorded worktree', () => {
   const { plugin, IconGitBranchOutlineRegular } = loadClient()
   const { component } = mount(plugin)
   const t = key => `translated:${key}`
-  const useSessionsFor = worktree => selector => selector({
-    byId: { 'session-1': { projectionValues: { sessionWorktree: worktree } } },
+  const useSessionsFor = inside => selector => selector({
+    byId: { 'session-1': { projectionValues: { worktreeRowIcon: inside } } },
   })
 
-  assert.equal(component({ sessionId: 'session-1', useSessions: useSessionsFor(null), t }), null)
   assert.equal(component({ sessionId: 'session-1', useSessions: useSessionsFor(undefined), t }), null)
+  assert.equal(component({ sessionId: 'session-1', useSessions: useSessionsFor(false), t }), null)
 
   const element = component({
     sessionId: 'session-1',
-    useSessions: useSessionsFor({ branch: 'feature' }),
+    useSessions: useSessionsFor(true),
     t,
   })
   assert.equal(element.type, 'span')
