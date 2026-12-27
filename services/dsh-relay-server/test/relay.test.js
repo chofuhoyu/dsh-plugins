@@ -442,10 +442,12 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
           case 'upload.finish': result = { receiptId: 'receipt-1', attachment: { attachmentId: 'sha256:demo', name: 'note.txt', bytes: 5 }, kind: 'file', name: 'note.txt', mediaType: 'text/plain' }; break
           case 'session.history': result = { messages: [], hasMore: false }; break
           case 'catalog.list': if (pluginTooOld) throw Object.assign(new Error('未知方法：catalog.list'), { code: 'unknown_method' }); result = {
-            workspaces: [{ id: 'ws-main', title: '主工作区', path: '/work/main', sessions: [
+            // Registry order puts the empty workspace first; the relay orders
+            // workspaces by their newest active session instead.
+            workspaces: [{ id: 'ws-empty', title: '空工作区', path: '/work/empty', sessions: [] }, { id: 'ws-main', title: '主工作区', path: '/work/main', sessions: [
               { sessionId: 'session-demo', title: '测试会话', updatedAt: 2000, running: true, blank: false, agentAvailable: true },
               { sessionId: 'session-other', title: '', updatedAt: 1000, running: false, blank: false, agentAvailable: false },
-            ] }, { id: 'ws-empty', title: '空工作区', path: '/work/empty', sessions: [] }],
+            ] }],
             otherSessions: [],
             createOptions: {
               permission: {

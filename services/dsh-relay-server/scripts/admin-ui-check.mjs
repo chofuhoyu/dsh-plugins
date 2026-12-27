@@ -603,7 +603,12 @@ try {
   assert.equal(await evaluate("document.querySelector('#createInstanceSelect').value"), enrolled.instanceId)
   assert.match(await evaluate("document.querySelector('#createSessionForm').innerText"), /只读[\s\S]*可写[\s\S]*完全访问[\s\S]*自动审查/)
   assert.equal(await evaluate("document.querySelectorAll('input[name=\"modelKey\"]').length"), 3)
-  assert.equal(await evaluate("document.querySelector('input[name=\"workspaceId\"][value=\"ws-ui\"]').checked"), true)
+  assert.deepEqual(
+    await evaluate("[...document.querySelectorAll('#createWorkspaceList input[name=\"workspaceId\"]')].map(input => input.value)"),
+    ['ws-second', 'ws-ui'],
+    'creation page lists the workspace with the newest active session first',
+  )
+  assert.equal(await evaluate("document.querySelector('input[name=\"workspaceId\"][value=\"ws-second\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"workspace-write\"]').checked"), false)
   assert.equal(await evaluate("document.querySelector('input[name=\"modelKey\"][value=\"\"]').checked"), true)
@@ -614,6 +619,8 @@ try {
   assert.equal(columnBottoms.length, 2)
   assert.equal(columnBottoms[0], columnBottoms[1])
   await screenshot('desktop-new-session.png')
+  await evaluate("document.querySelector('input[name=\"workspaceId\"][value=\"ws-ui\"]').closest('label').click()")
+  await until(evaluate, "document.querySelector('input[name=\"workspaceId\"][value=\"ws-ui\"]').checked", 'workspace changed on creation page')
   await evaluate(`(() => {
     const input = document.querySelector('#createWorkspaceSearch');
     input.value = 'second';
@@ -621,7 +628,7 @@ try {
   })()`)
   await until(evaluate, "document.querySelectorAll('#createWorkspaceList input[name=\"workspaceId\"]').length === 1 && document.querySelector('#createWorkspaceList').innerText.includes('第二工作区')", 'creation workspace search')
   await evaluate("document.querySelector('input[name=\"workspaceId\"][value=\"ws-second\"]').closest('label').click()")
-  await until(evaluate, "document.querySelector('input[name=\"workspaceId\"][value=\"ws-second\"]').checked", 'workspace changed on creation page')
+  await until(evaluate, "document.querySelector('input[name=\"workspaceId\"][value=\"ws-second\"]').checked", 'workspace search selects the second workspace')
   await evaluate(`(() => {
     const input = document.querySelector('#createModelSearch');
     input.value = 'custom';

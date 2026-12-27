@@ -162,6 +162,13 @@ export function normalizeRemoteCatalog(value) {
       sessions,
     })
   }
+  // The selection list leads with the workspace whose active sessions are
+  // most recent; empty workspaces keep their original order after them.
+  const latestActivity = (workspace) => workspace.sessions.reduce(
+    (latest, session) => Math.max(latest, session.updatedAt),
+    0,
+  )
+  workspaces.sort((left, right) => latestActivity(right) - latestActivity(left))
   const otherSessions = []
   for (const session of Array.isArray(value?.otherSessions) ? value.otherSessions : []) {
     if (otherSessions.length >= 200) break
