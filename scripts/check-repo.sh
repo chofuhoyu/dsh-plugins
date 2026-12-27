@@ -41,10 +41,17 @@ else
       echo 'FAIL cannot fetch origin' >&2
       fail=1
     fi
-    ahead=$(git rev-list --count "$upstream..HEAD")
+    # The market index and icons are regenerable from published source. A
+    # pending index refresh and the merge that integrated a concurrently
+    # advanced main are allowed; every other unpushed commit still blocks
+    # index generation.
+    ahead=$(git rev-list --count "$upstream..HEAD" -- . \
+      ':(exclude,top)index.json' ':(exclude,top)icons')
     behind=$(git rev-list --count "HEAD..$upstream")
     if [ "$ahead" -ne 0 ]; then
-      echo "FAIL $branch has $ahead unpushed commit(s)" >&2
+      echo "FAIL $branch has $ahead unpushed commit(s) beyond the market index" >&2
+      git log --oneline "$upstream..HEAD" -- . \
+        ':(exclude,top)index.json' ':(exclude,top)icons' | sed 's/^/  /' >&2
       fail=1
     fi
     if [ "$behind" -ne 0 ]; then
