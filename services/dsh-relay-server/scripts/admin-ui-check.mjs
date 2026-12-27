@@ -461,6 +461,51 @@ try {
   assert.equal(await evaluate("location.pathname.startsWith('/s/')"), true, 'the sidebar list surface must not return to the session home')
   await evaluate("document.querySelector('.side-sessions-all').click()")
   await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel .remote-session')", 'sidebar all-sessions link returns to the session home')
+  // A long directory must extend the page like the management lists. All
+  // sessions are rendered in one document flow, with no nested scroll pane and
+  // no viewport-height cap hiding the rest of the rows inside the card.
+  const originalUiSessions = uiCatalog.workspaces[0].sessions.slice()
+  uiCatalog.workspaces[0].sessions.push(...Array.from({ length: 16 }, (_, index) => ({
+    sessionId: `ui-extra-${String(index).padStart(2, '0')}`,
+    title: `长列表会话 ${index + 1}`,
+    updatedAt: now - 10_000 - index * 1000,
+    running: false,
+    blank: false,
+    agentAvailable: true,
+  })))
+  await evaluate("document.querySelector('[data-action=\"refresh-directory\"]').click()")
+  await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 20", 'long session list rendered')
+  const fullListLayout = await evaluate(`(() => {
+    const rows = [...document.querySelectorAll('#directorySessionList .remote-session')];
+    const pane = document.querySelector('.directory-session-pane');
+    const panel = document.querySelector('.directory-panel');
+    document.documentElement.style.scrollBehavior = 'auto';
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const last = rows.at(-1)?.getBoundingClientRect();
+    return {
+      lastId: rows.at(-1)?.dataset.sessionId || '',
+      scrollHeight: document.documentElement.scrollHeight,
+      viewportHeight: innerHeight,
+      scrollY: window.scrollY,
+      paneOverflow: getComputedStyle(pane).overflowY,
+      paneScrolls: pane.scrollHeight > pane.clientHeight + 1,
+      panelScrolls: panel.scrollHeight > panel.clientHeight + 1,
+      lastTop: last?.top ?? -1,
+      lastBottom: last?.bottom ?? Infinity,
+    };
+  })()`)
+  assert.equal(fullListLayout.lastId, 'ui-extra-15')
+  assert.ok(fullListLayout.scrollHeight > fullListLayout.viewportHeight, 'the home page must grow past the viewport for a long session list')
+  assert.ok(fullListLayout.scrollY > 0, 'the document itself must scroll to reach later sessions')
+  assert.equal(fullListLayout.paneOverflow, 'visible', 'the session pane must not trap rows in an inner scroll area')
+  assert.equal(fullListLayout.paneScrolls, false, 'the session pane must grow to show every row')
+  assert.equal(fullListLayout.panelScrolls, false, 'the directory panel must not clip its session rows')
+  assert.ok(fullListLayout.lastTop >= 0 && fullListLayout.lastBottom <= fullListLayout.viewportHeight + 1, 'the final session must be reachable by scrolling the page')
+  await screenshot('desktop-home-full-list.png')
+  await evaluate("window.scrollTo(0, 0); document.documentElement.style.scrollBehavior = ''")
+  uiCatalog.workspaces[0].sessions.splice(0, uiCatalog.workspaces[0].sessions.length, ...originalUiSessions)
+  await evaluate("document.querySelector('[data-action=\"refresh-directory\"]').click()")
+  await until(evaluate, "document.querySelectorAll('#directorySessionList .remote-session').length === 4", 'original session list restored')
 
   // Admin passkeys can be renamed through the settings UI; the existing
   // rename API validates the name and the row updates in place.
