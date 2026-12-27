@@ -120,3 +120,53 @@ test('renders only while the Session is inside a recorded worktree', () => {
   assert.equal(element.children[0].type, IconGitBranchOutlineRegular)
   assert.deepEqual({ ...element.children[0].props }, { size: 13 })
 })
+
+test('falls back to the core worktree summary when the host projection is absent', () => {
+  const { plugin } = loadClient()
+  const { component } = mount(plugin)
+  const t = key => `translated:${key}`
+  const useSessionsFor = values => selector => selector({
+    byId: { 'session-1': { projectionValues: values } },
+  })
+  const render = values => component({
+    sessionId: 'session-1',
+    useSessions: useSessionsFor(values),
+    t,
+  })
+
+  assert.notEqual(render({
+    worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
+    workingDirectory: '/repo/.agents/worktrees/task/src',
+  }), null)
+  assert.notEqual(render({
+    sessionWorktree: { path: '/repo/.agents/worktrees/task' },
+    workingDirectory: '/repo/.agents/worktrees/task',
+  }), null)
+  assert.equal(render({
+    worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
+    workingDirectory: '/repo/.agents/worktrees/task-other',
+  }), null)
+  assert.notEqual(render({
+    worktree: [{ worktree: { path: 'C:\\Repo\\.agents\\worktrees\\task' }, owned: true }],
+    workingDirectory: 'c:\\repo\\.agents\\worktrees\\task\\src',
+  }), null)
+})
+
+test('keeps the host projection authoritative when it is present', () => {
+  const { plugin } = loadClient()
+  const { component } = mount(plugin)
+  const t = key => `translated:${key}`
+  const useSessionsFor = values => selector => selector({
+    byId: { 'session-1': { projectionValues: values } },
+  })
+
+  assert.equal(component({
+    sessionId: 'session-1',
+    useSessions: useSessionsFor({
+      worktreeRowIcon: false,
+      worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
+      workingDirectory: '/repo/.agents/worktrees/task',
+    }),
+    t,
+  }), null)
+})

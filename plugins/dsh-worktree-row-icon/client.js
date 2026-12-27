@@ -25,8 +25,43 @@ window.__ModuleLoader__.load({
       pointerEvents: 'none',
     };
 
+    const WINDOWS_STYLE = /^[A-Za-z]:[/\\]|^[/\\]{2}/;
+
+    function comparablePath(value) {
+      const normalized = WINDOWS_STYLE.test(value) ? value.replace(/\\/g, '/') : value;
+      return normalized.replace(/\/+$/, '');
+    }
+
+    function isWithin(root, path) {
+      if (typeof root !== 'string' || typeof path !== 'string' || root === '' || path === '') return false;
+      const rootPath = comparablePath(root);
+      const directory = comparablePath(path);
+      if (rootPath === '') return false;
+      if (WINDOWS_STYLE.test(root)) {
+        const lowerRoot = rootPath.toLowerCase();
+        const lowerDirectory = directory.toLowerCase();
+        return lowerDirectory === lowerRoot || lowerDirectory.startsWith(`${lowerRoot}/`);
+      }
+      return directory === rootPath || directory.startsWith(`${rootPath}/`);
+    }
+
+    function coreInsideWorktree(values) {
+      const cwd = values?.workingDirectory;
+      if (typeof cwd !== 'string') return false;
+      const created = values?.worktree;
+      if (Array.isArray(created) && created.some(entry => isWithin(entry?.worktree?.path, cwd))) {
+        return true;
+      }
+      return isWithin(values?.sessionWorktree?.path, cwd);
+    }
+
     function WorktreeRowIcon({ sessionId, useSessions, t }) {
-      const inside = useSessions(state => state.byId[sessionId]?.projectionValues?.worktreeRowIcon === true);
+      const inside = useSessions(state => {
+        const values = state.byId[sessionId]?.projectionValues;
+        if (!values) return false;
+        if (typeof values.worktreeRowIcon === 'boolean') return values.worktreeRowIcon;
+        return coreInsideWorktree(values);
+      });
       if (!inside) return null;
       return h(
         'span',
