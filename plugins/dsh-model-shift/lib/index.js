@@ -989,13 +989,16 @@ export function apply(ctx) {
     if (typeof timer.unref === 'function') timer.unref()
   }
 
-  const tools = ctx.get('tools')
-  if (tools?.register) {
+  // The Loader may activate this plugin before the tools service is mounted.
+  // Register through injection so model_shift_status appears once it is ready.
+  ctx.inject(['tools'], (toolCtx) => {
+    const tools = toolCtx.get('tools') || toolCtx.tools
+    if (!tools?.register) return
     const textOutput = {
       schema: { type: 'object', additionalProperties: true },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }],
     }
-    ctx.effect(() => tools.register({
+    toolCtx.effect(() => tools.register({
       name: 'model_shift_status',
       description: '查看模型排班状态：此刻规则、最近切换目标、下次切换时间、探活结果、上次执行中被跳过会话及原因。',
       parameters: { type: 'object', properties: {}, additionalProperties: false },
@@ -1021,7 +1024,7 @@ export function apply(ctx) {
       },
     }))
 
-    ctx.effect(() => tools.register({
+    toolCtx.effect(() => tools.register({
       name: 'model_shift_apply',
       description: '立即把模型排班当前档位应用到全部会话。可传 ruleId 强制切到指定规则；不传则按当前时刻匹配。',
       parameters: {
@@ -1039,7 +1042,7 @@ export function apply(ctx) {
         return plain({ ok: true, result, applied: lastApplied, lastError })
       },
     }))
-  }
+  })
 
   function currentTarget() {
     const settings = schedule()
