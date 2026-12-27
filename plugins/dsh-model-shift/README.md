@@ -2,7 +2,7 @@
 
 这是一个为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 提供**按时间自动切换模型**的插件。
 
-本插件基于 [jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift) 的 MIT 版本 fork，当前 `0.2.5` 已适配 DSH `0.3.0-rc.4`，并新增 **DeepSeek 官方 API 忙时 / 闲时** 规则。
+本插件基于 [jackhoog/dsh-model-shift](https://github.com/jackhoog/dsh-model-shift) 的 MIT 版本 fork，当前已适配 DSH `0.4.0-rc.1`，并新增 **DeepSeek 官方 API 忙时 / 闲时** 规则。
 
 ## 功能
 
@@ -29,10 +29,10 @@
 
 | 规则 | 时间依据 | 示例目标 |
 | --- | --- | --- |
-| DeepSeek 官方忙时 | DeepSeek 官方忙时 | `volcengine` / `deepseek-v4.1-flash`（火山方舟 Agent Plan 模型别名） |
-| DeepSeek 官方闲时 | DeepSeek 官方闲时 | 优先 `deepseek-account` / `deepseek-flash`；未注册 account 路由时用 `deepseek-official` / `deepseek-flash` |
+| DeepSeek 官方忙时 | DeepSeek 官方忙时 | `volcengine` / `deepseek-v4.1-flash`（火山方舟 Agent Plan 模型别名；需先配置 `volcengine` 路由） |
+| DeepSeek 官方闲时 | DeepSeek 官方闲时 | `deepseek-account` / `deepseek-flash`（优先；需登录 DeepSeek 账号） |
 
-你的 provider id 或已启用模型可以不同，在设置页下拉框选择实际配置即可。新安装的默认闲时目标会跟随当前已注册的 provider：存在 `deepseek-account` 时优先使用账号认证，否则才使用 `deepseek-official` 的 API Key 认证。勾选「启用自动切换」后更改会自动保存并开始工作。
+DSH `0.4.0-rc.1` 的内置 DeepSeek 路由提供 `deepseek-flash`（DeepSeek-V4.1-Flash）与 `deepseek-v4-pro`；其中 `deepseek-account` 需要登录账号，`deepseek-official` 需要配置 API Key。DSH 的内置模型目录不含 `volcengine` 路由：只有先在 Models / profile 中配置提供 `deepseek-v4.1-flash` 的火山方舟（例如 `llm-pi-ai` 自定义 Provider）后，忙时示例才能解析和选择。你的 provider id 或已启用模型可以不同，在设置页下拉框选择实际配置即可；如果只配置了 DeepSeek API Key 而未登录账号，请把闲时示例改为 `deepseek-official` / `deepseek-flash`。未配置或未登录导致目录为空的 Provider 不会出现在选项里。勾选「启用自动切换」后更改会自动保存并开始工作。
 
 ## 安装
 
@@ -87,12 +87,14 @@ dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#m
 要求 Node.js 24+。运行时没有第三方依赖，也不需构建。
 
 ```sh
-npm test                   # 引擎、DeepSeek 时段表、Host 行为、Client 模块共 63 项测试
+npm test                   # 引擎、DeepSeek 时段表、Host 行为、Client 模块与真实 DSH 0.4 集成共 65 项测试
 node --check lib/index.js
 node --check lib/engine.js
 node --check lib/deepseek-calendar.js
 node --check lib/client.js
 ```
+
+`npm test` 运行 `test/*.test.mjs`。其中集成用例通过 `DSH_BIN`、已安装的 Desktop CLI（Windows/macOS）或 `PATH` 上的 `dsh` 寻找 0.4.x CLI；它在隔离的临时 `DSH_HOME` 和 web profile 中加载本插件，验证 `model_shift_status` 与 Agent 创建/恢复时的模型切换，只配置 loopback 假 Provider 元数据，不发起模型请求，也不修改真实 profile。找不到 0.4 CLI 时该用例会跳过。
 
 目录：
 
@@ -104,7 +106,7 @@ node --check lib/client.js
 | `lib/index.js` | Host：巡检、探活、可用模型目录、回退、上下文守卫、模型钉住、`agent/created`、HTTP 路由、工具 |
 | `lib/client.js` | Client：中英文设置页、规则编辑器、输入框徽标 |
 | `locale/{zh,en}.json` | 插件市场标题、描述与详情文档入口 |
-| `test/` | Node 原生测试 |
+| `test/` | Node 原生测试；`integration.test.mjs` 使用真实 DSH 0.4 CLI |
 | `docs/DESIGN.md` | 上游 v0.1 设计记录（历史背景，版本与接口以 README 为准） |
 | `docs/DETAIL.md` | 插件详情页 |
 
@@ -116,7 +118,7 @@ node --check lib/client.js
 - 模型选择器复用了同一探活：探活失败或仍在 60 秒缓存内的失败结果都会暂时隐藏对应模型；Provider 返回空模型目录时整个 Provider 不显示。未配置 Provider 能否被准确识别取决于 DSH 适配器的 `listModels()` 是否按认证状态返回目录。
 - `reasoningEffort` 使用目标模型的适配器默认值；切换到备用模型时不沿用主目标的推理档位。
 - 不要同时启用其它会重写模型选择的排班/故障转移插件；它们可能互相覆盖。本 fork 与原版 `dsh-model-shift` 使用同一个包名，不能同时安装。
-- 当前仅在 DSH `0.3.0-rc.4` 上验证；`engines.dsh` 声明为 `^0.3.0-rc.4`。
+- 当前在 DSH `0.4.0-rc.1` 上验证；`engines.dsh` 声明为 `^0.4.0-rc.1`。
 
 ## 归属与许可
 

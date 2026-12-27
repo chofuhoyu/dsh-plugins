@@ -68,6 +68,11 @@ function createHarness(options = {}) {
   }
   const tokenMeter = options.tokenMeter
   const tools = []
+  let toolsAvailable = Boolean(options.tools)
+  const toolsService = options.tools || options.lateTools
+    ? { register(tool) { tools.push(tool); return () => {} } }
+    : undefined
+  const pendingInjections = []
   const defaultModel = {
     selection: { ...(options.defaultSelection || { provider: 'deepseek-official', model: 'deepseek-flash' }) },
     saves: [],
@@ -87,7 +92,7 @@ function createHarness(options = {}) {
       if (name === 'tokenMeter') return tokenMeter
       if (name === 'costMeter') return options.costMeter
       if (name === 'webServer') return server
-      if (name === 'tools' && options.tools) return { register(tool) { tools.push(tool); return () => {} } }
+      if (name === 'tools') return toolsAvailable ? toolsService : undefined
       if (name === 'agentDefaultModel') return defaultModel
       return undefined
     },
@@ -96,13 +101,16 @@ function createHarness(options = {}) {
       return () => { if (listeners.get(event) === listener) listeners.delete(event) }
     },
     inject(names, callback) {
-      if (names.includes('webServer')) {
-        callback({
-          get: (name) => name === 'webServer' ? server : context.get(name),
-          webServer: server,
-          effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
-        })
-      }
+      if (!names.includes('webServer') && !names.includes('tools')) return
+      const deliver = () => callback({
+        get: (name) => name === 'webServer' ? server : context.get(name),
+        webServer: server,
+        ...(toolsService ? { tools: toolsService } : {}),
+        effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
+      })
+      if (names.includes('webServer')) deliver()
+      else if (toolsAvailable && toolsService) deliver()
+      else pendingInjections.push({ names, deliver })
     },
     effect(fn) { const cleanup = fn(); if (typeof cleanup === 'function') cleanups.push(cleanup); return cleanup },
   }
@@ -128,6 +136,12 @@ function createHarness(options = {}) {
 
   return {
     home, context, agents, llm, route, listeners, tools, defaultModel, modelCatalog, calls, providers,
+    provideTools() {
+      toolsAvailable = true
+      for (const pending of pendingInjections.splice(0)) {
+        if (pending.names.includes('tools')) pending.deliver()
+      }
+    },
     status: async () => (await request('GET', '/plugins/dsh-model-shift/__ms/status')).json,
     configure: async (schedule) => (await request('POST', '/plugins/dsh-model-shift/__ms/config', { schedule })).json,
     pause: async (paused) => (await request('POST', '/plugins/dsh-model-shift/__ms/pause', { paused })).json,
@@ -685,6 +699,19 @@ test('model shift tools return lossless JSON without undefined fields', async ()
     const applied = await applyTool.execute({ ruleId: 'deepseek-offpeak' })
     assertLossless(applied)
     assert.equal(applied.ok, true)
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('model shift tools register when the tools service arrives after plugin activation', async () => {
+  const harness = createHarness({ lateTools: true })
+  try {
+    assert.equal(harness.tools.length, 0, 'tools cannot be registered before the host provides the service')
+    harness.provideTools()
+    assert.deepEqual(harness.tools.map((tool) => tool.name), ['model_shift_status', 'model_shift_apply'])
+    const status = await harness.tools[0].execute({})
+    assert.equal(status.ok, true)
   } finally {
     await harness.cleanup()
   }

@@ -7,7 +7,7 @@
 - **通用规则表**：名称 + 时间依据 + `provider` + `model`（可选 `reasoningEffort`）+ 星期/时段 + 备用模型。支持任意多条规则、跨午夜时段、时区、首尾衔接与排序。
 - **DeepSeek 官方时段**：每条规则的时间依据可选「自定义星期与时段」「DeepSeek 官方忙时」「DeepSeek 官方闲时」。官方时段按北京时间判断：周一至周五（不含中国法定节假日）09:00–12:00、14:00–18:00 为忙时；其余时间，包括周末、法定节假日全天，为闲时。周末调休补班日仍按闲时。
 - **法定节假日表**：内置 2026–2027 年国务院节假日安排；超出范围会在设置页与状态接口提示。
-- **安全默认值**：全新安装时排班关闭，并预置两条可修改的示例：DeepSeek 官方忙时 → `volcengine / deepseek-v4.1-flash`，DeepSeek 官方闲时 → 优先使用账号认证的 `deepseek-account / deepseek-flash`；若当前未注册 `deepseek-account`，才使用 API Key 认证的 `deepseek-official / deepseek-flash`。
+- **安全默认值**：全新安装时排班关闭，并预置两条可修改的示例：DeepSeek 官方忙时 → `volcengine / deepseek-v4.1-flash`（需先在 DSH 中配置提供该模型的自定义火山方舟路由；DSH 0.4 内置目录不含 `volcengine` 路由），DeepSeek 官方闲时 → `deepseek-account / deepseek-flash`（需登录账号；只配置 API Key 时可改为 `deepseek-official / deepseek-flash`）。未配置或未登录导致目录为空的 Provider 不出现在选择器中。
 - **到点自动切换**：新会话和恢复的会话在创建阶段采用当前档位；已打开的主会话在下一条请求前写入目标模型。子代理不单独切换。
 - **切前探活与回退**：目标路由无法解析时依次尝试规则中的备用模型，全部不可用则保持原模型，并在状态中说明原因。
 - **套餐账号不可用回退**：输入框快捷面板和「高级设置」提供「套餐不可用时改用官方 DeepSeek」开关。开启后，当前规则的目标经 `dsh-cost-meter` 确认套餐账号、订阅或凭据不可用时，新建会话改用官方 DeepSeek；已打开的会话保持原排班目标，切前探活已选中规则备用模型时不再覆盖。官方目标跟随闲时规则配置的模型，Provider 优先 `deepseek-account`，否则 `deepseek-official`。
