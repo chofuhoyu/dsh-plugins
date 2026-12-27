@@ -1665,11 +1665,29 @@ function directoryWorkspaceTitle(workspace) {
   return String(workspace?.title || '').trim() || String(workspace?.path || '').trim() || '未命名工作区';
 }
 
-function workspaceMatchesQuery(workspace, query) {
-  return matchesSearchText(`${workspace?.title || ''}\n${workspace?.path || ''}\n${workspace?.id || ''}`, searchTokens(query));
+function homeRelativePath(value, homeDirectory) {
+  const rawPath = String(value || '');
+  const rawHome = String(homeDirectory || '').trim();
+  if (!rawPath || !rawHome) return rawPath;
+  const pathSlashes = rawPath.replace(/\\/g, '/');
+  const homeSlashes = rawHome.replace(/\\/g, '/').replace(/\/+$/, '') || '/';
+  const windows = /^[A-Za-z]:\//.test(pathSlashes) || /^[A-Za-z]:\//.test(homeSlashes);
+  const comparablePath = windows ? pathSlashes.toLowerCase() : pathSlashes;
+  const comparableHome = windows ? homeSlashes.toLowerCase() : homeSlashes;
+  if (comparablePath === comparableHome) return '~';
+  if (comparableHome === '/') return rawPath.startsWith('/') ? `~${rawPath}` : rawPath;
+  if (!comparablePath.startsWith(`${comparableHome}/`)) return rawPath;
+  return `~${rawPath.slice(rawHome.replace(/[\\/]+$/, '').length)}`;
+}
+
+function workspaceMatchesQuery(workspace, query, homeDirectory) {
+  const path = String(workspace?.path || '');
+  const displayPath = homeRelativePath(path, homeDirectory);
+  return matchesSearchText(`${workspace?.title || ''}\n${path}\n${displayPath}\n${workspace?.id || ''}`, searchTokens(query));
 }
 
 function flattenDirectorySessions(catalog) {
+  const homeDirectory = catalog?.homeDirectory;
   const sessions = [];
   const seen = new Set();
   for (const workspace of asArray(catalog?.workspaces)) {
@@ -1677,11 +1695,13 @@ function flattenDirectorySessions(catalog) {
       const sessionId = String(session?.sessionId || '');
       if (!sessionId || seen.has(sessionId)) continue;
       seen.add(sessionId);
+      const workspacePath = String(workspace?.path || '');
       sessions.push({
         ...session,
         workspaceId: String(workspace?.id || ''),
         workspaceTitle: directoryWorkspaceTitle(workspace),
-        workspacePath: String(workspace?.path || ''),
+        workspacePath,
+        workspaceDisplayPath: homeRelativePath(workspacePath, homeDirectory),
       });
     }
   }
@@ -1689,7 +1709,7 @@ function flattenDirectorySessions(catalog) {
     const sessionId = String(session?.sessionId || '');
     if (!sessionId || seen.has(sessionId)) continue;
     seen.add(sessionId);
-    sessions.push({ ...session, workspaceId: '', workspaceTitle: '', workspacePath: '' });
+    sessions.push({ ...session, workspaceId: '', workspaceTitle: '', workspacePath: '', workspaceDisplayPath: '' });
   }
   sessions.sort((left, right) => {
     const delta = (Number(right.updatedAt) || 0) - (Number(left.updatedAt) || 0);
@@ -1704,6 +1724,7 @@ function sessionMatchesQuery(session, query) {
     directorySessionTitle(session),
     session?.workspaceTitle || '',
     session?.workspacePath || '',
+    session?.workspaceDisplayPath || '',
     session?.sessionId || '',
   ].join('\n');
   return matchesSearchText(text, searchTokens(query));
@@ -1747,13 +1768,14 @@ function renderRemoteSessionButton(session, instanceId = state.directory.instanc
   const busy = state.directory.busySessionId === `${instanceId}:${session.sessionId}`;
   const workspaceTitle = session.workspaceTitle || '未归入工作区';
   const workspacePath = String(session.workspacePath || '');
+  const workspaceDisplayPath = String(session.workspaceDisplayPath || workspacePath);
   const status = directorySessionStatus(session);
   const activity = busy ? '正在进入…' : [status, `会话 ${shortId(session.sessionId, 14)}`].filter(Boolean).join(' · ');
   return `<button type="button" class="remote-session session-row" data-action="open-remote-session" data-instance-id="${esc(instanceId)}" data-session-id="${esc(session.sessionId)}" data-title="${esc(title)}" ${busy ? 'disabled' : ''}>
     <span class="remote-session-dot ${session.running ? 'is-running' : ''}" aria-hidden="true"></span>
     <span class="remote-session-copy">
       <strong>${esc(title)}</strong>
-      <span class="session-row-workspace" title="${esc(workspacePath ? `${workspaceTitle} · ${workspacePath}` : workspaceTitle)}">${icon('folder', 12)}<span>${esc(workspaceTitle)}</span>${workspacePath ? `<span class="session-row-path">${esc(workspacePath)}</span>` : ''}</span>
+      <span class="session-row-workspace" title="${esc(workspacePath ? `${workspaceTitle} · ${workspacePath}` : workspaceTitle)}">${icon('folder', 12)}<span>${esc(workspaceTitle)}</span>${workspaceDisplayPath ? `<span class="session-row-path">${esc(workspaceDisplayPath)}</span>` : ''}</span>
       <span class="session-row-activity">${esc(activity)}</span>
     </span>
     <span class="session-row-time">${relTag(session.updatedAt)}</span>
@@ -1946,7 +1968,8 @@ function creationPermissionWarning(value) {
 function renderCreateWorkspaceSelected(catalog, selectedId) {
   const workspace = asArray(catalog?.workspaces).find((item) => item.id === selectedId);
   if (!workspace) return '<span class="create-selected-label">已选工作区</span><strong>尚未选择</strong>';
-  return `<span class="create-selected-label">已选工作区</span><strong>${esc(directoryWorkspaceTitle(workspace))}</strong><span class="remote-workspace-path" title="${esc(workspace.path || '')}">${esc(workspace.path || '')}</span>`;
+  const workspacePath = String(workspace.path || '');
+  return `<span class="create-selected-label">已选工作区</span><strong>${esc(directoryWorkspaceTitle(workspace))}</strong><span class="remote-workspace-path" title="${esc(workspacePath)}">${esc(homeRelativePath(workspacePath, catalog?.homeDirectory))}</span>`;
 }
 
 function renderCreateWorkspaceList(catalog, query, selectedId, submitting) {
@@ -1954,20 +1977,22 @@ function renderCreateWorkspaceList(catalog, query, selectedId, submitting) {
   if (!workspaces.length) {
     return '<div class="create-empty"><strong>这个实例还没有登记的工作区</strong><span>在 DSH 中添加并打开一个工作区后，再回到这里刷新。</span></div>';
   }
-  const filtered = workspaces.filter((workspace) => workspaceMatchesQuery(workspace, query));
+  const filtered = workspaces.filter((workspace) => workspaceMatchesQuery(workspace, query, catalog?.homeDirectory));
   if (!filtered.length) {
     return '<div class="create-empty"><strong>没有匹配的工作区</strong><span>试试名称或路径的其他关键词。</span><button type="button" class="link-btn" data-action="clear-create-workspace-search">清除搜索</button></div>';
   }
   return filtered.map((workspace) => {
     const selected = workspace.id === selectedId;
     const count = asArray(workspace.sessions).length;
+    const workspacePath = String(workspace.path || '');
+    const displayPath = homeRelativePath(workspacePath, catalog?.homeDirectory);
     return `<label class="create-choice create-workspace-choice ${selected ? 'is-selected' : ''}">
       <input type="radio" name="workspaceId" value="${esc(workspace.id)}" ${selected ? 'checked' : ''} ${submitting ? 'disabled' : ''}>
       <span class="create-choice-indicator" aria-hidden="true"></span>
       <span class="create-workspace-icon">${icon('folder', 16)}</span>
       <span class="create-choice-copy">
         <strong>${esc(directoryWorkspaceTitle(workspace))}</strong>
-        <span class="remote-workspace-path" title="${esc(workspace.path || '')}">${esc(workspace.path || '')}</span>
+        <span class="remote-workspace-path" title="${esc(workspacePath)}">${esc(displayPath)}</span>
         <span class="create-choice-meta">${count} 个会话</span>
       </span>
     </label>`;

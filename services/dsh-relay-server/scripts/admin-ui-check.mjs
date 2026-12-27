@@ -80,16 +80,17 @@ let viewFixture = {
 }
 const now = Date.now()
 const uiCatalog = {
+  homeDirectory: '/Users/ui',
   workspaces: [
     {
-      id: 'ws-ui', title: 'UI 工作区', path: '/work/ui',
+      id: 'ws-ui', title: 'UI 工作区', path: '/Users/ui/Code/ui',
       sessions: [
         { sessionId: 'ui-session', title: 'UI 会话', updatedAt: now - 2000, running: false, blank: false, agentAvailable: true },
         { sessionId: 'ui-older', title: '较早会话', updatedAt: now - 4000, running: false, blank: false, agentAvailable: true },
       ],
     },
     {
-      id: 'ws-second', title: '第二工作区', path: '/work/second',
+      id: 'ws-second', title: '第二工作区', path: '/Users/ui/Code/second',
       sessions: [
         { sessionId: 'ui-newest', title: '最新会话', updatedAt: now - 1000, running: false, blank: false, agentAvailable: true },
       ],
@@ -196,7 +197,8 @@ plugin2.on('message', async (raw) => {
       if (message.method === 'catalog.list') {
         if (slowSecondCatalog) await sleep(1200)
         result = {
-          workspaces: [{ id: 'ws-remote', title: '远端工作区', path: '/work/remote', sessions: [
+          homeDirectory: 'C:\\Users\\ui',
+          workspaces: [{ id: 'ws-remote', title: '远端工作区', path: 'C:\\Users\\ui\\Code\\remote', sessions: [
             { sessionId: 'ui-remote-session', title: '第二实例会话', updatedAt: now - 5000, running: false, blank: false, agentAvailable: true },
           ] }],
           otherSessions: [],
@@ -396,7 +398,7 @@ try {
     ['ui-newest', 'ui-session', 'ui-loose', 'ui-older'],
   )
   assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /全部会话[\s\S]*按活跃时间从新到旧/)
-  assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /\/work\/second/)
+  assert.match(await evaluate("document.querySelector('.directory-panel').innerText"), /~\/Code\/second/)
   // Session search filters by title, workspace, path, or session ID without
   // rebuilding the whole view.
   assert.equal(await evaluate(`(() => {
@@ -587,6 +589,11 @@ try {
   await evaluate("document.querySelector('.directory-panel [data-action=\"new-remote-session\"]').click()")
   await until(evaluate, "location.pathname === '/new' && document.querySelector('#createSessionForm') && document.querySelector('#createInstanceSelect').value === " + JSON.stringify(enrolled2.instanceId), 'creation page follows the selected instance')
   assert.equal(await evaluate("document.querySelector('input[name=\"workspaceId\"][value=\"ws-remote\"]').checked"), true)
+  assert.equal(
+    await evaluate("document.querySelector('#createWorkspaceSelected .remote-workspace-path').textContent"),
+    '~\\Code\\remote',
+    'Windows workspace paths under the reported home directory use a tilde',
+  )
   assert.equal(await evaluate("document.querySelectorAll('input[name=\"permissionPreset\"]:not(:disabled)').length"), 3)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("Boolean(document.querySelector('input[name=\"permissionPreset\"][value=\"auto\"]:disabled'))"), true)
@@ -609,6 +616,11 @@ try {
     'creation page lists the workspace with the newest active session first',
   )
   assert.equal(await evaluate("document.querySelector('input[name=\"workspaceId\"][value=\"ws-second\"]').checked"), true)
+  assert.equal(
+    await evaluate("document.querySelector('#createWorkspaceSelected .remote-workspace-path').textContent"),
+    '~/Code/second',
+    'creation page shortens a home-relative workspace path',
+  )
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"workspace-write\"]').checked"), false)
   assert.equal(await evaluate("document.querySelector('input[name=\"modelKey\"][value=\"\"]').checked"), true)

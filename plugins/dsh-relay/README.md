@@ -48,7 +48,7 @@ https://dsh.ryohai.fun/s/<26 位 Crockford Base32 令牌>
 - 在连接成功时为新会话取得稳定链接，离线时使用缓存链接；
 - 在会话面板中展示连接和链接状态，不依赖通知插件。
 
-会话目录里的工作区路径来自 DSH 工作区 v3 的默认环境（`workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`）；只有旧版 registry 缺少该能力时才回退读取旧的 `workspace.path`。新建会话仍按 `workspaceId` 交给 DSH，由目标版本把会话挂到对应工作区的主目录。
+会话目录里的工作区路径来自 DSH 工作区 v3 的默认环境（`workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`）；只有旧版 registry 缺少该能力时才回退读取旧的 `workspace.path`。会话目录同时附带插件所在用户的 `homeDirectory`，中继据此把家目录下的工作区路径显示为 `~`。新建会话仍按 `workspaceId` 交给 DSH，由目标版本把会话挂到对应工作区的主目录。
 
 会话视图同时带上当前审查模式和实例可用的权限预设；网页通过 `session.permission` 请求切换时，插件调用 DSH 的 `permissionPresets.setPreset`，只切换这个会话，随后把新的视图推给中继。自动审查选项只在实例加载了自动审查集成时出现。
 

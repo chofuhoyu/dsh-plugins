@@ -13,13 +13,14 @@ export default async function setup({ fakeDsh, preview }) {
 
   fakeDsh.setCatalog({
     ...fakeDsh.catalog,
+    homeDirectory: '/Users/preview',
     workspaces: [
-      { id: 'workspace-compare', title: 'compare-ds-others', path: '/work/compare-ds-others', sessions: sessions('compare', 2 * 24 * 60 * 60_000, 6) },
-      { id: 'workspace-site', title: 'site.webly.warmly', path: '/work/site.webly.warmly', sessions: sessions('site', 5 * 60 * 60_000) },
-      { id: 'workspace-phi', title: 'phi', path: '/work/phi', sessions: sessions('phi', 3 * 24 * 60 * 60_000, 14) },
-      { id: 'workspace-moonlight', title: 'moonlight-qt', path: '/work/moonlight-qt', sessions: sessions('moonlight', 8 * 60 * 60_000) },
-      { id: 'workspace-dsh-plugins', title: 'dsh-plugins', path: '/work/dsh-plugins', sessions: sessions('dsh-plugins', 2 * 60_000, 3) },
-      { id: 'workspace-empty', title: '空工作区', path: '/work/empty', sessions: [] },
+      { id: 'workspace-compare', title: 'compare-ds-others', path: '/Users/preview/Code/compare-ds-others', sessions: sessions('compare', 2 * 24 * 60 * 60_000, 6) },
+      { id: 'workspace-site', title: 'site.webly.warmly', path: '/Users/preview/Code/site.webly.warmly', sessions: sessions('site', 5 * 60 * 60_000) },
+      { id: 'workspace-phi', title: 'phi', path: '/Users/preview/phi', sessions: sessions('phi', 3 * 24 * 60 * 60_000, 14) },
+      { id: 'workspace-moonlight', title: 'moonlight-qt', path: '/Users/preview/Code/moonlight-qt', sessions: sessions('moonlight', 8 * 60 * 60_000) },
+      { id: 'workspace-dsh-plugins', title: 'dsh-plugins', path: '/Users/preview/Code/dsh-plugins', sessions: sessions('dsh-plugins', 2 * 60_000, 3) },
+      { id: 'workspace-empty', title: '空工作区', path: '/Users/preview/Code/empty', sessions: [] },
     ],
     otherSessions: [],
   })

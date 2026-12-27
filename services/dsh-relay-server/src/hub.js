@@ -143,6 +143,7 @@ function normalizeCreateOptions(value) {
 }
 
 export function normalizeRemoteCatalog(value) {
+  const homeDirectory = textField(value?.homeDirectory, 2000)
   const workspaces = []
   for (const workspace of Array.isArray(value?.workspaces) ? value.workspaces : []) {
     if (workspaces.length >= 200) break
@@ -176,6 +177,7 @@ export function normalizeRemoteCatalog(value) {
     if (normalized) otherSessions.push(normalized)
   }
   return {
+    homeDirectory,
     workspaces,
     otherSessions,
     createOptions: normalizeCreateOptions(value?.createOptions),

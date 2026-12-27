@@ -7,6 +7,7 @@
 
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename } from 'node:path'
 import { ViewBuilder, titleFromProjections, streamingFromBaseline } from './relay-view.js'
 import { createRelayStats, applyStatsProjections, applyStatsChanges, relayStatsView } from './relay-stats.js'
@@ -1629,6 +1630,7 @@ export class RelayBridge {
     }
     otherSessions.sort((left, right) => right.updatedAt - left.updatedAt)
     return {
+      homeDirectory: homedir(),
       workspaces,
       otherSessions: otherSessions.slice(0, 200),
       createOptions: await this.createOptions(),

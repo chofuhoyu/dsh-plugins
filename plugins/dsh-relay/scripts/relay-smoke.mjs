@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { resolveConfig } from '../host/config.js'
 import { ViewBuilder, normalizeBlocks, streamingFromBaseline, displayReasoningText } from '../host/relay-view.js'
 import { RelayBridge } from '../host/relay.js'
@@ -407,6 +408,7 @@ const relay = new RelayBridge(ctx, config)
 // The relay can read the workspace/session catalog and create a blank session through DSH.
 const catalog = await relay.handleServerRequest('catalog.list', {})
 assert.deepEqual(catalog.workspaces.map(item => item.id), ['ws-main', 'ws-empty'])
+assert.equal(catalog.homeDirectory, homedir())
 assert.deepEqual(catalog.workspaces[0].sessions.map(item => item.sessionId), ['catalog-active', 'catalog-blank'])
 assert.equal(catalog.workspaces[0].sessions[0].title, '活跃会话')
 assert.equal(catalog.workspaces[0].sessions[0].running, true)

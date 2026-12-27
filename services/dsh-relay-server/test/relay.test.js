@@ -442,6 +442,7 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
           case 'upload.finish': result = { receiptId: 'receipt-1', attachment: { attachmentId: 'sha256:demo', name: 'note.txt', bytes: 5 }, kind: 'file', name: 'note.txt', mediaType: 'text/plain' }; break
           case 'session.history': result = { messages: [], hasMore: false }; break
           case 'catalog.list': if (pluginTooOld) throw Object.assign(new Error('未知方法：catalog.list'), { code: 'unknown_method' }); result = {
+            homeDirectory: '/Users/ryohai',
             // Registry order puts the empty workspace first; the relay orders
             // workspaces by their newest active session instead.
             workspaces: [{ id: 'ws-empty', title: '空工作区', path: '/work/empty', sessions: [] }, { id: 'ws-main', title: '主工作区', path: '/work/main', sessions: [
@@ -641,6 +642,7 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
   const remoteCatalog = await adminGet(`/admin/api/remote/catalog?instanceId=${enrolled.instanceId}`)
   assert.equal(remoteCatalog.instanceId, enrolled.instanceId)
   assert.equal(remoteCatalog.workspaces.length, 2)
+  assert.equal(remoteCatalog.homeDirectory, '/Users/ryohai')
   assert.equal(remoteCatalog.workspaces[0].id, 'ws-main')
   assert.deepEqual(remoteCatalog.workspaces[0].sessions.map(item => item.sessionId), ['session-demo', 'session-other'])
   assert.equal(remoteCatalog.workspaces[0].sessions[0].title, '测试会话')
@@ -731,7 +733,9 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
   // A dsh-relay instance that predates the create options is still accepted:
   // legacy catalog responses simply expose no advanced creation controls.
   const legacyCatalog = { workspaces: [], otherSessions: [] }
-  assert.equal((await import('../src/hub.js')).normalizeRemoteCatalog(legacyCatalog).createOptions, null)
+  const normalizedLegacy = (await import('../src/hub.js')).normalizeRemoteCatalog(legacyCatalog)
+  assert.equal(normalizedLegacy.createOptions, null)
+  assert.equal(normalizedLegacy.homeDirectory, '')
   // Older plugins without the catalog methods produce clear upgrade guidance instead of a raw unknown-method error.
   pluginTooOld = true
   response = await api(`/admin/api/remote/catalog?instanceId=${enrolled.instanceId}`, { headers: { cookie: adminCookie } })

@@ -1,12 +1,13 @@
 {
   "id": "workspace-sort-by-activity",
   "title": "新建会话页：工作区按最新活跃会话排序",
-  "description": "fake DSH 按登记顺序提供多个工作区，最近有会话活动的「dsh-plugins」排在最后，另有一个空工作区。真实 relay server 的新建会话页按每个工作区最新活跃会话的时间从新到旧排列工作区，并把最近活跃的工作区作为默认选择。",
-  "expect": "工作区列表依次为「dsh-plugins」「site.webly.warmly」「moonlight-qt」「compare-ds-others」「phi」「空工作区」；「dsh-plugins」默认选中并显示在「已选工作区」中；没有会话的空工作区排在最后。",
+  "description": "fake DSH 按登记顺序提供多个工作区，最近有会话活动的「dsh-plugins」排在最后，另有一个空工作区；工作区路径都在 fake DSH 上报的家目录下。真实 relay server 的新建会话页按每个工作区最新活跃会话的时间从新到旧排列工作区，把最近活跃的工作区作为默认选择，并把家目录下的路径显示为 ~。",
+  "expect": "工作区列表依次为「dsh-plugins」「site.webly.warmly」「moonlight-qt」「compare-ds-others」「phi」「空工作区」；「dsh-plugins」默认选中并显示在「已选工作区」中；工作区路径显示为「~/Code/dsh-plugins」「~/phi」等相对家目录的形式；没有会话的空工作区排在最后。",
   "steps": [
     "点击下面的「打开远程新建会话」",
-    "确认「已选工作区」显示「dsh-plugins」",
+    "确认「已选工作区」显示「dsh-plugins」和「~/Code/dsh-plugins」",
     "确认工作区列表从上到下按「dsh-plugins」「site.webly.warmly」「moonlight-qt」「compare-ds-others」「phi」「空工作区」排列",
+    "确认每个工作区路径以「~」开头，而不是「/Users/preview」",
     "确认「空工作区」排在所有有活跃会话的工作区之后"
   ]
 }

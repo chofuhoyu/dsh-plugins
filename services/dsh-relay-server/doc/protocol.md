@@ -112,6 +112,7 @@
 
 ```json
 {
+  "homeDirectory": "/Users/ryohai",
   "workspaces": [
     {
       "id": "<workspaceId>",
@@ -157,7 +158,7 @@
 }
 ```
 
-插件过滤已归档会话、`origin` 为 `subagent` 或 `side` 的会话；工作区即使没有会话也会返回，以便在空工作区新建会话。中继按每个工作区最新活跃会话的 `updatedAt` 从新到旧排列工作区，没有活跃会话的工作区排在最后并保留原有先后顺序。`otherSessions` 是不属于任何工作区的可见会话。标题优先取 `title` 投影，缺失时退回 DSH 的实时标题或空字符串。
+插件过滤已归档会话、`origin` 为 `subagent` 或 `side` 的会话；工作区即使没有会话也会返回，以便在空工作区新建会话。插件同时返回插件所在 DSH 用户的 `homeDirectory`，中继据此把其下的工作区路径显示为 `~`；旧插件省略该字段时按原路径显示。中继按每个工作区最新活跃会话的 `updatedAt` 从新到旧排列工作区，没有活跃会话的工作区排在最后并保留原有先后顺序。`otherSessions` 是不属于任何工作区的可见会话。标题优先取 `title` 投影，缺失时退回 DSH 的实时标题或空字符串。
 
 `createOptions.permission` 来自 DSH 的 `permissionPresets.catalog()`：`options` 是当前可切换的权限预设，过滤掉仅用于显示派生状态的 `custom`；`auto` 只在 DSH 实例加载了自动审查集成时出现，`defaultPreset` 是新会话的默认预设。`createOptions.models` 来自 `modelController.catalog()`：按提供方分组的可路由模型、模型支持的推理强度与默认选择，以及暂时失败的提供方摘要；字段在插件端和中继端都按长度与数量上限归一化。插件不支持或服务暂时不可用时该字段可以为空对象或省略，中继返回的目录会把旧插件的缺失 `createOptions` 归一化为 `null`。
 
