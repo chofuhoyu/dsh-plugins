@@ -6,6 +6,8 @@
 
 ## 安装
 
+本插件兼容 DeepSeek Harness `0.4.0-rc.1` 及之后的 `0.4.x`（`engines.dsh: ^0.4.0-rc.1`）；不再支持更早的 DSH 版本。
+
 在 DeepSeek Harness 的「插件」页打开 Discover（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到 `DSH 中继` 安装；也可以从本仓库安装：
 
 ```sh
@@ -46,9 +48,11 @@ https://dsh.ryohai.fun/s/<26 位 Crockford Base32 令牌>
 - 在连接成功时为新会话取得稳定链接，离线时使用缓存链接；
 - 在会话面板中展示连接和链接状态，不依赖通知插件。
 
+会话目录里的工作区路径来自 DSH 工作区 v3 的默认环境（`workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`）；只有旧版 registry 缺少该能力时才回退读取旧的 `workspace.path`。新建会话仍按 `workspaceId` 交给 DSH，由目标版本把会话挂到对应工作区的主目录。
+
 会话视图同时带上当前审查模式和实例可用的权限预设；网页通过 `session.permission` 请求切换时，插件调用 DSH 的 `permissionPresets.setPreset`，只切换这个会话，随后把新的视图推给中继。自动审查选项只在实例加载了自动审查集成时出现。
 
-远程的审批、提问与消息操作与 DSH 本地并行，先到先得：网页先回答时向 DSH 原生待回答界面传递一个隔离的取消信号，只撤回卡片，不中止已经开始的工具或轮次；本地先回答时则撤回中继页面上的请求。
+远程的审批、提问与消息操作与 DSH 本地并行，先到先得：插件以 `{ prepend: true }` 注册监听器，先于本地界面观察请求。网页先回答时向 DSH 原生待回答界面传递一个隔离的取消信号，只撤回卡片，不中止已经开始的工具或轮次；本地先回答或 DSH 撤回请求时则撤回中继页面上的请求，请求只结算一次。若请求对象不可写，插件跳过信号隔离并保持原有信号，远程回答仍正常生效，本地卡片可由本地回答关闭。
 
 ### 自动审查反馈
 
@@ -91,4 +95,4 @@ node plugins/dsh-relay/scripts/relay-smoke.mjs
 node plugins/dsh-relay/scripts/check-client.mjs
 ```
 
-这两个脚本不依赖浏览器或额外 npm 包。
+这两个脚本不依赖浏览器或额外 npm 包。`relay-smoke.mjs` 覆盖 DSH 0.4 的 prepend 监听顺序、审批/提问取消信号竞态与不可写请求、Workspace v3 目录解析及旧 registry 回退、会话投影/历史、权限目录和新建会话；`check-client.mjs` 同时校验设置页与会话面板入口不与 LiveShare 的插槽冲突。
