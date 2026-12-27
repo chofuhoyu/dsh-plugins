@@ -5,6 +5,12 @@
 import { computeViewportFrame } from './viewport.js';
 import { deriveStatsSummary, deriveStatsDetail } from './stats.js';
 import { appendPendingBlockers } from './blockers.js';
+import {
+  buildCompactDisplayItems,
+  buildLinearDisplayItems,
+  isContextLikeMessage,
+  legacyContextInfo,
+} from './transcript.js';
 import { renderMarkdown } from './markdown.js';
 import { readSessionCache, writeSessionCache, removeSessionCache } from './local-cache.js';
 import {
@@ -111,7 +117,7 @@ const PERMISSION_LABELS = {
 const DISPLAY_MODES = ['compact', 'standard', 'detailed', 'verbose'];
 const DISPLAY_MODE_LABELS = { compact: '简洁', standard: '标准', detailed: '详细', verbose: '完全展开' };
 const DISPLAY_MODE_HINTS = {
-  compact: '过程合并为一张卡片，只保留 Prompt 与回答',
+  compact: '思考、工具与上下文按回复分段折叠，中间回复照常展示',
   standard: '过程逐项单行显示，细节默认收起',
   detailed: '工具调用显示两行卡片，可展开参数与结果',
   verbose: '自动展开全部思考与工具详情',
@@ -343,144 +349,6 @@ function getThreadMessages() {
   return sorted.length > MAX_DISPLAY_MESSAGES ? sorted.slice(sorted.length - MAX_DISPLAY_MESSAGES) : sorted;
 }
 
-function isHumanUserMessage(message) {
-  return message.role === 'user' && !legacyContextInfo(message);
-}
-
-function isContextLikeMessage(message) {
-  return message.role === 'context' || (message.role === 'user' && Boolean(legacyContextInfo(message)));
-}
-
-function assistantReplyBlocks(message) {
-  return asArray(message.blocks).filter((block) => isObj(block) && block.type !== 'reasoning');
-}
-
-function hasAssistantReply(message) {
-  if (!message || message.role !== 'assistant') return false;
-  return assistantReplyBlocks(message).some((block) => {
-    if (block.type === 'text') return String(block.text ?? '').trim() !== '';
-    return block.type === 'image' || block.type === 'file';
-  });
-}
-
-function replyOnlyMessage(message) {
-  const blocks = assistantReplyBlocks(message);
-  return blocks.length === asArray(message.blocks).length ? message : { ...message, blocks };
-}
-
-function buildLinearDisplayItems(messages) {
-  const displayItems = [];
-  let contextRun = [];
-  const flushContextRun = () => {
-    if (!contextRun.length) return;
-    if (contextRun.length === 1) displayItems.push({ kind: 'message', message: contextRun[0] });
-    else displayItems.push({
-      kind: 'context-group',
-      id: `context-group:${contextRun[0].id}:${contextRun[contextRun.length - 1].id}`,
-      time: contextRun[0].time,
-      messages: contextRun.slice(),
-    });
-    contextRun = [];
-  };
-  for (const message of messages) {
-    if (isContextLikeMessage(message)) contextRun.push(message);
-    else { flushContextRun(); displayItems.push({ kind: 'message', message }); }
-  }
-  flushContextRun();
-  return displayItems;
-}
-
-function groupProcessContexts(entries) {
-  const out = [];
-  let run = [];
-  const flush = () => {
-    if (!run.length) return;
-    if (run.length === 1) out.push(run[0]);
-    else out.push({ kind: 'context-group', messages: run.map((entry) => entry.message) });
-    run = [];
-  };
-  for (const entry of entries) {
-    if (entry.kind === 'message' && isContextLikeMessage(entry.message)) { run.push(entry); continue; }
-    flush();
-    out.push(entry);
-  }
-  flush();
-  return out;
-}
-
-/**
- * The compact transcript folds a whole turn (everything between two human
- * prompts) into one process disclosure. Only the prompt, the latest reply
- * and system notices stay outside it; expanding reveals every hidden step.
- */
-function buildCompactDisplayItems(messages) {
-  const chunks = [];
-  let current = null;
-  for (const message of messages) {
-    if (!current || isHumanUserMessage(message)) {
-      current = { messages: [] };
-      chunks.push(current);
-    }
-    current.messages.push(message);
-  }
-  const streamingActive = Boolean(state.running && state.streaming
-    && (String(state.streaming.text ?? '').trim() !== '' || String(state.streaming.reasoning ?? '').trim() !== ''));
-  const items = [];
-  chunks.forEach((chunk, index) => {
-    const active = state.running && index === chunks.length - 1;
-    let visibleReply = null;
-    if (!(active && streamingActive)) {
-      for (let i = chunk.messages.length - 1; i >= 0; i -= 1) {
-        const message = chunk.messages[i];
-        if (message.role === 'assistant' && hasAssistantReply(message)) { visibleReply = message; break; }
-      }
-    }
-    const entries = [];
-    for (const message of chunk.messages) {
-      if (isHumanUserMessage(message)) continue;
-      if (message.role === 'system') continue;
-      if (message.role === 'assistant') {
-        if (visibleReply && message.id === visibleReply.id) {
-          asArray(message.blocks).forEach((block, blockIndex) => {
-            if (isObj(block) && block.type === 'reasoning') {
-              entries.push({
-                kind: 'reasoning',
-                id: `${message.id}:reasoning:${blockIndex}`,
-                messageId: message.id,
-                text: String(block.text ?? ''),
-              });
-            }
-          });
-          continue;
-        }
-        entries.push({ kind: 'message', message });
-        continue;
-      }
-      entries.push({ kind: 'message', message });
-    }
-    const chunkItems = [];
-    for (const message of chunk.messages) {
-      if (isHumanUserMessage(message)) chunkItems.push({ kind: 'message', message });
-    }
-    if (entries.length > 0 || active) {
-      chunkItems.push({
-        kind: 'process',
-        id: `process:${chunk.messages[0].id}`,
-        time: chunk.messages[0].time,
-        active,
-        entries: groupProcessContexts(entries),
-        entryCount: entries.length,
-      });
-    }
-    for (const message of chunk.messages) {
-      if (visibleReply && message.id === visibleReply.id) chunkItems.push({ kind: 'message', message: replyOnlyMessage(message) });
-      else if (message.role === 'system') chunkItems.push({ kind: 'message', message });
-    }
-    items.push(...chunkItems);
-  });
-  return items;
-}
-
 function attachmentSrc(attachment, kind) {
   if (isObj(attachment) && typeof attachment.previewUrl === 'string' && attachment.previewUrl !== '') {
     return attachment.previewUrl;
@@ -664,30 +532,6 @@ function contextSourceLabel(info) {
   return label || kind || '系统上下文';
 }
 
-/** Recognize the pre-0.3.2 relay shape so a stale plugin still renders safely. */
-function legacyContextInfo(message) {
-  const blocks = asArray(message.blocks);
-  if (blocks.length !== 1 || !isObj(blocks[0]) || blocks[0].type !== 'text') return null;
-  const text = String(blocks[0].text ?? '').trim();
-  if (!text.startsWith('<system-reminder>') || !text.endsWith('</system-reminder>')) return null;
-  let kind = 'system-reminder';
-  let label = '系统上下文';
-  if (/The following workspace instructions/i.test(text)) {
-    kind = 'agent-instructions';
-    label = '工作区指令';
-  } else if (/The following information describes your current session/i.test(text)) {
-    kind = 'runtime-context';
-    label = '运行时上下文';
-  } else if (/A skill is a reusable set/i.test(text)) {
-    kind = 'skill-catalog';
-    label = '技能目录';
-  } else if (/Time sampled while preparing/i.test(text)) {
-    kind = 'time-context';
-    label = '时间上下文';
-  }
-  return { kind, role: 'inject', form: null, label, summary: null, legacy: true };
-}
-
 function contextDisclosureHtml(message, info) {
   const source = isObj(info) ? info : {};
   const isRecall = source.role === 'recall';
@@ -742,7 +586,6 @@ function summarizeProcessEntries(entries) {
   let thinking = 0;
   let tools = 0;
   let contexts = 0;
-  let replies = 0;
   let notices = 0;
   for (const entry of entries) {
     if (entry.kind === 'reasoning') { thinking += 1; continue; }
@@ -753,7 +596,6 @@ function summarizeProcessEntries(entries) {
     if (isContextLikeMessage(message)) { contexts += 1; continue; }
     if (message.role === 'assistant') {
       thinking += asArray(message.blocks).filter((block) => isObj(block) && block.type === 'reasoning').length;
-      if (hasAssistantReply(message)) replies += 1;
       continue;
     }
     if (message.role === 'system') notices += 1;
@@ -762,7 +604,6 @@ function summarizeProcessEntries(entries) {
   if (thinking > 0) parts.push(`思考 ${thinking}`);
   if (tools > 0) parts.push(`工具 ${tools}`);
   if (contexts > 0) parts.push(`上下文 ${contexts}`);
-  if (replies > 0) parts.push(`回复 ${replies}`);
   if (notices > 0) parts.push(`通知 ${notices}`);
   return parts.join(' · ');
 }
@@ -1046,7 +887,9 @@ function renderMessagesDom() {
     if (child.dataset.messageId !== undefined) existingMessages.set(child.dataset.messageId, child);
     else if (child.dataset.dayKey !== undefined) existingDays.set(child.dataset.dayKey, child);
   }
-  const baseItems = state.displayMode === 'compact' ? buildCompactDisplayItems(messages) : buildLinearDisplayItems(messages);
+  const baseItems = state.displayMode === 'compact'
+    ? buildCompactDisplayItems(messages, { running: state.running })
+    : buildLinearDisplayItems(messages);
   const displayItems = appendPendingBlockers(baseItems, state.pending, messages);
   const blockedProcessIds = new Set(displayItems
     .filter((item) => item.kind === 'blocker' && item.anchorKind === 'process' && item.anchorId)

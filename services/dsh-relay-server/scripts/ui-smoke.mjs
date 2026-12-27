@@ -358,43 +358,49 @@ try {
     if (await evaluate(`Boolean(document.querySelector('#messageList .process-card'))`)) break
     await sleep(50)
   }
-  assert.equal(await evaluate(`document.querySelectorAll('#messageList > [data-message-id]').length`), 3, 'compact fixture did not render')
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList > [data-message-id]').length`), 6, 'compact fixture did not render')
 
-  // The default compact turn folds every thinking/tool step into one card,
-  // leaving only the human prompt and the latest reply outside it.
+  // The default compact turn keeps every assistant reply visible and folds
+  // only the thinking/context/tool steps between replies into process cards.
   const compactTurn = await evaluate(`(() => {
     const app = document.querySelector('#sessionApp');
-    const card = document.querySelector('#messageList .process-card');
+    const cards = [...document.querySelectorAll('#messageList .process-card')];
+    const card = cards[0];
+    const toolCard = cards[1];
+    const activeCard = cards.at(-1);
     const items = [...document.querySelectorAll('#messageList > [data-message-id]')].map((el) => el.dataset.messageId);
     return { mode: app.dataset.displayMode, toolDisplay: app.dataset.toolDisplay,
-      cards: document.querySelectorAll('#messageList .process-card').length,
-      open: card?.open, running: card?.classList.contains('is-running'),
+      cards: cards.length,
+      open: card?.open, running: activeCard?.classList.contains('is-running'),
       summary: card?.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || '',
+      toolSummary: toolCard?.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || '',
+      activeSummary: activeCard?.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || '',
       items,
       collapsed: !card?.querySelector('.think-disclosure')?.checkVisibility(),
       nestedThink: card?.querySelectorAll('.think-disclosure').length || 0,
-      nestedTools: card?.querySelectorAll('.tool-card').length || 0,
+      nestedTools: toolCard?.querySelectorAll('.tool-card').length || 0,
       nestedContextGroups: card?.querySelectorAll('.context-group-disclosure').length || 0,
       visibleText: document.querySelector('#messageList').innerText.replace(/\\s+/g, ' ') };
   })()`)
   assert.equal(compactTurn.mode, 'compact')
   assert.equal(compactTurn.toolDisplay, 'compact')
-  assert.equal(compactTurn.cards, 1)
+  assert.equal(compactTurn.cards, 3)
   assert.equal(compactTurn.open, false)
   assert.equal(compactTurn.running, true)
-  assert.match(compactTurn.summary, /正在工作/)
   assert.match(compactTurn.summary, /思考 1/)
-  assert.match(compactTurn.summary, /工具 1/)
   assert.match(compactTurn.summary, /上下文 2/)
-  assert.match(compactTurn.summary, /回复 1/)
-  assert.deepEqual(compactTurn.items, ['m1', 'process:m1', 'm6'])
+  assert.doesNotMatch(compactTurn.summary, /回复/)
+  assert.match(compactTurn.toolSummary, /工具 1/)
+  assert.match(compactTurn.activeSummary, /正在工作/)
+  assert.deepEqual(compactTurn.items, ['m1', 'process:m1', 'm4', 'process:m1:1', 'm6', 'process:m1:2'])
   assert.equal(compactTurn.collapsed, true)
   assert.equal(compactTurn.nestedThink, 1)
   assert.equal(compactTurn.nestedTools, 1)
   assert.equal(compactTurn.nestedContextGroups, 1)
   assert.match(compactTurn.visibleText, /请帮我修复手机端的问题/)
+  assert.match(compactTurn.visibleText, /先核对/)
   assert.match(compactTurn.visibleText, /正在更新界面与排队逻辑/)
-  assert.doesNotMatch(compactTurn.visibleText, /先核对|node --check|Current working directory/)
+  assert.doesNotMatch(compactTurn.visibleText, /先看键盘布局|node --check|Current working directory/)
 
   // Assistant markdown keeps emphasis that wraps inline code, and GFM tables
   // use a scrollable wrapper instead of leaking their pipe text.
@@ -433,46 +439,49 @@ try {
   assert.equal(markdownView.overflowX, 'auto')
 
   await screenshot('desktop-compact-closed.png')
-  await evaluate(`document.querySelector('#messageList .process-card > summary').click()`)
-  assert.equal(await evaluate(`document.querySelector('#messageList .process-card').open`), true)
-  assert.equal(await evaluate(`document.querySelector('#messageList .process-card .think-disclosure').checkVisibility()`), true)
-  assert.match(await evaluate(`document.querySelector('#messageList .process-card').innerText.replace(/\\s+/g, ' ')`), /先核对.*键盘适配/)
-  await evaluate(`document.querySelector('#messageList .process-card .think-summary').click()`)
-  assert.equal(await evaluate(`document.querySelector('#messageList .process-card .think-disclosure').open`), true)
-  assert.match(await evaluate(`document.querySelector('#messageList .process-card .think-body').innerText`), /先看键盘布局，再核对上下文折叠/)
-  await evaluate(`document.querySelector('#messageList .process-card .tool-summary').click()`)
-  assert.equal(await evaluate(`document.querySelector('#messageList .process-card .tool-card').open`), true)
-  assert.match(await evaluate(`document.querySelector('#messageList .process-card .tool-body').innerText`), /node --check session\.js/)
-  await evaluate(`document.querySelector('#messageList .process-card .context-group-disclosure > summary').click()`)
-  assert.equal(await evaluate(`document.querySelector('#messageList .process-card .context-group-disclosure').open`), true)
-  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card .context-group-body .context-disclosure').length`), 2)
+  await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector(':scope > summary').click()`)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].open`), true)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector('.think-disclosure').checkVisibility()`), true)
+  assert.match(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].innerText.replace(/\\s+/g, ' ')`), /先看键盘布局/)
+  await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector('.think-summary').click()`)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector('.think-disclosure').open`), true)
+  assert.match(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector('.think-body').innerText`), /先看键盘布局，再核对上下文折叠/)
+  await evaluate(`document.querySelectorAll('#messageList .process-card')[1].querySelector(':scope > summary').click()`)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[1].open`), true)
+  await evaluate(`document.querySelectorAll('#messageList .process-card')[1].querySelector('.tool-summary').click()`)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[1].querySelector('.tool-card').open`), true)
+  assert.match(await evaluate(`document.querySelectorAll('#messageList .process-card')[1].querySelector('.tool-body').innerText`), /node --check session\.js/)
+  await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector('.context-group-disclosure > summary').click()`)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelector('.context-group-disclosure').open`), true)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList .process-card')[0].querySelectorAll('.context-group-body .context-disclosure').length`), 2)
   await screenshot('desktop-compact-process.png')
 
-  // While a compact turn streams, its thinking stays inside the active process
-  // card; only the streaming reply text is added as a bubble.
-  await evaluate(`document.querySelector('#messageList .process-card').open = false`)
+  // While a compact turn streams, the active card stays with the live step and
+  // every durable reply remains outside the cards.
+  await evaluate(`document.querySelectorAll('#messageList .process-card')[0].open = false`)
   await evaluate(`window.__sockets[0].emit({ type: 'streaming', streaming: { attemptId: 'compact-live', reasoning: '先分析一下上下文。', text: '主回复的第一段' } })`)
   await sleep(30)
   const compactStreaming = await evaluate(`(() => {
-    const card = document.querySelector('#messageList .process-card');
+    const cards = [...document.querySelectorAll('#messageList .process-card')];
     const think = document.querySelector('#streamingHost .think-disclosure.is-streaming');
     return { items: [...document.querySelectorAll('#messageList > [data-message-id]')].map((el) => el.dataset.messageId),
-      cardOpen: card?.open,
-      summary: card?.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || '',
+      cardOpen: cards[0]?.open,
+      summary: cards.at(-1)?.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || '',
       streamText: document.querySelector('.streaming-body')?.textContent || '',
       streamThinkDisplay: think ? getComputedStyle(think).display : '',
       messageText: document.querySelector('#messageList').innerText.replace(/\\s+/g, ' ') };
   })()`)
-  assert.deepEqual(compactStreaming.items, ['m1', 'process:m1'])
+  assert.deepEqual(compactStreaming.items, ['m1', 'process:m1', 'm4', 'process:m1:1', 'm6', 'process:m1:2'])
   assert.equal(compactStreaming.cardOpen, false)
   assert.match(compactStreaming.summary, /正在工作/)
   assert.match(compactStreaming.streamText, /主回复的第一段/)
   assert.equal(compactStreaming.streamThinkDisplay, 'none')
-  assert.doesNotMatch(compactStreaming.messageText, /正在更新界面与排队逻辑|先核对/)
+  assert.match(compactStreaming.messageText, /先核对/)
+  assert.match(compactStreaming.messageText, /正在更新界面与排队逻辑/)
   await screenshot('desktop-compact-streaming.png')
   await evaluate(`window.__sockets[0].emit({ type: 'streaming', streaming: null })`)
   await sleep(30)
-  assert.deepEqual(await evaluate(`[...document.querySelectorAll('#messageList > [data-message-id]')].map((el) => el.dataset.messageId)`), ['m1', 'process:m1', 'm6'])
+  assert.deepEqual(await evaluate(`[...document.querySelectorAll('#messageList > [data-message-id]')].map((el) => el.dataset.messageId)`), ['m1', 'process:m1', 'm4', 'process:m1:1', 'm6', 'process:m1:2'])
 
   // A new pending approval opens as a bottom sheet: the conversation stays
   // behind a scrim, the app is inert, and the unresolved request lives as a
@@ -583,7 +592,7 @@ try {
   }
   await screenshot('desktop-blocker-detail.png')
   const blockedProcess = await evaluate(`(() => {
-    const card = document.querySelector('#messageList .process-card');
+    const card = document.querySelector('#messageList [data-message-id="process:m1:1"] .process-card');
     return { className: card?.className || '', summary: card?.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || '' };
   })()`)
   assert.match(blockedProcess.className, /is-blocked/)
@@ -604,14 +613,14 @@ try {
     };
   })()`)
   assert.equal(blockerSummary.exists, true)
-  assert.equal(blockerSummary.previous, 'process:m1')
-  assert.equal(blockerSummary.anchor, 'process:m1')
+  assert.equal(blockerSummary.previous, 'process:m1:1')
+  assert.equal(blockerSummary.anchor, 'process:m1:1')
   assert.equal(blockerSummary.anchorKind, 'process')
   assert.equal(blockerSummary.connector, true)
   assert.match(blockerSummary.text, /过程延伸.*待审批.*需要你的批准.*Auto review.*bash.*查看详情/)
   assert.equal(blockerSummary.modal, 'dialog')
   assert.equal(blockerSummary.controls, 'blockerDialog')
-  assert.deepEqual(blockerSummary.items, ['m1', 'process:m1', 'blocker:approval-ui-1', 'm6'])
+  assert.deepEqual(blockerSummary.items, ['m1', 'process:m1', 'm4', 'process:m1:1', 'blocker:approval-ui-1', 'm6', 'process:m1:2'])
   await screenshot('desktop-blocker-summary.png')
 
   // Closing only leaves the detail; the request still blocks sending, while
@@ -692,8 +701,8 @@ try {
     const row = document.querySelector('#messageList .msg-row.is-blocker');
     return { previous: row?.previousElementSibling?.dataset.messageId || '', anchor: row?.dataset.anchorId || '', anchorKind: row?.dataset.anchorKind || '' };
   })()`)
-  assert.equal(compactBlockerAgain.previous, 'process:m1')
-  assert.equal(compactBlockerAgain.anchor, 'process:m1')
+  assert.equal(compactBlockerAgain.previous, 'process:m1:1')
+  assert.equal(compactBlockerAgain.anchor, 'process:m1:1')
   assert.equal(compactBlockerAgain.anchorKind, 'process')
 
   // The phone layout gets the same full-viewport detail, with the summary
@@ -985,7 +994,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('#blockerLayer').hidden`), true)
   assert.equal(await evaluate(`Boolean(document.querySelector('#messageList .msg-row.is-blocker'))`), false)
   assert.equal(await evaluate(`document.querySelector('#sessionApp').inert === true`), false)
-  assert.match(await evaluate(`document.querySelector('#messageList .process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || ''`), /正在工作/)
+  assert.match(await evaluate(`document.querySelector('#messageList .process-card.is-running .process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || ''`), /正在工作/)
 
   // Questions use the same process branch and focus surface, including
   // option selection and the DSH-shaped answer payload.
@@ -1219,8 +1228,8 @@ try {
   await sleep(60)
   assert.equal(await evaluate(`document.querySelector('#sessionApp').dataset.displayMode`), 'compact')
   assert.deepEqual(await evaluate(`(window.__prefs || []).at(-1) || null`), { displayMode: 'compact' })
-  assert.match(await evaluate(`document.querySelector('.stats-pref').innerText.replace(/\\s+/g, ' ')`), /过程合并为一张卡片/)
-  assert.equal(await evaluate(`document.querySelectorAll('#messageList > [data-message-id]').length`), 3)
+  assert.match(await evaluate(`document.querySelector('.stats-pref').innerText.replace(/\\s+/g, ' ')`), /中间回复照常展示/)
+  assert.equal(await evaluate(`document.querySelectorAll('#messageList > [data-message-id]').length`), 6)
   await screenshot('desktop-stats-compact-mode.png')
   await evaluate(`document.querySelector('[data-action="set-display-mode"][data-mode="standard"]').click()`)
   await sleep(60)
@@ -1416,19 +1425,20 @@ try {
   await evaluate(`document.querySelector('.stats-close').click()`)
   assert.equal(await evaluate(`document.querySelector('#statsLayer').hidden`), true)
 
-  // A second human prompt starts a second compact turn: every call is folded
-  // into that turn's single process card, including the live turn.
+  // A second human prompt starts a second compact turn: replies stay visible
+  // in both turns and only their process steps are folded by segment.
   await evaluate(`(() => { window.__displayMode = 'compact'; window.__sockets[0].emit({ type: 'settings', settings: { displayMode: 'compact' } }) })()`)
   await sleep(30)
   const multiTurnCompact = await evaluate(`(() => ({
     cards: [...document.querySelectorAll('#messageList .process-card')].map((card) => card.querySelector('.process-summary')?.textContent.replace(/\\s+/g, ' ').trim() || ''),
     items: [...document.querySelectorAll('#messageList > [data-message-id]')].map((el) => el.dataset.messageId),
   }))()`)
-  assert.equal(multiTurnCompact.cards.length, 2)
+  assert.equal(multiTurnCompact.cards.length, 3)
   assert.match(multiTurnCompact.cards[0], /过程/)
-  assert.match(multiTurnCompact.cards[0], /工具 1/)
-  assert.match(multiTurnCompact.cards[1], /正在工作/)
-  assert.equal(multiTurnCompact.items.filter((id) => id.startsWith('process:')).length, 2)
+  assert.match(multiTurnCompact.cards[0], /思考 1/)
+  assert.match(multiTurnCompact.cards[1], /工具 1/)
+  assert.match(multiTurnCompact.cards[2], /正在工作/)
+  assert.equal(multiTurnCompact.items.filter((id) => id.startsWith('process:')).length, 3)
   await evaluate(`(() => { window.__displayMode = 'standard'; window.__sockets[0].emit({ type: 'settings', settings: { displayMode: 'standard' } }) })()`)
   await sleep(30)
   assert.equal(await evaluate(`document.querySelector('#sessionApp').dataset.displayMode`), 'standard')
