@@ -7,8 +7,10 @@
  * It never changes the version in feature commits: it reads the version from
  * the current local `main`, appends a separate `[release]` commit above the
  * already-tested task branch tip, fast-forwards local `main` to that commit,
- * and pushes `main` from the main checkout. Multiple plugins share one commit,
- * one fast-forward, and one push.
+ * and pushes `main` from the main checkout. Each released plugin then gets a
+ * `<package-name>@<version>` tag at the release commit; tags are pushed only
+ * after the main push succeeds, so they always name a commit on origin/main.
+ * Multiple plugins share one commit and one fast-forward.
  *
  * A short-lived lock in the Git common directory serializes version selection
  * between scripts. Other Git operations remain optimistic: if `main` moved and
@@ -54,6 +56,10 @@ Options:
 One plugin uses the subject [release] Bump <name> to <version>. Multiple plugins
 share [release] Bump <count> plugins, with every name, old/new version, and note
 in the body and each plugin's changelog updated separately.
+
+Every released plugin gets the tag <package-name>@<version> at the release
+commit. An existing local or origin tag makes the script fail before it changes
+main. Tags are pushed after the main push succeeds.
 
 Single-plugin mode accepts --note, --notes-file, or --message as before. Any
 plugin with CHANGELOG.md requires release notes. Multi-plugin mode requires
@@ -439,6 +445,34 @@ function main() {
       }
     }
 
+    const tags = releases.map(release => {
+      const name = `${release.taskPackage.name}@${release.nextVersion}`
+      return { name, ref: `refs/tags/${name}` }
+    })
+    const seenTags = new Set()
+    for (const tag of tags) {
+      if (seenTags.has(tag.ref)) fail(`plugin release would create the duplicate tag ${tag.name}`)
+      seenTags.add(tag.ref)
+      if (runGit(['check-ref-format', tag.ref], { cwd: taskPath, allowFailure: true }).status !== 0) {
+        fail(`release tag ${tag.name} is not a valid Git tag name`)
+      }
+      const local = runGit(['rev-parse', '--verify', '--quiet', tag.ref], { cwd: taskPath, allowFailure: true })
+      if (local.status === 0) fail(`tag ${tag.name} already exists locally; refusing to release`)
+    }
+    const remoteTags = runGit(['ls-remote', '--tags', '--refs', 'origin', ...tags.map(tag => tag.ref)], {
+      cwd: taskPath,
+      allowFailure: true,
+    })
+    if (remoteTags.status !== 0) {
+      const detail = `${remoteTags.stderr || remoteTags.stdout || ''}`.trim()
+      fail(`cannot check origin for release tags${detail ? `: ${detail}` : ''}`)
+    }
+    const originTagRefs = new Set(remoteTags.stdout.split(/\r?\n/).filter(Boolean).map(line => line.split('\t')[1]))
+    const existingTags = tags.filter(tag => originTagRefs.has(tag.ref)).map(tag => tag.name)
+    if (existingTags.length > 0) {
+      fail(`release tag(s) already exist on origin: ${existingTags.join(', ')}; refusing to release`)
+    }
+
     let subject
     let commitBody
     if (!multiple) {
@@ -490,15 +524,39 @@ function main() {
     const push = runGit(['push', 'origin', 'main'], { cwd: mainPath, allowFailure: true })
     if (push.status !== 0) {
       const detail = `${push.stderr || push.stdout || ''}`.trim()
-      fail(`local main is now at release commit ${releaseCommit} (was ${oldMain}), but pushing origin/main failed. Do not run the bump again; reconcile origin/main and push this existing release commit.${detail ? `\n${detail}` : ''}`)
+      fail(`local main is now at release commit ${releaseCommit} (was ${oldMain}), but pushing origin/main failed. No release tags were created or pushed; the intended tags are ${tags.map(tag => tag.name).join(', ')}. Do not run the bump again; reconcile origin/main, push this existing release commit, then create and push its release tags.${detail ? `\n${detail}` : ''}`)
+    }
+
+    for (const tag of tags) {
+      const created = runGit(['tag', tag.name, releaseCommit], { cwd: taskPath, allowFailure: true })
+      if (created.status !== 0) {
+        const detail = `${created.stderr || created.stdout || ''}`.trim()
+        fail(`origin/main was pushed at ${releaseCommit}, but creating tag ${tag.name} failed. Do not run the bump again; create and push the missing tag(s) at that commit.${detail ? `\n${detail}` : ''}`)
+      }
+    }
+
+    const pushedTags = []
+    const failedTags = []
+    for (const tag of tags) {
+      const tagPush = runGit(['push', 'origin', tag.ref], { cwd: mainPath, allowFailure: true })
+      if (tagPush.status !== 0) {
+        failedTags.push({ tag, detail: `${tagPush.stderr || tagPush.stdout || ''}`.trim() })
+      } else {
+        pushedTags.push(tag.name)
+      }
+    }
+    if (failedTags.length > 0) {
+      const missing = failedTags.map(({ tag, detail }) => `- ${tag.name}${detail ? `: ${detail}` : ''}`).join('\n')
+      fail(`origin/main and ${pushedTags.length} release tag(s) were pushed at ${releaseCommit}, but pushing these release tag(s) failed:\n${missing}\nDo not run the bump again; push each missing tag at ${releaseCommit} (for example, git -C ${mainPath} push origin <tag>) and do not generate the index until they are on origin.`)
     }
 
     process.stdout.write([
       ...releases.map(release =>
         `release-plugin: bumped ${release.taskPackage.name} ${release.oldVersion} -> ${release.nextVersion}`),
+      ...tags.map(tag => `release-plugin: tagged ${tag.name} at ${releaseCommit}`),
       `release-plugin: release commit ${releaseCommit}`,
-      `release-plugin: pushed origin/main from ${mainPath}`,
-      'release-plugin: next: in the task worktree run `git merge --ff-only main` to pick up the release commit',
+      `release-plugin: pushed origin/main and ${tags.length} release tag(s) from ${mainPath}`,
+      'release-plugin: next: in the task worktree run `git merge --ff-only main` to pick up the release commit and tags',
       '',
     ].join('\n'))
   } finally {

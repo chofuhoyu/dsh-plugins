@@ -162,6 +162,11 @@ function show(ref, relativePath) {
   return git(ref.cwd, ['show', `${ref.name}:${relativePath}`]).stdout
 }
 
+function remoteTagCommit(cwd, tag) {
+  const line = git(cwd, ['ls-remote', '--tags', 'origin', `refs/tags/${tag}`]).stdout.trim()
+  return line === '' ? undefined : line.split(/\s+/)[0]
+}
+
 test('release script appends a release commit, fast-forwards main, and pushes origin', t => {
   const repo = createRepository(t)
   const task = repo.worktree('task/release')
@@ -175,6 +180,8 @@ test('release script appends a release commit, fast-forwards main, and pushes or
   const main = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
   const originMain = git(repo.main, ['rev-parse', 'origin/main']).stdout.trim()
   assert.equal(main, originMain)
+  assert.equal(git(repo.main, ['rev-parse', 'refs/tags/dsh-demo@1.2.4']).stdout.trim(), main)
+  assert.equal(remoteTagCommit(repo.main, 'dsh-demo@1.2.4'), main)
   assert.equal(git(repo.main, ['log', '-1', '--format=%s']).stdout.trim(), '[release] Bump dsh-demo to 1.2.4')
   assert.deepEqual(git(repo.main, ['rev-list', '--parents', '-n', '1', 'HEAD']).stdout.trim().split(/\s+/), [main, testedTip])
   assert.equal(git(repo.main, ['status', '--porcelain']).stdout, '')
@@ -322,6 +329,10 @@ test('release script bumps multiple plugins in one release commit and one push',
   const main = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
   const originMain = git(repo.main, ['rev-parse', 'origin/main']).stdout.trim()
   assert.equal(main, originMain)
+  for (const tag of ['dsh-demo@1.3.0', 'dsh-other@2.1.0']) {
+    assert.equal(git(repo.main, ['rev-parse', `refs/tags/${tag}`]).stdout.trim(), main)
+    assert.equal(remoteTagCommit(repo.main, tag), main)
+  }
   assert.equal(git(repo.main, ['log', '-1', '--format=%s']).stdout.trim(), '[release] Bump 2 plugins')
   assert.deepEqual(git(repo.main, ['rev-list', '--parents', '-n', '1', 'HEAD']).stdout.trim().split(/\s+/), [main, testedTip])
   const body = git(repo.main, ['log', '-1', '--format=%B']).stdout
@@ -388,4 +399,23 @@ test('multiple-plugin release validates every plugin before changing main', t =>
   assert.equal(duplicate.status, 1)
   assert.match(duplicate.stderr, /plugin directory "demo" was passed more than once/)
   assert.equal(git(repo.main, ['rev-parse', 'HEAD']).stdout.trim(), mainHead)
+})
+
+test('release script refuses a version whose tag already exists on origin', t => {
+  const repo = createRepository(t)
+  const task = repo.worktree('task/tag-collision')
+  changePlugin(task, 'index.js', 'export const value = 2\n', '[feat] Add a feature for the tag collision check')
+  const mainBefore = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
+  const originBefore = git(repo.main, ['rev-parse', 'origin/main']).stdout.trim()
+  git(repo.main, ['tag', 'dsh-demo@1.2.4', mainBefore])
+  git(repo.main, ['push', 'origin', 'refs/tags/dsh-demo@1.2.4'])
+  git(repo.main, ['tag', '-d', 'dsh-demo@1.2.4'])
+
+  const result = runRelease(task, ['demo', '--note', 'Should not be released with an existing tag.', '--date', DATE])
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /release tag\(s\) already exist on origin: dsh-demo@1\.2\.4/)
+  assert.equal(git(repo.main, ['rev-parse', 'HEAD']).stdout.trim(), mainBefore)
+  assert.equal(git(repo.main, ['rev-parse', 'origin/main']).stdout.trim(), originBefore)
+  assert.equal(git(repo.main, ['status', '--porcelain']).stdout, '')
+  assert.equal(git(task, ['status', '--porcelain']).stdout, '')
 })
