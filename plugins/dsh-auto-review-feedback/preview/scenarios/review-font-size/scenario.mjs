@@ -8,6 +8,8 @@
  * pending approval card. Only model requests and tool execution are absent.
  */
 
+import { watchBlankSessionApprovals } from '../../approval-watcher.mjs'
+
 const COMMAND = "$d = '.preview/outside-documents'; if (Test-Path $d) { Get-ChildItem $d -Recurse | Select-Object -First 8 }"
 const REASON = '该命令会读取项目外的真实用户文档目录，且未获得明确授权。'
 const CALL_ID = 'preview-review-typography'
@@ -28,18 +30,6 @@ const PREVIEW_ANNOTATIONS = [
     note: '这里只截取前 8 条输出，并不会缩小上面的递归读取范围。',
   },
 ]
-
-const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
-
-async function waitFor(read, label, timeoutMs = 20_000) {
-  const deadline = Date.now() + timeoutMs
-  for (;;) {
-    const value = read()
-    if (value !== undefined) return value
-    if (Date.now() >= deadline) throw new Error(`timed out waiting for ${label}`)
-    await sleep(100)
-  }
-}
 
 export default async function apply(preview) {
   const llm = await preview.waitFor('llm', 20_000)
@@ -83,63 +73,15 @@ export default async function apply(preview) {
   // The runner waits for this apply step before it prints the DSH URL, so the
   // browser cannot be open yet. Finish the scenario, then attach the ask to
   // the blank Session the Web UI selects on its first visit.
-  void openApproval(preview, approval, gateway, agents).catch(error => {
+  void watchBlankSessionApprovals(preview, {
+    approval,
+    gateway,
+    agents,
+    command: COMMAND,
+    reason: REASON,
+    callId: CALL_ID,
+  }).catch(error => {
     preview.log(`approval preview failed: ${error instanceof Error ? error.message : String(error)}`)
   })
-  preview.log('scenario ready; the approval opens once the Web UI selects its Session')
-}
-
-async function openApproval(preview, approval, gateway, agents) {
-  await waitFor(() => gateway.hasLiveClient() ? true : undefined,
-    'the Web UI owner event stream', 300_000)
-  preview.log('Web UI connected; activating the pending approval')
-  const agent = await waitFor(() => {
-    const live = agents.list()
-    return live.length > 0 ? live[live.length - 1] : undefined
-  }, 'the Web UI session agent', 60_000)
-  preview.log(`Web UI session selected: ${String(agent.id)}`)
-  // Let the client apply session/follow and mount the Session's composer before
-  // the scoped approval waterfall asks it to publish the pending interaction.
-  await sleep(1000)
-
-  const callId = CALL_ID
-  const args = JSON.stringify({ command: COMMAND })
-  const message = {
-    id: `preview-message-${callId}`,
-    role: 'assistant',
-    content: [{ type: 'tool-call', id: callId, name: 'bash', arguments: args }],
-    source: { kind: 'model', provider: 'preview', model: 'preview' },
-  }
-  agent.session.append('turn/start', { turn: 1 })
-  agent.session.append('step/start', { turn: 1, step: 1 })
-  agent.session.append('assistant/message', { turn: 1, step: 1, stream: [], message }, { surfaceOp: 'append' })
-  agent.session.append('tool/call', { turn: 1, step: 1, callId, name: 'bash', arguments: args })
-  await sleep(500)
-
-  let settle
-  const settled = new Promise(resolve => { settle = resolve })
-  const controller = new AbortController()
-  preview.cleanup(() => { controller.abort() })
-  void approval.request({
-    agent,
-    toolName: 'bash',
-    callId,
-    reason: `Auto review denied tool "bash": ${REASON}`,
-    displayReason: { en: REASON, zh: REASON },
-    signal: controller.signal,
-  }).then(
-    outcome => { preview.log(`pending approval settled as ${outcome}`); settle(outcome) },
-    error => { preview.log(`pending approval failed: ${error instanceof Error ? error.message : String(error)}`); settle('failed') },
-  )
-
-  const pending = await waitFor(() => {
-    const listed = gateway.getPendingRemoteEvents().some(event =>
-      event.event === 'approval/request' && String(event.agentId) === String(agent.id))
-    return listed ? 'pending' : undefined
-  }, 'the approval waterfall to reach the Web UI', 5_000).catch(() => undefined)
-  if (pending === undefined) {
-    const outcome = await Promise.race([settled, sleep(200).then(() => 'unresolved')])
-    throw new Error(`approval request did not stay pending for the Web UI (${outcome})`)
-  }
-  preview.log('approval card is pending in the browser')
+  preview.log('scenario ready; approvals attach to the blank Sessions the Web UI selects')
 }
