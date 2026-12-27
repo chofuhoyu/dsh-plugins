@@ -4,7 +4,7 @@ English | [简体中文](README.md)
 
 ## Install
 
-Requires DSH `0.2.1-rc.2` (or a compatible `0.2.x`), with Auto review and the Web UI enabled.
+Requires DSH `0.4.0-rc.1` (or a compatible `0.4.x`), with Auto review and the Web UI enabled. The plugin declares this range in `engines.dsh` and loads through DSH 0.4's client module metadata and stylesheet lifecycle.
 
 In DeepSeek Harness, open **Discover** on the Plugins page (the index source is linked from [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)) and install this plugin.
 
@@ -150,7 +150,7 @@ Every knob is in the plugin `Config`; unknown fields fail at load instead of bei
 | `delivery` | `'tool-result' \| 'auto' \| 'inject' \| 'followup'` | `'tool-result'` | `tool-result` appends to the rejected tool result (no synthetic message). `auto` is a deprecated alias. `inject` / `followup` are legacy synthetic-user-message modes. |
 | `forwardOnDirectDeny` | boolean | `false` | Also forward the reviewer reason for a direct denial with no ask (e.g. high risk / `never` policy). This path has no card and forwards the original only. |
 
-Default recognition pattern for the shipped ask text:
+Default recognition pattern for the shipped `0.4.0-rc.1` ask text:
 
 ```text
 ^Auto review denied tool "(?<tool>[^"]+)"(?:: (?<reason>[\s\S]+))?$
@@ -219,14 +219,14 @@ The plugin registers an `autoReviewFeedback` Host service (`protocol: 1`) so sib
 - **The reviewer prompt is not changed.** Making Auto review itself speak Chinese needs an upstream config; this plugin only translates display and forwards feedback.
 - **Annotations are a separate second model call, not native reviewer output.** They can only locate the reviewer's existing reason; they may miss a fragment or fail to find a unique `quote`. Such candidates are dropped rather than guessed. 0.6.0 does not modify DSH upstream.
 - **Only shell `command` is inspected.** Other tools keep the previous card. Syntax coloring is lightweight display tokenization, not a full shell parser; heredoc bodies and continuation backslashes remain on their original lines, but the plugin neither executes nor validates command semantics.
-- **`conversation.approval.detail` cannot be reused.** The official `ui-approval` entry already declares that child slot; declaring it again throws. The card uses the `useChat` standard prop to render the correlated command itself. In `0.2.1-rc.2` the official detail only renders a command (no diff).
+- **`conversation.approval.detail` cannot be reused.** The official `ui-approval` entry already declares that child slot; declaring it again throws. The card uses the `useChat` standard prop to render the correlated command itself. In `0.4.0-rc.1` the official detail only renders a command (no diff).
 - **The feedback is inside the tool result.** It appears when the denied tool row is expanded; it is not a first-class conversation bubble. That is intentional: the note is lower-priority context than a user turn, and it disappears from the main transcript.
 - **Feedback delivery failures have a 6-second window.** After the card closes the client briefly polls `api/auto-review-feedback/delivery`; a later failure is Host-log only. The approval result is unaffected.
 - **Translation must be ready to be forwarded.** Translation starts when the card appears; if the user rejects before it finishes, the result carries the verbatim reason only. Rejection is never blocked and half a translation is never attached.
 - **Only ready annotations are forwarded.** The annotation call starts when the full-screen inspector opens; a rejection before opening carries only the reviewer reason, and a rejection right after opening carries only annotations already available. Rejection never waits for a late annotation.
 - **Approvals without `callId` keep the official card.** Notes and translation are call-id addressed. Host-only `forwardMode: always` still forwards the reason, matched to the next rejected result for the same session/tool.
 - **Legacy modes are opt-in.** `delivery: 'inject'` / `'followup'` still create a synthetic user message and therefore still show the old main-conversation bubble.
-- **Prepend is best-effort.** A future plugin that prepends and short-circuits the approval chain could hide the request. In the target composition ui-approval / ACP are ordinary listeners.
+- **Prepend is best-effort.** Cordis 4.3 requires the explicit `{ prepend: true }` option; the plugin registers its approval observer with it. A future plugin that prepends after this plugin and short-circuits the approval chain could hide the request, while the original approval outcome and official card remain unaffected.
 
 See [doc/manual-e2e.md](doc/manual-e2e.md) for the AC-1 … AC-14 click-through checklist.
 
@@ -237,9 +237,9 @@ npm install
 npm run check   # typecheck + unit/integration tests + build + client bundle verification
 ```
 
-- `npm run build`: Host via `tsc` into `lib/`; Client via esbuild into the DSH module-loader closure factory `lib/client.js`.
+- `npm run build`: Host via `tsc` into `lib/`; Client via tsdown + lightningcss into the DSH 0.4 module-loader closure factory `lib/client.js`. Card CSS is no longer inserted by JavaScript; it is published as deferred module `meta().stylesheets` (keyed by the package-relative `src/client/styles.css`) so the DSH renderer owns installation, replacement, and unload cleanup, while React stays an external module-table request.
 - `npm run test`: unit + integration.
-- `npm run verify:client`: executes `lib/client.js` in Node the way the DSH module loader does, checking the wrapper, factory, inject list, and priority-0 selector.
+- `npm run verify:client`: executes `lib/client.js` in Node the way the DSH module loader does, checking the wrapper, factory, inject list, priority-0 selector, React externals, lazy stylesheet metadata, and style cleanup across HMR replacement and unload.
 - `tests/m0/`: M0 reconnaissance probes (real auto-review reason, prepend/await next, step boundary, client pitfalls).
 
 Real composition check (run locally):

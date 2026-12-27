@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import {
+  MemorySessionDataService,
+  createUnpublishedSession,
+  provideWorkingDirectoryFixture,
+  replaySessionFixture,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
+import {
   LlmAdapter,
   ToolCallId,
   createUserMessage,
@@ -10,10 +16,13 @@ import {
   type StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import LlmRuntime from '@deepseek-ai/dsh-llm'
-import SessionStore, { KNOWN_SESSION_EVENT_TYPES, Session, SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
+import { KNOWN_SESSION_EVENT_TYPES, SessionId, SessionLogOffset, type SessionEvent } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime, { defineContentToolFixture } from '@deepseek-ai/dsh-tools'
+import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import ApprovalService, { type ApprovalOutcome } from '@deepseek-ai/dsh-user-approval'
@@ -33,12 +42,15 @@ interface HarnessOptions {
   readonly command?: string
   readonly adapterMode?: 'single' | 'repeat'
   readonly directDeny?: string
+  readonly earlyAnswerer?: boolean
   readonly onApproval?: (request: { sessionId: string; callId: string }) => Promise<ApprovalOutcome>
 }
 
 const contexts: Context[] = []
+const handles: Array<{ dispose(): Promise<void> }> = []
 
 afterEach(async () => {
+  while (handles.length > 0) await handles.pop()!.dispose()
   while (contexts.length > 0) await contexts.pop()!.fiber.dispose()
 })
 
@@ -108,13 +120,16 @@ async function harness(options: HarnessOptions = {}) {
   const routes = new Map<string, Route>()
   const ctx = new Context()
   await ctx.plugin(LlmRuntime)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(ApprovalService, { policy: 'ask' })
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
+  provideWorkingDirectoryFixture(ctx, '/workspace')
   ctx.provide('connection', {
     fetch: {
       register(route: { path: string; fetch(request: Request): Promise<Response> }) {
@@ -130,6 +145,9 @@ async function harness(options: HarnessOptions = {}) {
     options.command,
   )
   ctx.llm.registerAdapter(['mock'], adapter)
+  if (options.earlyAnswerer === true) {
+    ctx.on('approval/request', () => Promise.resolve('rejected'))
+  }
   await ctx.plugin(AutoReviewFeedback, options.config ?? {})
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
   contexts.push(ctx)
@@ -166,8 +184,22 @@ async function harness(options: HarnessOptions = {}) {
     return 'rejected'
   })
 
-  const agent = await ctx.agentLoop.create(SessionId('integration'), { provider: 'mock', model: 'mock' })
+  const handle = await ctx.agents.create({
+    sessionId: SessionId('integration'),
+    meta: { cwd: '/workspace' },
+    agentOptions: { provider: 'mock', model: 'mock' },
+  })
+  handles.push(handle)
+  const agent = handle.agent
   return { ctx, agent, routes, adapter, runs: () => runs }
+}
+
+async function until(predicate: () => boolean, timeoutMs = 1000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (!predicate()) {
+    if (Date.now() >= deadline) throw new Error('timed out waiting for condition')
+    await new Promise<void>((resolve) => setTimeout(resolve, 5))
+  }
 }
 
 function send(agent: Agent): void {
@@ -386,9 +418,15 @@ describe('host feedback integration', () => {
     // Cold load: the note is part of the tool result, not a synthetic message.
     const events = h.agent.session.snapshotEvents()
     for (const event of events) expect(KNOWN_SESSION_EVENT_TYPES.has(event.type)).toBe(true)
-    const encoded = events.map(event => JSON.stringify(event)).join('\n')
-    const decoded = encoded.split('\n').map(line => JSON.parse(line) as SessionEvent)
-    const restored = Session.create(SessionId('cold'), decoded)
+    const decoded = JSON.parse(JSON.stringify(events)) as SessionEvent[]
+    const header = JSON.parse(JSON.stringify(h.agent.session.header)) as typeof h.agent.session.header
+    const restored = replaySessionFixture(h.ctx, {
+      id: h.agent.session.id,
+      header,
+      events: decoded,
+      inheritedEventCount: SessionLogOffset(0),
+      eventState: 'detached',
+    })
     expect(restored.snapshotEvents().some(event => event.type === 'tool/result'
       && event.data.message.content.some(block => block.type === 'text' && block.text.includes('不要删 build/')))).toBe(true)
     expect(restored.snapshotEvents().some(event => event.type === 'user/message'
@@ -638,5 +676,279 @@ describe('host feedback integration', () => {
       }],
     })
     expect(feedbackTexts(h.agent)[0]).toContain('Reviewer reason (verbatim):\nirreversible delete of build/')
+  })
+
+  it('observes the approval ahead of an answerer registered before the plugin (real waterfall order)', async () => {
+    const h = await harness({
+      config: { forwardMode: 'always', translate: false },
+      earlyAnswerer: true,
+    })
+    const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+    const events: ReviewServiceEvent[] = []
+    const off = service.subscribe(event => events.push(event))
+    try {
+      send(h.agent)
+      await waitForIdle(h.ctx, h.agent)
+    } finally {
+      off()
+    }
+    expect(events.some(event => event.type === 'updated'
+      && event.snapshot.reason.reviewer === 'irreversible delete of build/')).toBe(true)
+    expect(events.some(event => event.type === 'removed')).toBe(true)
+    expect(feedbackTexts(h.agent)).toEqual(['Reviewer reason (verbatim):\nirreversible delete of build/'])
+    expect(userTexts(h.agent)).toEqual(['go'])
+    expect(h.runs()).toBe(0)
+  })
+
+  it('degrades cleanly when a later prepended listener consumes the waterfall first', async () => {
+    const h = await harness({ config: { forwardMode: 'always', translate: false } })
+    const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+    const events: ReviewServiceEvent[] = []
+    const off = service.subscribe(event => events.push(event))
+    let consumed = 0
+    const dispose = h.ctx.on('approval/request', () => {
+      consumed += 1
+      return Promise.resolve('allowed-once')
+    }, { prepend: true })
+    try {
+      send(h.agent)
+      await waitForIdle(h.ctx, h.agent)
+    } finally {
+      dispose()
+      off()
+    }
+    expect(consumed).toBe(1)
+    expect(events).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
+    expect(userTexts(h.agent)).toEqual(['go'])
+    expect(h.runs()).toBe(1)
+  })
+
+  it('leaves ordinary approvals on the official path without a snapshot or note', async () => {
+    let answerCalls = 0
+    const h = await harness({
+      askReason: 'ordinary approval: please confirm',
+      onApproval: async () => {
+        answerCalls += 1
+        return 'allowed-once'
+      },
+    })
+    const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+    const events: ReviewServiceEvent[] = []
+    const off = service.subscribe(event => events.push(event))
+    try {
+      send(h.agent)
+      await waitForIdle(h.ctx, h.agent)
+    } finally {
+      off()
+    }
+    expect(answerCalls).toBe(1)
+    expect(events).toEqual([])
+    expect(feedbackTexts(h.agent)).toEqual([])
+    expect(userTexts(h.agent)).toEqual(['go'])
+    expect(h.runs()).toBe(1)
+  })
+
+  it('drops the pending snapshot without forwarding when a pending approval is aborted', async () => {
+    const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
+    await ctx.plugin(SessionProjectionRegistry)
+    await ctx.plugin(ApprovalService, { policy: 'ask' })
+    await ctx.plugin(AutoReviewFeedback, { forwardMode: 'always', translate: false })
+    contexts.push(ctx)
+    const session = await createUnpublishedSession(ctx, {
+      id: SessionId('approval-abort'),
+      meta: { cwd: '/workspace' },
+    })
+    session.append('turn/start', { turn: 1 })
+    const agent = { id: session.id, session, options: { provider: 'review', model: 'same-model' } } as unknown as Agent
+    const service = ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+    ctx.on('approval/request', request => new Promise<ApprovalOutcome>((resolve) => {
+      request.signal?.addEventListener('abort', () => { resolve('cancelled') }, { once: true })
+    }))
+    const controller = new AbortController()
+    const pending = ctx.approval.request({
+      agent,
+      toolName: 'probe',
+      callId: ToolCallId('call-abort'),
+      reason: 'Auto review denied tool "probe": irreversible delete of build/',
+      signal: controller.signal,
+    })
+    await until(() => service.describe('approval-abort', 'call-abort') !== undefined)
+    expect(service.describe('approval-abort', 'call-abort')).toMatchObject({
+      protocol: 1,
+      kind: 'review',
+      sessionId: 'approval-abort',
+      callId: 'call-abort',
+      reason: { reviewer: 'irreversible delete of build/' },
+    })
+    controller.abort(new Error('approval timed out'))
+    expect(await pending).toBe('cancelled')
+    await until(() => service.describe('approval-abort', 'call-abort') === undefined)
+    expect(service.delivery('approval-abort', 'call-abort')).toBeUndefined()
+  })
+
+  it('uses the mounted translator service for display translation', async () => {
+    const translatorCalls: Array<{ text: string; targetLanguage: string; sessionId?: string }> = []
+    const h = await harness({
+      config: { translationProvider: 'translator', forwardMode: 'never' },
+      onApproval: async ({ sessionId, callId }) => {
+        const translationRoute = h.routes.get('/api/auto-review-feedback/translation')
+        expect(translationRoute).toBeDefined()
+        const translation = await translationRoute!.fetch(new Request(
+          `http://localhost/api/auto-review-feedback/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
+        ))
+        expect(translation.status).toBe(200)
+        expect(await translation.json()).toMatchObject({
+          status: 'ok',
+          text: '译:irreversible delete of build/',
+          targetLanguage: 'zh-CN',
+        })
+        const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+        expect(await service.translation(sessionId, callId, 'zh-CN')).toMatchObject({
+          status: 'ok',
+          text: '译:irreversible delete of build/',
+          targetLanguage: 'zh-CN',
+        })
+        return 'rejected'
+      },
+    })
+    h.ctx.provide('translator', {
+      maxTextChars: 4000,
+      resolve(request: { text: string; targetLanguage: string; sessionId?: string }) {
+        translatorCalls.push(request)
+        return request
+      },
+      async translate(spec: { text: string }) {
+        return `译:${spec.text}`
+      },
+    })
+    await configOf(h.routes)
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+    expect(h.adapter.translationCalls).toBe(0)
+    expect(translatorCalls[0]).toEqual({
+      text: 'irreversible delete of build/',
+      targetLanguage: 'zh-CN',
+      sessionId: 'integration',
+    })
+  })
+
+  it('falls back to LLM translation when translator is requested but unavailable', async () => {
+    const h = await harness({
+      config: { translationProvider: 'translator', forwardMode: 'never' },
+      onApproval: async ({ sessionId, callId }) => {
+        const translationRoute = h.routes.get('/api/auto-review-feedback/translation')
+        expect(translationRoute).toBeDefined()
+        const translation = await translationRoute!.fetch(new Request(
+          `http://localhost/api/auto-review-feedback/translation?sessionId=${encodeURIComponent(sessionId)}&callId=${encodeURIComponent(callId)}&locale=zh-CN`,
+        ))
+        expect(translation.status).toBe(200)
+        expect(await translation.json()).toMatchObject({
+          status: 'ok',
+          text: '删除构建目录',
+          targetLanguage: 'zh-CN',
+        })
+        return 'rejected'
+      },
+    })
+    await configOf(h.routes)
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+    expect(h.adapter.translationCalls).toBe(1)
+  })
+
+  it('keeps rejecting and forwarding when command annotation fails', async () => {
+    const h = await harness({
+      command: 'rm -rf build/',
+      annotation: 'fail',
+      config: { translate: false, forwardMode: 'always' },
+      onApproval: async ({ sessionId, callId }) => {
+        const response = await annotationsOf(h.routes, sessionId, callId)
+        expect(response.status).toBe(200)
+        expect(await response.json()).toMatchObject({ status: 'failed', targetLanguage: 'zh-CN' })
+        const note = await postNote(h.routes, { sessionId, callId, note: '', forward: true })
+        expect(note.status).toBe(200)
+        return 'rejected'
+      },
+    })
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+    expect(h.adapter.annotationCalls).toBe(1)
+    expect(feedbackTexts(h.agent)).toEqual(['Reviewer reason (verbatim):\nirreversible delete of build/'])
+    expect(feedbackTexts(h.agent)[0]).not.toContain('Review annotations')
+  })
+
+  it('keeps the legacy synthetic user message behind delivery: followup', async () => {
+    const h = await harness({ config: { delivery: 'followup', forwardMode: 'always', translate: false } })
+    send(h.agent)
+    await until(() => userTexts(h.agent).some(text => text.includes('Reviewer reason (verbatim):')))
+    expect(feedbackTexts(h.agent)).toEqual([])
+    expect(userTexts(h.agent)).toContain(
+      'User rejected tool "probe".\n\nReviewer reason (verbatim):\nirreversible delete of build/',
+    )
+  })
+
+  it('publishes loading -> failed translation snapshots so notify can fall back to the verbatim reason', async () => {
+    let sawLoading = false
+    let sawFailure = false
+    const h = await harness({
+      translation: 'fail',
+      config: { forwardMode: 'never' },
+      onApproval: async ({ sessionId, callId }) => {
+        const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+        const events: ReviewServiceEvent[] = []
+        const off = service.subscribe(event => {
+          events.push(event)
+          if (event.type === 'updated' && event.snapshot.translation.status === 'loading') sawLoading = true
+          if (event.type === 'updated' && event.snapshot.translation.status === 'failed') sawFailure = true
+        })
+        const initial = service.describe(sessionId, callId)
+        expect(['loading', 'failed']).toContain(initial?.translation.status)
+        if (initial?.translation.status === 'loading') sawLoading = true
+        const result = await service.translation(sessionId, callId, 'zh-CN')
+        expect(result).toMatchObject({ status: 'failed', targetLanguage: 'zh-CN' })
+        expect(service.describe(sessionId, callId)?.reason.reviewer).toBe('irreversible delete of build/')
+        expect(events.some(event => event.type === 'updated'
+          && event.snapshot.translation.status === 'failed')).toBe(true)
+        off()
+        return 'rejected'
+      },
+    })
+    await configOf(h.routes)
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+    expect(sawLoading).toBe(true)
+    expect(sawFailure).toBe(true)
+  })
+
+  it('exposes ordinary approval snapshots for relay when non-review notes are enabled', async () => {
+    const h = await harness({
+      askReason: 'ordinary approval: please confirm',
+      config: { noteForNonReviewApprovals: true, forwardMode: 'never' },
+      onApproval: async ({ sessionId, callId }) => {
+        const service = h.ctx.get('autoReviewFeedback') as AutoReviewFeedbackService
+        const snapshot = service.describe(sessionId, callId)
+        expect(snapshot).toMatchObject({
+          protocol: 1,
+          kind: 'approval',
+          sessionId,
+          callId,
+          toolName: 'probe',
+          reason: { raw: 'ordinary approval: please confirm' },
+          translation: { status: 'skipped' },
+          annotations: { status: 'skipped' },
+        })
+        expect(snapshot?.reason.reviewer).toBeUndefined()
+        expect(await service.annotations(sessionId, callId, 'zh-CN')).toMatchObject({ status: 'skipped' })
+        expect(await service.translation(sessionId, callId, 'zh-CN')).toMatchObject({ status: 'skipped' })
+        expect(await service.submit({ sessionId, callId, note: 'ordinary note', forward: false }))
+          .toEqual({ ok: true })
+        return 'rejected'
+      },
+    })
+    send(h.agent)
+    await waitForIdle(h.ctx, h.agent)
+    expect(feedbackTexts(h.agent)).toEqual(['User note:\nordinary note'])
   })
 })

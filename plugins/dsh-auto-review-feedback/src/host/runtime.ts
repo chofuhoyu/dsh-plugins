@@ -200,7 +200,7 @@ export class AutoReviewFeedbackRuntime {
 
   /** Install listeners, routes, and disposal. */
   install(): void {
-    this.ctx.on('approval/request', this.onApproval, true)
+    this.ctx.on('approval/request', this.onApproval, { prepend: true })
     this.ctx.on('tools/post-execute', this.onPostExecute)
     this.ctx.on('session/event', this.onSessionEvent)
     this.ctx.inject(['connection'], (scope) => { this.installHttp(scope) })

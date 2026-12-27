@@ -1,6 +1,6 @@
 /**
  * M0 static-contract probe against the DSH source checkout at the pinned
- * 0.2.1-rc.2 commit. It pins the exact source facts the client half depends on,
+ * 0.4.0-rc.1 commit. It pins the exact source facts the client half depends on,
  * including two facts that are easy to miss:
  *   - the official approval chain entry owns `conversation.approval.detail`,
  *     and a child slot can only be declared once;
@@ -31,11 +31,8 @@ function match(path, pattern, label) {
 }
 
 match('packages/client/ui-approval/src/client/index.ts',
-  /priority:\s*1[\s\S]*?select:\s*\(\{ pendingInteraction \}/,
+  /priority:\s*1,\s*select:[\s\S]*?pendingInteraction instanceof PendingApproval \? pendingInteraction : null/,
   'official approval chain entry is priority 1 and selects pendingInteraction')
-match('packages/client/ui-approval/src/client/index.ts',
-  /pendingInteraction instanceof PendingApproval \? pendingInteraction : null/,
-  'official selector matches the PendingApproval instance')
 match('packages/client/ui-approval/src/client/index.ts',
   /'conversation\.approval\.detail': \{ kind: 'single', scope: 'session' \}/,
   'official entry declares conversation.approval.detail as its child')
@@ -48,13 +45,13 @@ match('packages/client/ui-approval/src/client/contract/slots.ts',
 match('packages/client/ui-approval/src/client/contract/slots.ts',
   /get answerable\(\): boolean[\s\S]*?answer\(outcome: ApprovalDecision\): Promise<void>/,
   'PendingApproval exposes answerable + answer(outcome)')
-match('packages/client/ui-slots/src/index.ts',
-  /next\.sort\(spec\.kind === 'list'[\s\S]*?\(a, b\) => \(a\.options\.priority \?\? 0\) - \(b\.options\.priority \?\? 0\)/,
+match('packages/client/ui-slots/src/client/index.ts',
+  /next\.sort\(spec\.kind === 'list' \|\| spec\.kind === 'hoc'[\s\S]*?\(a, b\) => \(a\.options\.priority \?\? 0\) - \(b\.options\.priority \?\? 0\)/,
   'chain entries sort by ascending priority, then registration order')
 match('packages/client/ui-renderer/src/client/scoped-slots.tsx',
   /for \(const entry of entries\)[\s\S]*?if \(matched !== null\) \{[\s\S]*?break/,
   'chain elects the first selector that returns non-null')
-match('packages/client/ui-slots/src/index.ts',
+match('packages/client/ui-slots/src/client/index.ts',
   /slot "\$\{childKey\}" is already declared/,
   'a child slot cannot be declared twice (our entry cannot claim approval.detail)')
 match('packages/client/ui-chat/src/client/chat/ApprovalCommand.tsx',
@@ -73,10 +70,10 @@ match('packages/client/connection/src/rpc.ts',
   /readonly path: string[\s\S]*?readonly methods: readonly ConnectionFetchMethod\[\][\s\S]*?readonly requestBody: ConnectionRequestBodyMode/,
   'connection fetch route carries path, methods, and buffered/streaming body mode')
 match('packages/core/agent-loop/src/agent.ts',
-  /inject\(input: UserMessage\): void \{\n\s*this\.send\(input, 'next-step', false\)\n\s*\}/,
+  /inject\(input: UserMessage\): void \{\s*this\.send\(input, 'next-step', false\)\s*\}/,
   'inject() targets next-step without waking the driver')
 match('packages/core/agent-loop/src/agent.ts',
-  /followup\(input: UserMessage\): void \{\n\s*this\.send\(input, 'next-turn', true\)\n\s*\}/,
+  /followup\(input: UserMessage\): void \{\s*this\.send\(input, 'next-turn', true\)\s*\}/,
   'followup() targets next-turn and wakes the driver')
 match('packages/core/agent-loop/src/inbox.ts',
   /claim\(target: InboxTarget, turn: number\): UserMessage\[\] \{[\s\S]*?this\.mutate\('next-step', 0, this\.nextStep\.length/,

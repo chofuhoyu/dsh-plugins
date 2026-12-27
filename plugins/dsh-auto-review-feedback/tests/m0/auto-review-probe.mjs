@@ -1,5 +1,5 @@
 /**
- * M0 probe: the real auto-review ask string on 0.2.1-rc.2.
+ * M0 probe: the real auto-review ask string on 0.4.0-rc.1.
  *
  * The request document assumed `Auto review rejected tool "<tool>"; its body
  * was not executed: <reason>` for the ASK path. The shipped ask path actually
@@ -12,15 +12,24 @@
  *   node tests/m0/auto-review-probe.mjs
  */
 import { Context } from '@deepseek-ai/cordis'
+import {
+  MemorySessionDataService,
+  createLiveSession,
+  provideWorkingDirectoryFixture,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import LlmRuntime, {
   LlmAdapter,
   ToolCallId,
   createMessage,
 } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime, { defineContentToolFixture } from '@deepseek-ai/dsh-tools'
+import { defineContentToolFixture, executeToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
+import AgentRegistry from '@deepseek-ai/dsh-agent'
 import ApprovalService from '@deepseek-ai/dsh-user-approval'
 import PermissionPresetService, { AUTO_PRESET } from '@deepseek-ai/dsh-permission-presets'
 import * as AutoReview from '@deepseek-ai/dsh-experimental-auto-review'
@@ -66,15 +75,14 @@ function check(name, condition, detail) {
 
 const ctx = new Context()
 await ctx.plugin(LlmRuntime)
+await ctx.plugin(MemorySessionDataService)
 await ctx.plugin(SessionStore)
 await ctx.plugin(SessionProjectionRegistry)
 await ctx.plugin(SystemPrompt, {})
 await ctx.plugin(ToolRuntime)
-ctx.provide('workingDirectory', {
-  defaultDirectory: '/workspace',
-  get: session => session.header.cwd ?? '/workspace',
-  ensure: agent => Promise.resolve(agent.session.header.cwd ?? '/workspace'),
-})
+await ctx.plugin(NativeToolRegistry)
+await ctx.plugin(AgentRegistry)
+provideWorkingDirectoryFixture(ctx, '/workspace')
 ctx.provide('shell', {
   sandboxMode: 'workspace-write',
   resolve() { throw new Error('not used') },
@@ -89,7 +97,7 @@ const adapter = new RecordingAdapter([
 ctx.llm.registerAdapter(['review'], adapter)
 await ctx.plugin(AutoReview)
 
-const session = ctx.sessions.create(SessionId('m0-auto-review'), { meta: { cwd: '/workspace' } })
+const session = await createLiveSession(ctx, { id: SessionId('m0-auto-review'), meta: { cwd: '/workspace' } })
 ctx.permissionPresets.set(session, AUTO_PRESET)
 const agent = { id: session.id, session, options: { provider: 'review', model: 'same-model' } }
 
@@ -133,10 +141,10 @@ ctx.on('approval/request', async (request, next) => {
   const outcome = await next()
   observed.outcome = outcome
   return outcome
-}, true)
+}, { prepend: true })
 ctx.on('approval/request', () => Promise.resolve('rejected'))
 
-const result = await ctx.tools.execute({
+const result = await executeToolFixture(ctx, {
   signal: new AbortController().signal,
   callId,
   name: 'probe',

@@ -164,6 +164,43 @@ describe('TranslationService', () => {
     expect(rtl.calls).toBe(0)
   })
 
+  it('falls back for a malformed translator and forwards session/target to resolve()', async () => {
+    const malformed = { maxTextChars: 10, resolve: () => ({}) }
+    const fallback = runtime(async function* () { yield* textChunks('llm translated') }, malformed)
+    const fallbackService = new TranslationService(fallback, resolveConfig({ translationProvider: 'translator' }))
+    expect(await fallbackService.translate({
+      text: 'hello',
+      targetLanguage: 'de-DE',
+      route,
+      sessionId: 's',
+    })).toEqual({ status: 'ok', text: 'llm translated' })
+    expect(fallback.calls).toBe(1)
+    expect(fallback.warnings.join('\n')).toMatch(/falling back to llm/)
+
+    const seen: unknown[] = []
+    const translator = {
+      maxTextChars: 4,
+      resolve: (request: unknown) => {
+        seen.push(request)
+        return request
+      },
+      translate: async (spec: unknown) => `t:${(spec as { text: string }).text}`,
+    }
+    const mounted = runtime(async function* () { yield* textChunks('llm should not run') }, translator)
+    const mountedService = new TranslationService(mounted, resolveConfig({ translationProvider: 'translator' }))
+    expect(await mountedService.translate({
+      text: 'abcdef',
+      targetLanguage: 'fr',
+      route,
+      sessionId: 'session-x',
+    })).toEqual({ status: 'ok', text: 't:abcd\nt:ef' })
+    expect(mounted.calls).toBe(0)
+    expect(seen).toEqual([
+      { text: 'abcd', targetLanguage: 'fr', sessionId: 'session-x' },
+      { text: 'ef', targetLanguage: 'fr', sessionId: 'session-x' },
+    ])
+  })
+
   it('clear aborts active translations and clears the cache', async () => {
     const rtl = runtime(async function* (options) {
       await new Promise<void>((_resolve, reject) => {
