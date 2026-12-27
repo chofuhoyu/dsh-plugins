@@ -517,6 +517,19 @@
       },
       "versions": [
         {
+          "version": "0.1.2",
+          "publishTimestamp": 1798395976,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "221df2b22dee84805d562db62a066db149dd9abd",
+            "path": "plugins/dsh-worktree-row-icon"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
+        {
           "version": "0.1.1",
           "publishTimestamp": 1798387102,
           "source": {
