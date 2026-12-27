@@ -43,9 +43,7 @@ export async function seedPreviewHistory(ctx, api) {
     api.log('basic history skipped: the default workspace already has history or is unavailable')
     return 0
   }
-  // DSH 0.4 moved a workspace's directory onto its default environment.
-  const mainDirectory = workspace.path
-    ?? workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
+  const workspaceDirectory = workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
 
   const now = Date.now()
   // attachSession prepends, so write oldest first to leave newest first.
@@ -59,7 +57,7 @@ export async function seedPreviewHistory(ctx, api) {
       id: sample.id,
       createdAt,
       isSeeded: false,
-      cwd: mainDirectory,
+      cwd: workspaceDirectory,
       delegationDepth: 0,
       agentPreset: 'standard',
     }, { seed: buildPreviewEvents(sample, createdAt) })
@@ -80,6 +78,6 @@ export async function seedPreviewHistory(ctx, api) {
     seeded += 1
   }
 
-  api.log(`seeded ${seeded} sample session(s) in ${mainDirectory}`)
+  api.log(`seeded ${seeded} sample session(s) in ${workspaceDirectory}`)
   return seeded
 }

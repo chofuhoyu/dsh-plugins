@@ -151,4 +151,22 @@ describe('client apply', () => {
     expect(registrations).toHaveLength(0)
     await ctx.fiber.dispose()
   })
+
+  it('disposes its chain entry when the card crashes so the official priority-1 entry takes over', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(config)))
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { ctx, registrations, errors } = fakeContext()
+    apply(ctx)
+    await settle()
+    expect(registrations.some(entry => entry.options['name'] === 'conversation.composer')).toBe(true)
+    const listener = errors[0]!
+    listener('conversation.composer', { locale: 'other' }, new Error('ignored'))
+    expect(registrations.some(entry => entry.options['name'] === 'conversation.composer')).toBe(true)
+    listener('conversation.composer', { locale: NS }, new Error('card crashed'))
+    expect(registrations.some(entry => entry.options['name'] === 'conversation.composer')).toBe(false)
+    expect(registrations.some(entry => entry.options['name'] === 'shell.overlay')).toBe(true)
+    expect(consoleError).toHaveBeenCalled()
+    consoleError.mockRestore()
+    await ctx.fiber.dispose()
+  })
 })

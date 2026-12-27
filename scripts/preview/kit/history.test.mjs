@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { PREVIEW_SESSIONS, buildPreviewEvents } from './history.js'
+import { seedPreviewHistory } from './seed.js'
 
 test('basic preview history contains distinct, non-empty sample conversations', () => {
   assert.ok(PREVIEW_SESSIONS.length >= 3)
@@ -56,4 +57,58 @@ test('sample events form contiguous, completed turns with rendered messages and 
     )
     assert.equal(first.filter(event => event.type === 'turn/end').length, sample.turns.length)
   }
+})
+
+test('preview history resolves the workspace directory through its default environment', async () => {
+  const createdCwd = []
+  const attached = []
+  const logs = []
+  const workspace = {
+    defaultEnvironmentId: 'environment-main',
+    async attachSession(id) { attached.push(id) },
+  }
+  const services = {
+    sessions: {
+      prepare(data, options) {
+        assert.equal(options.mode, 'create')
+        return { id: data.id }
+      },
+    },
+    sessionData: {
+      async create(header) {
+        createdCwd.push(header.cwd)
+        return {
+          id: header.id,
+          async flush() {},
+          async close() {},
+        }
+      },
+    },
+    workspaceRegistry: {
+      get(id) { return id === 'workspace-main' ? workspace : undefined },
+      environments: {
+        mainDirectory(id) {
+          assert.equal(id, 'environment-main')
+          return 'D:\\preview-runtime\\default-workspace'
+        },
+      },
+    },
+    workspaceController: {
+      async initializeDefault() { return { workspace: { workspaceId: 'workspace-main' } } },
+    },
+    sessionProjectionCache: { async write() {} },
+  }
+  const api = {
+    async waitFor(name) { return services[name] },
+    log(message) { logs.push(message) },
+  }
+
+  const count = await seedPreviewHistory({}, api)
+
+  assert.equal(workspace.path, undefined)
+  assert.equal(count, PREVIEW_SESSIONS.length)
+  assert.equal(createdCwd.length, PREVIEW_SESSIONS.length)
+  assert.ok(createdCwd.every(cwd => cwd === 'D:\\preview-runtime\\default-workspace'))
+  assert.deepEqual(new Set(attached), new Set(PREVIEW_SESSIONS.map(sample => sample.id)))
+  assert.match(logs.at(-1), /D:\\preview-runtime\\default-workspace/)
 })

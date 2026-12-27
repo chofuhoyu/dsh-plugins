@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-shift",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "type": "module",
   "description": "Schedule-driven model switching for DeepSeek Harness: custom rules, DeepSeek official API peak/off-peak rules, availability-probed model selectors, and a context-window guard.",
   "license": "MIT",
@@ -15,7 +15,7 @@
     "url": "https://github.com/chofuhoyu/dsh-plugins/issues"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.4",
+    "dsh": "^0.4.0-rc.1",
     "node": ">=24"
   },
   "exports": {
@@ -34,7 +34,7 @@
     "icon.svg"
   ],
   "scripts": {
-    "test": "node --test"
+    "test": "node --test \"test/*.test.mjs\""
   },
   "dsh": {
     "bundle": {

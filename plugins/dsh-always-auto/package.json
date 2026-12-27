@@ -1,6 +1,6 @@
 {
   "name": "dsh-always-auto",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Use Auto review as the default permission and skip its experimental-enable confirmation dialog.",
   "type": "module",
   "main": "index.js",
@@ -42,14 +42,14 @@
     }
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "^3.19.0"
+    "@deepseek-ai/schemastery": "^3.21.0"
   },
   "scripts": {
     "check": "node scripts/verify.mjs"
   },
   "engines": {
     "node": "^22.19.0 || >=24.0.0",
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": "^0.4.0-rc.1"
   },
   "license": "MIT",
   "author": "chofu",

@@ -1364,7 +1364,6 @@ async function navigate(target, { replace = false } = {}) {
 }
 
 function updateNav(view) {
-  document.body.classList.toggle('sessions-view', view === 'sessions');
   $all('.nav-link').forEach((link) => {
     const active = link.dataset.view === view;
     link.classList.toggle('active', active);

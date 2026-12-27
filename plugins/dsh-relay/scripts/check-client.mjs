@@ -147,6 +147,17 @@ if (!source.includes("https://dsh.ryohai.fun")) problems.push('relay client: def
 const ids = registered.map(entry => entry.options.id).sort()
 if (ids.join(',') !== 'relay,relay,relay') throw new Error(`unexpected relay registrations: ${ids.join(', ')}`)
 if (registered.length !== 3) throw new Error(`expected settings, icon and session panel registrations, got ${registered.length}`)
+const slotNames = registered.map(entry => entry.options.name).sort()
+if (slotNames.join(',') !== 'conversation.session.panel.section,settings.section,settings.section.icon') {
+  throw new Error(`unexpected relay slots: ${slotNames.join(', ')}`)
+}
+// LiveShare owns the session-header utilities and chat user-before seats;
+// relay must keep its own settings and session-panel entries so both bundles
+// can be enabled in the same profile.
+for (const reserved of ['conversation.session.header.utilities', 'conversation.chat.user.before']) {
+  if (source.includes(`name: '${reserved}'`)) problems.push(`relay client registers a slot reserved for LiveShare: ${reserved}`)
+}
+if (source.includes("id: 'liveshare-share'")) problems.push('relay client registers the LiveShare share action id')
 
 if (problems.length > 0) {
   console.error(`client check failed:\n${problems.join('\n')}`)

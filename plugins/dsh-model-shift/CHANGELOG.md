@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 — 2026-12-27
+
+### Changed
+
+- 适配 DeepSeek Harness `0.4.0-rc.1`：`engines.dsh` 改为 `^0.4.0-rc.1`，并更新 README 与插件详情中的模型目录默认示例：`volcengine` 需先配置自定义路由，内置 DeepSeek 路由提供 `deepseek-flash` 与 `deepseek-v4-pro`。
+- 补全真实 DSH 0.4 CLI 的隔离集成测试、文档与状态诊断版本号；`model_shift_status`、`model_shift_apply`、Agent 创建/恢复切换与模型目录行为均在目标版本验证。
+
+### Fixed
+
+- 通过 `ctx.inject(['tools'])` 注册模型排班工具，避免 DSH 0.4 在 `tools` 服务挂载前激活插件时两个工具永久缺失。
+
 ## 0.2.5 — 2026-12-25
 
 ### Added

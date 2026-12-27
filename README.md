@@ -117,6 +117,14 @@ plugins/<name>/preview/scenarios/<id>/
 npm run preview -- dsh-notify --scenario approval-notify
 ```
 
+需要在一个隔离 DSH 中联合验收多个插件时，用 `--with <plugin>` 重复追加同 worktree 的插件；
+runner 会把它们一起安装并构建到同一个隔离 profile，控制页仍复用同一套场景库：
+
+```sh
+npm run preview -- dsh-auto-review-feedback --scenario migration-0-4-unified \
+  --with dsh-always-auto --with dsh-model-shift --with dsh-notify --with dsh-relay
+```
+
 命令会打印控制页 URL，例如
 `http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页是单列布局：上方是当前预览、
 打开 DSH、重启与关闭操作，下方是当前分支的场景库；不带 `--scenario` 时只启动控制页。场景只有
@@ -195,21 +203,34 @@ npm run preview -- --scenario pending-review
 用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z`
 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
-功能分支不修改版本号。版本号和独立 release commit 由交付脚本根据当前本地 `main` 的版本生成，
-所以并行 ship 不会给同一个版本号各写一次。脚本在任务 worktree 中断言任务分支包含当前
-`main`（保留 `git merge main` 产生的 merge 提交，不 rebase），在已经通过检查的任务分支顶端
-生成只改动发布文件的提交，然后把 `main` 快进到它并从主检出推送。
+功能分支不修改版本号。版本号和独立于功能提交的 release commit 由交付脚本根据当前本地
+`main` 的版本生成，所以并行 ship 不会给同一个版本号各写一次；一个 release commit 可以同时
+发布多个插件。脚本在任务 worktree 中断言任务分支包含当前 `main`（保留 `git merge main`
+产生的 merge 提交，不 rebase），在已经通过检查的任务分支顶端生成只改动发布文件的提交，
+然后把 `main` 快进到它并从主检出推送。
 
 1. 在任务 worktree 里把当前 `main` 合进任务分支，并在任务 worktree 完成本任务的检查。
-2. 调用交付脚本；有 `CHANGELOG.md` 的插件用 `--note`（可重复）或 `--notes-file` 提供变更说明：
+2. 调用交付脚本。发布单个插件时，有 `CHANGELOG.md` 的插件用 `--note`（可重复）或
+   `--notes-file` 提供变更说明：
 
    ```sh
    node scripts/release-plugin.mjs <插件目录名> --note "Add ..."
    ```
 
-   脚本把该插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md` 更新到新版本，
-   生成主题为 `[release] Bump <name> to <version>` 的提交，然后快进并推送 `main`。默认只升 `z`；
-   只有用户明确要求时才传 `--part minor` 或 `--part major`。
+   一次发布多个插件时，把所有插件目录放在同一次调用中，生成一个共同的 release commit：
+
+   ```sh
+   node scripts/release-plugin.mjs dsh-always-auto dsh-model-shift \
+     --part minor --notes-dir <说明目录>
+   ```
+
+   多插件模式要求 `<说明目录>/<插件目录名>.md` 对每个所列插件都存在且内容非空，不能用
+   `--note` 或 `--notes-file`；`--part` 应用于本次全部插件，`--message` 可作为可选的正文
+   开头。脚本一次更新所有所列插件的 `package.json`、存在时的 `package-lock.json` 和
+   `CHANGELOG.md`：单插件提交主题保持 `[release] Bump <name> to <version>`；多插件提交主题
+   为 `[release] Bump <count> plugins`，正文列出每个插件的旧/新版本和各自说明，CHANGELOG 中
+   各自插入对应条目。随后只做一次快进并推送 `main`。默认只升 `z`；只有用户明确要求时才传
+   `--part minor` 或 `--part major`。
 3. 脚本成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit，再运行
    `./scripts/check-repo.sh` 和
    `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`。
@@ -224,8 +245,9 @@ npm run preview -- --scenario pending-review
 之后再生成索引。`index.json` 的 `source.commit` 通常指向这次的版本提交，而不是紧接着的索引
 提交；不要手工修改它。
 
-同一个会话里发布多个插件时，每个插件分别调用一次脚本；每次成功后先把任务分支快进到
-`main`，再发布下一个插件，最后统一生成一次索引，把 `index.json` 提交并推送。
+同一个会话里发布多个插件时，把它们放进一次脚本调用，生成一个包含这些插件版本变更的 release
+commit，再统一生成一次索引，把 `index.json` 提交并推送。不要对已随先前 release commit 进入
+`main`、但尚未取号的插件再次单独调用脚本；它们相对 `main` 已无改动，脚本会拒绝重复取号。
 
 脚本的回归测试在根目录运行 `npm run test:release`。
 
@@ -293,6 +315,7 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 |---|---|
 | `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件与服务包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
+| `scripts/release-plugin.mjs` | 在任务 worktree 中为一个或多个插件取号，生成共同的独立 release commit 并快进、推送 `main`。 |
 | `scripts/release-service.mjs` | 在 server 仓库锁内校验候选源提交、生成服务 pin 的 `[release]` 提交并同步 GitHub/Gitee。 |
 | `scripts/config/merge-config.sh` | 合并 `dsh-cost-meter` 的用户设置和本地 token，输出完整配置。 |
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-notify",
-  "version": "0.1.5",
+  "version": "0.2.0",
   "description": "Notification hub for DeepSeek Harness: compose one semantic notification, route it per event and channel, and inspect how each channel's message was assembled. Includes the Bark (iPhone) and local (macOS/Windows) channel components.",
   "keywords": [
     "dsh",
@@ -61,7 +61,8 @@
     }
   },
   "engines": {
-    "node": "^22.19.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": "^0.4.0-rc.1"
   },
   "repository": {
     "type": "git",

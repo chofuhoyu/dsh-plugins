@@ -6,6 +6,12 @@
  * the Auto choice in its own live config field and pins Auto at the exact point
  * where the permission service fills a genuinely fresh session, before its own
  * configured default is written.
+ *
+ * This intentionally extends private implementation details of the shipped
+ * service (`pinInitialPermission`, `permissionState`, `autoAdmit`, and `set`),
+ * not a stable public API. They were re-checked against DSH 0.4.0-rc.1; a
+ * renamed pin point degrades to an explicit warning, and other failures fall
+ * back to the original pin.
  */
 import z from '@deepseek-ai/schemastery'
 

@@ -1,0 +1,74 @@
+{
+  "id": "migration-0-4-unified",
+  "title": "DSH 0.4 统一迁移验收：五插件共存",
+  "description": "用根预览的 --with 能力把 dsh-always-auto、dsh-auto-review-feedback、dsh-model-shift、dsh-notify、dsh-relay 五个真实迁移插件安装进同一个隔离 DSH 0.4.0-rc.1 profile。场景启用真实 Auto review 集成、预置 always-auto 的会话偏好分组的默认权限为 Auto，并创建一条真实的待审批 Auto review；通知路由与中继连接在此场景中保持关闭，不发送真实通知、不连接远程服务、不调用模型。",
+  "expect": "浏览器自动打开一个待审批会话并显示 dsh-auto-review-feedback 的紧凑审查卡片与「全屏检查」；「设置 → 通用设置 → 会话偏好」只出现 always-auto 注册的一行「权限」，默认值为「自动审查」；设置页还能看到 dsh-model-shift 的模型排班设置、dsh-notify 的通知设置（本次路由关闭，不产生真实通知）以及 dsh-relay 的连接/链接设置（未启用、未配对）；五个插件均无 incompatible-version 或加载错误。",
+  "steps": [
+    "在仓库根目录运行：npm run preview -- dsh-auto-review-feedback --scenario migration-0-4-unified --no-build --with dsh-always-auto --with dsh-model-shift --with dsh-notify --with dsh-relay",
+    "打开控制页「打开 DSH」；如停在首页，点击左侧「未命名（待审批）」会话，确认紧凑审查卡片出现并可点击「全屏检查」查看批注栏",
+    "进入「设置 → 通用设置」，确认「会话偏好」分组里有且只有一行「权限」，当前值为「自动审查」，并且输入框权限选择器与 /permission 弹窗支持 Auto 免确认、Full access 仍需确认",
+    "在设置页依次打开通知设置（本次 local/bark 路由均关闭，不会发送真实通知）、模型排班设置（默认关闭）和中继设置（默认未启用/未配对），确认迁移后的入口与文案可正常渲染",
+    "在控制页确认顶部列出了五个参与本次统一预览的插件及其版本；检查 DSH 页面无插件加载错误或 React 19 客户端错误"
+  ],
+  "patch": [
+    {
+      "insert": [
+        {
+          "id": "auto-review",
+          "name": "@deepseek-ai/dsh-experimental-auto-review"
+        }
+      ]
+    },
+    {
+      "id": "always-auto",
+      "config": {
+        "defaultPreset": "auto"
+      }
+    },
+    {
+      "id": "auto-review-feedback",
+      "config": {
+        "translate": false,
+        "translationProvider": "off",
+        "annotate": true,
+        "maxAnnotations": 3,
+        "forwardMode": "never"
+      }
+    },
+    {
+      "id": "notify",
+      "config": {
+        "routes": {
+          "local": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          },
+          "bark": {
+            "approval": false,
+            "review": false,
+            "escalation": false,
+            "question": false,
+            "idle": false,
+            "error": false
+          }
+        }
+      }
+    },
+    {
+      "id": "relay",
+      "config": {
+        "relayEnabled": false
+      }
+    },
+    {
+      "id": "model-shift",
+      "config": {
+        "enabled": false
+      }
+    }
+  ]
+}

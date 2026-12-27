@@ -81,13 +81,24 @@ export default async function apply(preview) {
   // by the shared runner instead of DSH's real Documents default workspace.
   const workspaceRegistry = await preview.waitFor('workspaceRegistry', 20_000)
   const workingDirectory = await preview.waitFor('workingDirectory', 20_000)
-  const workspace = workspaceRegistry.list().find(item => item.path === workingDirectory.defaultDirectory)
-    ?? await workspaceRegistry.create(workingDirectory.defaultDirectory, 'Preview workspace')
-  const agentLoop = await preview.waitFor('agentLoop', 20_000)
-  const selection = defaultModel.currentSelection()
-  const agent = await agentLoop.create('session-preview-review-font-size', selection, {
-    cwd: workingDirectory.defaultDirectory,
+  const directoryOf = item => workspaceRegistry.environments.mainDirectory(item.defaultEnvironmentId)
+  const workspace = workspaceRegistry.list().find(item => {
+    try {
+      return directoryOf(item) === workingDirectory.defaultDirectory
+    } catch {
+      return false
+    }
   })
+    ?? await workspaceRegistry.create(workingDirectory.defaultDirectory, 'Preview workspace')
+  const agents = await preview.waitFor('agents', 20_000)
+  const selection = defaultModel.currentSelection()
+  const handle = await agents.create({
+    sessionId: 'session-preview-review-font-size',
+    meta: { cwd: workingDirectory.defaultDirectory },
+    agentOptions: selection,
+  })
+  preview.cleanup(() => handle.dispose())
+  const agent = handle.agent
   await workspace.attachSession(agent.id)
   preview.log(`scenario Session created: ${String(agent.id)}`)
   // Give the workspace/session snapshots a beat to publish the blank member

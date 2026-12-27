@@ -1,5 +1,5 @@
 /**
- * M0 executable probe (published 0.2.1-rc.2 packages).
+ * M0 executable probe (published 0.4.0-rc.1 packages).
  *
  * Validates the assumptions the host half depends on:
  *   1. a prepended `approval/request` listener can observe the full request
@@ -14,19 +14,22 @@
  * Run from the repository root:
  *   node tests/m0/probe.mjs
  *
- * The repo-local `node_modules` symlink points at the npx cache that holds the
- * published @deepseek-ai/dsh 0.2.1-rc.2 dependency tree.
+ * Run after installing the package's devDependencies.
  */
 import { Context } from '@deepseek-ai/cordis'
+import { MemorySessionDataService, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
 import LlmRuntime, {
   LlmAdapter,
   ToolCallId,
   createUserMessage,
 } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime, { defineContentToolFixture } from '@deepseek-ai/dsh-tools'
+import { defineContentToolFixture } from '@deepseek-ai/dsh-tool-testkit'
+import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import ToolRuntime from '@deepseek-ai/dsh-tools'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import ApprovalService from '@deepseek-ai/dsh-user-approval'
@@ -71,13 +74,16 @@ async function harness(script) {
   const adapter = new ScriptedAdapter(script)
   const ctx = new Context()
   await ctx.plugin(LlmRuntime, {})
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjectionRegistry)
   await ctx.plugin(SystemPrompt, {})
   await ctx.plugin(ToolRuntime)
+  await ctx.plugin(NativeToolRegistry)
   await ctx.plugin(AgentRegistry)
   await ctx.plugin(ApprovalService, {})
-  await ctx.plugin(AgentLoop, { agents: [] })
+  await ctx.plugin(AgentLoop, {})
+  provideWorkingDirectoryFixture(ctx, process.cwd())
   ctx.llm.registerAdapter(['mock'], adapter)
   return { ctx, adapter }
 }
@@ -147,7 +153,7 @@ async function rejectedScenario() {
       pendingDeliveries.set(String(request.callId), 'feedback probe: user rejected and explained')
     }
     return outcome
-  }, true)
+  }, { prepend: true })
   // The interactive answerer stands in for the official remote approval path.
   ctx.on('approval/request', () => Promise.resolve('rejected'))
   // Deliver only after the matching tool/result is committed. The session/event
@@ -174,7 +180,12 @@ async function rejectedScenario() {
     })
   })
 
-  agent = await ctx.agentLoop.create(SessionId('m0-rejected'), { provider: 'mock', model: 'mock' })
+  const handle = await ctx.agents.create({
+    sessionId: SessionId('m0-rejected'),
+    meta: { cwd: process.cwd() },
+    agentOptions: { provider: 'mock', model: 'mock' },
+  })
+  agent = handle.agent
   agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
   await waitForIdle(ctx, agent)
 
@@ -224,6 +235,7 @@ async function rejectedScenario() {
   check('rejected tool result is still the denial text', toolResult?.type === 'tool/result'
     && JSON.stringify(toolResult.data.message).includes('the user rejected tool'))
 
+  await handle.dispose()
   await ctx.fiber.dispose()
 }
 
@@ -254,10 +266,15 @@ async function allowedScenario() {
       }))
     }
     return outcome
-  }, true)
+  }, { prepend: true })
   ctx.on('approval/request', () => Promise.resolve('allowed-once'))
 
-  agent = await ctx.agentLoop.create(SessionId('m0-allowed'), { provider: 'mock', model: 'mock' })
+  const handle = await ctx.agents.create({
+    sessionId: SessionId('m0-allowed'),
+    meta: { cwd: process.cwd() },
+    agentOptions: { provider: 'mock', model: 'mock' },
+  })
+  agent = handle.agent
   agent.followup(createUserMessage({ content: [{ type: 'text', text: 'go' }], source: { kind: 'user' } }))
   await waitForIdle(ctx, agent)
 
@@ -269,18 +286,25 @@ async function allowedScenario() {
   const result = events.find(event => event.type === 'tool/result')
   check('allowed tool body ran', result?.type === 'tool/result'
     && JSON.stringify(result.data.message).includes('body ran'))
+  await handle.dispose()
   await ctx.fiber.dispose()
 }
 
 async function idleScenario() {
   const { ctx } = await harness([textResponse('unused')])
-  const agent = await ctx.agentLoop.create(SessionId('m0-idle'), { provider: 'mock', model: 'mock' })
+  const handle = await ctx.agents.create({
+    sessionId: SessionId('m0-idle'),
+    meta: { cwd: process.cwd() },
+    agentOptions: { provider: 'mock', model: 'mock' },
+  })
+  const agent = handle.agent
   agent.inject(createUserMessage({ content: [{ type: 'text', text: 'idle notice' }], source: { kind: 'user' } }))
   const events = agent.session.snapshotEvents()
   check('idle inject() stages but opens no turn', agent.status === 'idle'
     && events.every(event => event.type !== 'turn/start')
     && events.some(event => event.type === 'agent/inbox/spliced'
       && event.data.target === 'next-step'), events.map(event => event.type))
+  await handle.dispose()
   await ctx.fiber.dispose()
 }
 

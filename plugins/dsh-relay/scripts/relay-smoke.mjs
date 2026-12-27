@@ -5,6 +5,7 @@
  */
 
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { resolveConfig } from '../host/config.js'
 import { ViewBuilder, normalizeBlocks, streamingFromBaseline, displayReasoningText } from '../host/relay-view.js'
 import { RelayBridge } from '../host/relay.js'
@@ -16,6 +17,62 @@ const deferred = () => {
   const promise = new Promise((res, rej) => { resolve = res; reject = rej })
   return { promise, resolve, reject }
 }
+
+const waitUntil = async (predicate, label, timeoutMs = 2000) => {
+  const started = Date.now()
+  while (!predicate()) {
+    if (Date.now() - started > timeoutMs) throw new Error(`timed out waiting for ${label}`)
+    await new Promise(resolve => setTimeout(resolve, 5))
+  }
+}
+
+const asyncQueue = () => {
+  const items = []
+  let wake
+  let closed = false
+  const notify = () => {
+    if (wake) {
+      const resolve = wake
+      wake = undefined
+      resolve()
+    }
+  }
+  return {
+    push(item) {
+      if (closed) return
+      items.push(item)
+      notify()
+    },
+    close() {
+      closed = true
+      notify()
+    },
+    async *stream(signal) {
+      const onAbort = () => {
+        closed = true
+        notify()
+      }
+      signal?.addEventListener('abort', onAbort, { once: true })
+      try {
+        while (true) {
+          if (signal?.aborted) return
+          if (items.length > 0) {
+            yield items.shift()
+            continue
+          }
+          if (closed) return
+          await new Promise((resolve) => { wake = resolve })
+        }
+      } finally {
+        signal?.removeEventListener('abort', onAbort)
+      }
+    },
+  }
+}
+
+const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+assert.equal(manifest.engines.dsh, '^0.4.0-rc.1')
+assert.equal(typeof manifest.engines.node, 'string')
 
 // Visible view normalization: user/assistant text, tools, and errors are kept;
 // System prompts never become relay messages; reasoning travels as its own
@@ -146,9 +203,16 @@ const catalogSummaries = [
   { sessionId: 'catalog-side', updatedAt: 240, origin: 'side', running: false, blank: false },
   { sessionId: 'catalog-other', updatedAt: 100, running: false, blank: false, projections: { kind: 'cached', asOfSeq: 4, values: { title: '其他会话' } } },
 ]
+const workspaceDirectories = new Map([
+  ['env-main', '/work/main'],
+  ['env-empty', '/work/empty'],
+])
+const workspaceDirectoryCalls = []
+// Workspace storage v3: records name a default environment, never a direct
+// `path`; the registry's environments store resolves the main directory.
 const catalogWorkspaces = [
-  { id: 'ws-main', title: '主工作区', path: '/work/main', sessionIds: ['catalog-blank', 'catalog-active', 'catalog-archived', 'catalog-subagent', 'catalog-side'] },
-  { id: 'ws-empty', title: '空工作区', path: '/work/empty', sessionIds: [] },
+  { id: 'ws-main', title: '主工作区', defaultEnvironmentId: 'env-main', sessionIds: ['catalog-blank', 'catalog-active', 'catalog-archived', 'catalog-subagent', 'catalog-side'] },
+  { id: 'ws-empty', title: '空工作区', defaultEnvironmentId: 'env-empty', sessionIds: [] },
 ]
 const controllerStub = {
   async prompt(request) { controllerCalls.push({ kind: 'prompt', request }) ; return { accepted: true } },
@@ -185,6 +249,13 @@ const permissionPresetsStub = {
         { value: 'auto', name: 'auto', description: 'Auto review' },
         { value: 'custom', name: 'custom' },
       ],
+      // DSH 0.4 advertises configured defaults separately from the live
+      // options; auto is selectable now but must never become the default.
+      defaultOptions: [
+        { value: 'read-only', name: 'read-only' },
+        { value: 'workspace-write', name: 'workspace-write' },
+        { value: 'danger-full-access', name: 'danger-full-access' },
+      ],
       defaultPreset: 'workspace-write',
     }
   },
@@ -198,6 +269,10 @@ const modelControllerStub = {
     return {
       default: { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' },
       routableProviders: ['deepseek-account'],
+      // DSH 0.4 adds auxiliary task information to the catalog; the relay
+      // only reads and re-normalizes the original groups/failures shape.
+      auxiliarySlots: ['title', 'timeline'],
+      auxiliaryAutomatic: { title: { provider: 'deepseek-account', model: 'deepseek-chat' } },
       groups: [{
         id: 'deepseek-account',
         name: 'DeepSeek Account',
@@ -230,7 +305,16 @@ const workspaceRegistryStub = {
   list: () => catalogWorkspaces,
   get: id => catalogWorkspaces.find(item => item.id === id),
   archivedSessionIds: ['catalog-archived'],
+  environments: {
+    mainDirectory(id) {
+      workspaceDirectoryCalls.push(id)
+      const directory = workspaceDirectories.get(id)
+      if (directory === undefined) throw new Error(`unknown environment: ${id}`)
+      return directory
+    },
+  },
 }
+let activeWorkspaceRegistry = workspaceRegistryStub
 const ctx = {
   logger: { info() {}, warn() {} },
   get(name) {
@@ -242,7 +326,7 @@ const ctx = {
       }
     }
     if (name === 'sessionController') return controllerStub
-    if (name === 'workspaceRegistry') return workspaceRegistryStub
+    if (name === 'workspaceRegistry') return activeWorkspaceRegistry
     if (name === 'permissionPresets') return permissionPresetsStub
     if (name === 'modelController') return modelControllerStub
     if (name === 'llm') return llmStub
@@ -253,6 +337,72 @@ const ctx = {
 const { config } = resolveConfig({}, { strict: true })
 assert.equal(config.relayUrl, 'https://dsh.ryohai.fun')
 const relay = new RelayBridge(ctx, config)
+
+// Host listeners use the Cordis 4.3 EventOptions form. This waterfall mirrors
+// prepend (unshift) versus ordinary (push) ordering: the local DSH answerer is
+// registered first, yet the prepended relay must expose the pending request
+// before that ordinary local listener can claim it.
+{
+  const listeners = new Map()
+  const registrations = []
+  const localObservations = []
+  const addListener = (name, handler) => {
+    const list = listeners.get(name) ?? []
+    list.push(handler)
+    listeners.set(name, list)
+  }
+  addListener('approval/request', () => {
+    localObservations.push(['approval', orderRelay.hasPending('order-session')])
+    return Promise.resolve('rejected')
+  })
+  addListener('user-questions/request', () => {
+    localObservations.push(['question', orderRelay.hasPending('order-session')])
+    return Promise.resolve({ answers: [] })
+  })
+  const dispatch = (name, request) => {
+    const list = (listeners.get(name) ?? []).slice()
+    let index = 0
+    const next = () => {
+      const handler = list[index++]
+      if (handler === undefined) {
+        return Promise.resolve(name === 'approval/request' ? 'unavailable' : { answers: [] })
+      }
+      return handler(request, next)
+    }
+    return next()
+  }
+  const orderCtx = {
+    logger: { info() {}, warn() {} },
+    get() { return undefined },
+    inject() {},
+    on(name, handler, options = {}) {
+      registrations.push({ name, options })
+      const list = listeners.get(name) ?? []
+      if (options.prepend === true) list.unshift(handler)
+      else list.push(handler)
+      listeners.set(name, list)
+      return () => {
+        const index = list.indexOf(handler)
+        if (index >= 0) list.splice(index, 1)
+      }
+    },
+  }
+  const orderRelay = new RelayBridge(orderCtx, config)
+  await orderRelay.install()
+  assert.deepEqual(registrations, [
+    { name: 'approval/request', options: { prepend: true } },
+    { name: 'user-questions/request', options: { prepend: true } },
+  ])
+  assert.equal(await dispatch('approval/request', {
+    agent: { session: { id: 'order-session' } }, callId: 'order-approval', toolName: 'bash', reason: 'x',
+  }), 'rejected')
+  assert.equal((await dispatch('user-questions/request', {
+    agent: { session: { id: 'order-session' } }, questions: [{ id: 'q', question: '?' }], wait: { callId: 'order-question' },
+  })).answers.length, 0)
+  assert.deepEqual(localObservations, [['approval', true], ['question', true]])
+  assert.equal(orderRelay.hasPending('order-session'), false)
+  orderRelay.dispose()
+}
 
 // The relay can read the workspace/session catalog and create a blank session through DSH.
 const catalog = await relay.handleServerRequest('catalog.list', {})
@@ -265,6 +415,9 @@ assert.deepEqual(catalog.otherSessions.map(item => item.sessionId), ['catalog-ot
 assert.equal(catalog.otherSessions[0].title, '其他会话')
 assert.ok(!JSON.stringify(catalog).includes('catalog-archived'))
 assert.ok(!JSON.stringify(catalog).includes('catalog-subagent'))
+assert.ok(catalogWorkspaces.every(workspace => !Object.hasOwn(workspace, 'path')))
+assert.deepEqual(catalog.workspaces.map(item => item.path), ['/work/main', '/work/empty'])
+assert.deepEqual(workspaceDirectoryCalls, ['env-main', 'env-empty'])
 assert.deepEqual(catalog.createOptions.permission, {
   options: [
     { value: 'read-only', name: 'read-only' },
@@ -292,6 +445,52 @@ assert.deepEqual(catalog.createOptions.models, {
   }],
   failures: [{ id: 'broken-provider', name: 'Broken', message: 'credential missing' }],
 })
+
+// Workspace directory compatibility: the target v3 environment lookup wins
+// even when a legacy `path` lingers; only a registry that lacks the v3
+// capability may fall back to `workspace.path`.
+{
+  const v3Workspace = {
+    id: 'ws-v3', title: 'V3 工作区', defaultEnvironmentId: 'env-v3', path: '/legacy/decoy', sessionIds: [],
+  }
+  activeWorkspaceRegistry = {
+    ...workspaceRegistryStub,
+    list: () => [v3Workspace],
+    environments: { mainDirectory: (id) => id === 'env-v3' ? '/work/v3' : '/wrong' },
+  }
+  const v3Catalog = await relay.handleServerRequest('catalog.list', {})
+  assert.deepEqual(v3Catalog.workspaces.map(item => item.path), ['/work/v3'])
+
+  activeWorkspaceRegistry = {
+    ...workspaceRegistryStub,
+    list: () => [{
+      id: 'ws-v3-broken', title: 'V3 损坏环境', defaultEnvironmentId: 'env-missing', path: '/legacy/decoy', sessionIds: [],
+    }],
+    environments: {
+      mainDirectory() { throw new Error('environment not found') },
+    },
+  }
+  const brokenCatalog = await relay.handleServerRequest('catalog.list', {})
+  assert.deepEqual(brokenCatalog.workspaces.map(item => item.path), [''])
+
+  activeWorkspaceRegistry = {
+    list: () => [{ id: 'ws-old', title: '旧工作区', path: '/work/legacy', sessionIds: [] }],
+    get: () => undefined,
+    archivedSessionIds: [],
+  }
+  const legacyCatalog = await relay.handleServerRequest('catalog.list', {})
+  assert.deepEqual(legacyCatalog.workspaces.map(item => item.path), ['/work/legacy'])
+
+  activeWorkspaceRegistry = {
+    ...workspaceRegistryStub,
+    list: () => [{ id: 'ws-old-shape', title: '旧形状', path: '/work/legacy-shape', sessionIds: [] }],
+    environments: {},
+  }
+  const environmentsWithoutMainDirectory = await relay.handleServerRequest('catalog.list', {})
+  assert.deepEqual(environmentsWithoutMainDirectory.workspaces.map(item => item.path), ['/work/legacy-shape'])
+  activeWorkspaceRegistry = workspaceRegistryStub
+}
+
 const createdCatalogSession = await relay.handleServerRequest('session.create', { workspaceId: 'ws-empty' })
 assert.deepEqual(createdCatalogSession, { sessionId: 'catalog-created', title: '', agentPreset: 'default' })
 let createCall = controllerCalls.findLast(call => call.kind === 'create')
@@ -433,6 +632,7 @@ assert.throws(() => relay.submitAnswer('s1', 'missing', { outcome: 'allowed-once
 relay.submitAnswer('s1', approval.id, { outcome: 'allowed-once' })
 assert.equal(await approval.promise, 'allowed-once')
 assert.equal(relay.hasPending('s1'), false)
+assert.throws(() => relay.submitAnswer('s1', approval.id, { outcome: 'rejected' }), /已经处理|过期|不存在/)
 
 // Message delivery passes the selected mode through, and queued-item steering
 // uses DSH's own updateQueue action.
@@ -455,6 +655,10 @@ assert.throws(() => relay.submitAnswer('s1', question.id, { answers: [{ id: 'q1'
 assert.throws(() => relay.submitAnswer('s1', question.id, { answers: [{ id: 'q1', selected: ['不存在'] }, { id: 'q2', selected: [] }] }), /不存在/)
 relay.submitAnswer('s1', question.id, { answers: [{ id: 'q1', selected: [] }, { id: 'q2', selected: ['一'], custom: ' 补充 ' }] })
 assert.deepEqual(await question.promise, { answers: [{ id: 'q1', selected: [] }, { id: 'q2', selected: ['一'], custom: '补充' }] })
+assert.throws(
+  () => relay.submitAnswer('s1', question.id, { answers: [{ id: 'q1', selected: [] }, { id: 'q2', selected: [] }] }),
+  /已经处理|过期|不存在/,
+)
 
 // A withdrawn DSH request disappears instead of leaving a stale blocking card.
 const aborted = new AbortController()
@@ -473,7 +677,12 @@ bridgeStub.beginApproval = (_sessionId, request) => {
   bridgeStub.pending.set(id, d)
   return { id, promise: d.promise }
 }
-bridgeStub.beginQuestion = () => { const d = deferred(); return { id: 'q-remote', promise: d.promise } }
+bridgeStub.beginQuestion = (_sessionId, request) => {
+  const d = deferred()
+  const id = `q-${request.wait?.callId ?? 'remote'}`
+  bridgeStub.pending.set(id, d)
+  return { id, promise: d.promise }
+}
 bridgeStub.withdrawPending = (_sessionId, id) => { bridgeStub.withdrawn.push(id); bridgeStub.pending.delete(id) }
 const raceRelay = new RelayBridge(ctx, config)
 raceRelay.beginApproval = bridgeStub.beginApproval
@@ -483,16 +692,23 @@ const localApproval = deferred()
 const observedApproval = raceRelay.onApproval({ agent: { session: { id: 'race' } }, callId: 'a1', toolName: 'bash', reason: 'x' }, () => localApproval.promise)
 bridgeStub.pending.get('a-a1').resolve('rejected')
 assert.equal(await observedApproval, 'rejected')
-assert.ok(bridgeStub.withdrawn.includes('a-a1'))
+assert.equal(bridgeStub.withdrawn.filter(id => id === 'a-a1').length, 1)
+assert.equal(bridgeStub.pending.has('a-a1'), false)
 localApproval.resolve('allowed-once')
+assert.equal(await localApproval.promise, 'allowed-once')
+assert.equal(bridgeStub.withdrawn.filter(id => id === 'a-a1').length, 1)
 
 const localQuestion = deferred()
 const observedQuestion = raceRelay.onQuestion({ agent: { session: { id: 'race' } }, questions: [{ id: 'q', question: '?' }], wait: { callId: 'q-call' } }, () => localQuestion.promise)
 localQuestion.resolve({ answers: [{ id: 'q', selected: ['local'] }] })
 assert.deepEqual(await observedQuestion, { answers: [{ id: 'q', selected: ['local'] }] })
+assert.equal(bridgeStub.withdrawn.filter(id => id === 'q-q-call').length, 1)
+assert.equal(bridgeStub.pending.has('q-q-call'), false)
 
 // A remote answer withdraws the downstream (DSH Web) answerer through a
-// private signal, without aborting the tool/turn's original signal.
+// private signal, without aborting the tool/turn's original signal. In DSH
+// 0.4 the gateway projects the request signal it observes, so aborting the
+// isolated signal cancels just the local pending card.
 const originalApproval = new AbortController()
 const downstreamApproval = deferred()
 let downstreamApprovalSignal
@@ -500,16 +716,20 @@ let downstreamAborted = false
 const signalRequest = { agent: { session: { id: 'race' } }, callId: 'remote-signal', toolName: 'bash', reason: 'x', signal: originalApproval.signal }
 const observedRemoteSignal = raceRelay.onApproval(signalRequest, () => {
   downstreamApprovalSignal = signalRequest.signal
-  downstreamApprovalSignal.addEventListener('abort', () => { downstreamAborted = true }, { once: true })
+  downstreamApprovalSignal.addEventListener('abort', () => {
+    downstreamAborted = true
+    downstreamApproval.reject(new Error('local approval card dismissed'))
+  }, { once: true })
   return downstreamApproval.promise
 })
 assert.notEqual(downstreamApprovalSignal, originalApproval.signal)
 bridgeStub.pending.get('a-remote-signal').resolve('allowed-once')
 assert.equal(await observedRemoteSignal, 'allowed-once')
 assert.equal(downstreamAborted, true)
+assert.equal(downstreamApprovalSignal.aborted, true)
 assert.equal(originalApproval.signal.aborted, false)
 assert.equal(signalRequest.signal, originalApproval.signal)
-downstreamApproval.reject(new Error('withdrawn locally for test cleanup'))
+assert.equal(bridgeStub.withdrawn.filter(id => id === 'a-remote-signal').length, 1)
 
 // When the local answer wins, the browser-side remote request is withdrawn
 // too and the original signal is restored untouched.
@@ -530,6 +750,45 @@ assert.deepEqual(await observedLocalSignal, { answers: [{ id: 'q', selected: ['l
 assert.equal(localQuestionSignal.aborted, true)
 assert.equal(originalQuestion.signal.aborted, false)
 assert.equal(localSignalRequest.signal, originalQuestion.signal)
+assert.equal(bridgeStub.withdrawn.filter(id => id === 'q-local-signal').length, 1)
+assert.equal(bridgeStub.pending.has('q-local-signal'), false)
+
+// A non-writable request takes the safe branch: relay must not throw, the
+// remote answer still settles the waterfall, the original signal stays
+// authoritative, and the local card remains answerable/closable.
+{
+  const verifyNonWritable = async (callId, makeRequest) => {
+    const original = new AbortController()
+    const local = deferred()
+    let localSignal
+    const request = makeRequest(original.signal)
+    const observed = raceRelay.onApproval(request, () => {
+      localSignal = request.signal
+      return local.promise
+    })
+    assert.equal(localSignal, original.signal)
+    assert.equal(request.signal, original.signal)
+    assert.equal(bridgeStub.pending.has(`a-${callId}`), true)
+    bridgeStub.pending.get(`a-${callId}`).resolve('allowed-once')
+    assert.equal(await observed, 'allowed-once')
+    assert.equal(original.signal.aborted, false)
+    assert.equal(request.signal, original.signal)
+    assert.equal(localSignal.aborted, false)
+    assert.equal(bridgeStub.withdrawn.filter(id => id === `a-${callId}`).length, 1)
+    local.resolve('rejected')
+    assert.equal(await local.promise, 'rejected')
+  }
+  await verifyNonWritable('frozen-request', signal => Object.freeze({
+    agent: { session: { id: 'race' } }, callId: 'frozen-request', toolName: 'bash', reason: 'x', signal,
+  }))
+  await verifyNonWritable('readonly-request', (signal) => {
+    const request = {
+      agent: { session: { id: 'race' } }, callId: 'readonly-request', toolName: 'bash', reason: 'x',
+    }
+    Object.defineProperty(request, 'signal', { get: () => signal, enumerable: true, configurable: false })
+    return request
+  })
+}
 
 // Original cancellation still reaches the downstream answerer.
 const cancellation = new AbortController()
@@ -540,6 +799,12 @@ const observedCancellation = raceRelay.onApproval(cancellationRequest, () => new
 cancellation.abort(new Error('turn stopped'))
 await assert.rejects(observedCancellation, /downstream withdrawn/)
 assert.equal(cancellationRequest.signal, cancellation.signal)
+assert.equal(bridgeStub.withdrawn.filter(id => id === 'a-cancel-signal').length, 1)
+assert.equal(bridgeStub.pending.has('a-cancel-signal'), false)
+assert.throws(
+  () => raceRelay.submitAnswer('race', 'a-cancel-signal', { outcome: 'allowed-once' }),
+  /已经处理|过期|不存在/,
+)
 
 // Link selection keeps a cached stable URL while offline, and test links point
 // at the relay status page only when relay pairing is enabled.
@@ -622,11 +887,171 @@ assert.equal(parsed.config.relaySlot, 'ABC123')
   timeoutRelay.dispose()
 }
 
+// Follow, live projections and history use the DSH 0.4 wire frames: the
+// opening snapshot carries the history window, sequenced projections and the
+// assistant-stream baseline; projection changes arrive with their seq; the new
+// environment/change event is ignored; history stays a passive paged read.
+{
+  const followCalls = []
+  const stateCalls = []
+  const eventsCalls = []
+  const projectionCalls = []
+  const observeCalls = []
+  const followQueue = asyncQueue()
+  const projectionQueue = asyncQueue()
+  const historyRecords = [
+    { type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } },
+    { type: 'event', event: { type: 'user/message', seq: 2, time: 2, data: { role: 'user', source: { kind: 'user', rpcId: 'rpc-hist' }, content: [{ type: 'text', text: '历史问题' }] } } },
+    { type: 'event', event: { type: 'assistant/message', seq: 3, time: 3, data: { turn: 1, step: 0, message: { role: 'assistant', content: [{ type: 'reasoning', text: '旧思考' }, { type: 'text', text: '历史回答' }] } } } },
+    { type: 'event', event: { type: 'environment/change', seq: 4, time: 4, data: { id: 'env-main' } } },
+    { type: 'event', event: { type: 'tool/call', seq: 5, time: 5, data: { turn: 1, step: 0, callId: 'hist-call', name: 'bash', arguments: '{"command":"pwd"}' } } },
+    { type: 'event', event: { type: 'tool/result', seq: 6, time: 6, data: { turn: 1, step: 0, message: { role: 'tool', toolCallId: 'hist-call', content: [{ type: 'text', text: '/work/main' }] } } } },
+    { type: 'event', event: { type: 'turn/end', seq: 7, time: 7, data: { turn: 1, reason: { kind: 'completed' } } } },
+  ]
+  const controller = {
+    async *follow(request, signal) {
+      followCalls.push(request)
+      yield {
+        type: 'snapshot',
+        header: { version: 2, id: 's-projection', createdAt: 1, cwd: '/work/main', isSeeded: false },
+        cursor: 4,
+        records: historyRecords.slice(0, 4),
+        hasMore: true,
+        projections: {
+          asOfSeq: 4,
+          values: {
+            title: '投影标题',
+            permissions: { currentValue: 'workspace-write' },
+            todos: [{ content: '投影待办', status: 'in_progress' }],
+            inbox: {
+              'next-turn': [{ id: 'proj-queued', role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '投影排队' }] }],
+              'next-step': [],
+            },
+          },
+        },
+        assistantStream: {
+          revision: 3,
+          activeAttempt: {
+            attemptId: 'attempt-baseline', startedAfterSeq: 2, turn: 1, step: 0, nextIndex: 1,
+            stream: [
+              { chunk: { type: 'reasoning-delta', text: '基线思考' } },
+              { chunk: { type: 'text-delta', text: '基线文本' } },
+            ],
+          },
+        },
+      }
+      yield* followQueue.stream(signal)
+    },
+    async state(request) {
+      stateCalls.push(request)
+      return { cursor: 4, active: true, running: true, queue: null, pendingInput: [] }
+    },
+    async events(request) {
+      eventsCalls.push(request)
+      return { cursor: 4, records: historyRecords, hasMore: true }
+    },
+    observeProjections(request, signal) {
+      observeCalls.push(request)
+      return (async function* () {
+        yield { type: 'ready' }
+        yield* projectionQueue.stream(signal)
+      })()
+    },
+    async projections(request) {
+      projectionCalls.push(request)
+      return {
+        kind: 'sequenced',
+        asOfSeq: 4,
+        values: {
+          permissions: { currentValue: 'read-only' },
+          sessionStats: { turns: 1, steps: 1 },
+        },
+      }
+    },
+  }
+  const projectionRelay = new RelayBridge({
+    logger: { info() {}, warn() {} },
+    get(name) { return name === 'sessionController' ? controller : undefined },
+  }, config)
+  const attached = await projectionRelay.handleServerRequest('session.attach', { sessionId: 's-projection' })
+  assert.deepEqual(followCalls, [{
+    address: { kind: 'session', sessionId: 's-projection' }, activate: true, assistantStream: true, maxMessages: 200,
+  }])
+  assert.deepEqual(stateCalls, [{ sessionId: 's-projection' }])
+  assert.equal(attached.view.title, '投影标题')
+  assert.equal(attached.view.running, true)
+  assert.equal(attached.view.hasMore, true)
+  assert.equal(attached.view.oldestSeq, 1)
+  assert.equal(attached.view.streamingText, '基线文本')
+  assert.equal(attached.view.streamingReasoningText, '基线思考')
+  assert.deepEqual(attached.view.todos, [{ content: '投影待办', status: 'in_progress' }])
+  assert.deepEqual(attached.view.queue.map(item => [item.id, item.placement]), [['proj-queued', 'queued']])
+  assert.deepEqual(attached.view.messages.map(item => item.role), ['user', 'assistant'])
+  const session = projectionRelay.sessions.get('s-projection')
+  assert.ok(session)
+  await waitUntil(() => projectionCalls.length === 1, 'projection baseline read')
+  await waitUntil(() => session.view().permission.current === 'read-only', 'sequenced permission baseline')
+  assert.deepEqual(observeCalls, [{ sessionId: 's-projection' }])
+  assert.deepEqual(projectionCalls, [{ sessionId: 's-projection' }])
+  assert.equal(session.view().stats.session.turns, 1)
+
+  // Live assistant-stream frames and durable events share the same follow
+  // stream; an assistant/message commits the streamed text and clears it.
+  followQueue.push({ type: 'assistant-stream', frame: { type: 'start', attemptId: 'attempt-live', revision: 4, startedAfterSeq: 4, turn: 1, step: 1 } })
+  followQueue.push({ type: 'assistant-stream', frame: { type: 'chunk', attemptId: 'attempt-live', revision: 4, index: 0, time: 8, chunk: { type: 'text-delta', text: '流式增量' } } })
+  await waitUntil(() => session.streamingText === '流式增量', 'streaming chunk')
+  assert.equal(session.view().running, true)
+  followQueue.push({ type: 'event', event: { type: 'environment/change', seq: 8, time: 8, data: { id: 'env-other' } } })
+  followQueue.push({ type: 'event', event: { type: 'user/message', seq: 9, time: 9, data: { role: 'user', source: { kind: 'user' }, content: [{ type: 'text', text: '实时问题' }] } } })
+  followQueue.push({ type: 'event', event: { type: 'assistant/message', seq: 10, time: 10, data: { turn: 1, step: 1, message: { role: 'assistant', content: [{ type: 'text', text: '流式增量' }] } } } })
+  await waitUntil(() => session.view().messages.some(item => item.blocks?.[0]?.text === '实时问题'), 'live user message')
+  await waitUntil(
+    () => session.streamingText === '' && session.view().messages.some(item => item.blocks?.[0]?.text === '流式增量'),
+    'committed assistant message',
+  )
+  assert.equal(session.view().messages.filter(item => item.role === 'user').length, 2)
+  assert.equal(session.view().messages.some(item => item.seq === 10 && item.blocks?.[0]?.text === '流式增量'), true)
+
+  // Projection changes apply by seq: fresh permissions/stats update the view,
+  // while a duplicate seq is ignored.
+  projectionQueue.push({
+    type: 'projection',
+    seq: 5,
+    changes: [
+      { key: 'permissions', val: { currentValue: 'auto' } },
+      { key: 'sessionStats', val: { turns: 2, steps: 3 } },
+    ],
+  })
+  await waitUntil(
+    () => session.view().permission.current === 'auto' && session.view().stats.session.turns === 2,
+    'live projection change',
+  )
+  assert.equal(session.view().stats.session.steps, 3)
+  projectionQueue.push({ type: 'projection', seq: 5, changes: [{ key: 'permissions', val: { currentValue: 'read-only' } }] })
+  await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(session.view().permission.current, 'auto')
+
+  const history = await projectionRelay.handleServerRequest('session.history', {
+    sessionId: 's-projection', beforeSeq: 7, limit: 20,
+  })
+  assert.deepEqual(eventsCalls, [{
+    address: { kind: 'session', sessionId: 's-projection' }, maxMessages: 20, beforeSeq: 7,
+  }])
+  assert.equal(history.hasMore, true)
+  assert.equal(history.oldestSeq, 2)
+  assert.deepEqual(history.messages.map(item => item.role), ['user', 'assistant', 'tool'])
+  assert.equal(history.messages[0].blocks[0].text, '历史问题')
+  assert.equal(history.messages[1].blocks[0].type, 'reasoning')
+  assert.equal(history.messages[2].result, '/work/main')
+  projectionRelay.dispose()
+}
+
 // A live session exposes its permission catalog and current preset so the
 // remote page can switch modes without re-creating the session.
 {
   const attached = await relay.handleServerRequest('session.attach', { sessionId: 's-permission' })
   assert.equal(attached.view.permission.current, 'workspace-write')
+  assert.equal(attached.view.permission.defaultPreset, 'workspace-write')
   assert.deepEqual(attached.view.permission.options.map(option => option.value), [
     'read-only', 'workspace-write', 'danger-full-access', 'auto',
   ])

@@ -130,4 +130,20 @@ describe('annotation service', () => {
       .resolves.toEqual({ status: 'failed', reason: 'no-route' })
     expect(rt.calls).toBe(0)
   })
+
+  it('times out without blocking and aborts active requests on clear()', async () => {
+    const hanging = runtime(async function* (options) {
+      await new Promise<void>((_resolve, reject) => {
+        options.signal?.addEventListener('abort', () => { reject(new Error('aborted')) }, { once: true })
+      })
+    })
+    const timed = new AnnotationService(hanging, resolveConfig({ translate: false, annotationTimeoutMs: 100 }))
+    await expect(timed.annotate({ command, reason: 'problem', targetLanguage: 'en', route, sessionId: 'session-1' }))
+      .resolves.toEqual({ status: 'failed', reason: 'timeout' })
+
+    const active = new AnnotationService(hanging, resolveConfig({ translate: false, annotationTimeoutMs: 5000 }))
+    const pending = active.annotate({ command, reason: 'problem', targetLanguage: 'en', route, sessionId: 'session-1' })
+    active.clear()
+    await expect(pending).resolves.toEqual({ status: 'failed', reason: 'aborted' })
+  })
 })

@@ -4,7 +4,7 @@
 
 ## 安装
 
-要求 DSH `0.2.1-rc.2` 或兼容的 `0.2.x`，并启用 Auto review 与 Web UI。
+要求 DSH `0.4.0-rc.1` 或兼容的 `0.4.x`，并启用 Auto review 与 Web UI。插件通过 `engines.dsh` 声明该范围，并在运行时按 DSH 0.4 的客户端模块元信息与样式生命周期加载。
 
 在 DeepSeek Harness 的「插件」页打开 **Discover**（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到本插件后安装。
 
@@ -150,7 +150,7 @@ Reviewer reason (translated to <targetLanguage>):
 | `delivery` | `'tool-result' \| 'auto' \| 'inject' \| 'followup'` | `'tool-result'` | `tool-result` 把转交块追加到被拒工具结果（不产生用户消息）；`auto` 是兼容别名；`inject` / `followup` 是旧的合成用户消息模式。 |
 | `forwardOnDirectDeny` | boolean | `false` | 直接拒绝（无 ask，如 high 风险 / `never` 策略）也把 reviewer 理由转交；这条路径没有卡片，只转原文。 |
 
-默认识别规则（匹配 `0.2.1-rc.2` 的真实 ask 文案）：
+默认识别规则（匹配 `0.4.0-rc.1` 的真实 ask 文案）：
 
 ```text
 ^Auto review denied tool "(?<tool>[^"]+)"(?:: (?<reason>[\s\S]+))?$
@@ -219,14 +219,14 @@ Reviewer reason (translated to <targetLanguage>):
 - **不承诺让 reviewer 输出中文。** reviewer prompt 在 auto-review 包里；本插件只翻译展示和转交。
 - **批注是独立的第二次模型调用，不是 reviewer 的原生输出。** 它只能定位 reviewer 已经写出的理由，可能漏掉该指出的片段或找不到可唯一定位的 `quote`；这类候选会被丢弃，不会猜测位置或改写原文。0.6.0 不修改 DSH 上游。
 - **只分析 shell `command`。** 其他工具不做特殊分析，继续使用旧卡片。语法着色是显示用的轻量词法分析，不是完整 shell 解析器；heredoc 正文和续行符都会按原始行保留，但不会执行或校验命令语义。
-- **`conversation.approval.detail` 子槽不能复用。** 该槽由官方 `ui-approval` entry 声明，第二个 chain entry 再声明会抛错。本插件不声明它，而是用 `useChat` 标准 prop 自己渲染关联命令；`0.2.1-rc.2` 的官方详情本来也只渲染命令，没有 diff。
+- **`conversation.approval.detail` 子槽不能复用。** 该槽由官方 `ui-approval` entry 声明，第二个 chain entry 再声明会抛错。本插件不声明它，而是用 `useChat` 标准 prop 自己渲染关联命令；`0.4.0-rc.1` 的官方详情本来也只渲染命令，没有 diff。
 - **转交失败提示有 6 秒窗口。** 卡片关闭后客户端会短轮询 `api/auto-review-feedback/delivery`；超过窗口的失败只写 Host 日志。审批结果不受影响。
 - **转交块在工具结果内部。** 展开被拒工具行才能看到，不是独立对话气泡。这是刻意设计：附言的优先级低于用户回合，也不应占据主对话。
 - **翻译来不及就只转原文。** 翻译在卡片出现时并行开始；用户拒绝时若译文尚未就绪，转交块只含原文块，不阻塞拒绝、不添加半截译文。
 - **批注来不及就只转已就绪内容。** 批注调用在打开全屏检查时开始；用户没打开全屏就立即拒绝时，转交块只含审查意见，不阻塞拒绝、不等待迟到的批注。打开全屏后马上拒绝时，转交块可能只含已经就绪的批注。
 - **没有 `callId` 的审批不接管卡片**，因为附言和翻译端点都以 `callId` 寻址；Host-only 的 `forwardMode: always` 仍可把原文匹配到同 session/tool 的下一个被拒结果。
 - **旧模式需显式开启。** `delivery: 'inject'` / `'followup'` 仍会创建合成用户消息，因此仍会出现旧的主对话气泡。
-- **prepend 是“在已有监听器之前”**；如果未来有插件再 prepend 并短路审批链，本插件可能观察不到。目标组合中 ui-approval / ACP 都是普通监听器。
+- **prepend 是“在已有监听器之前”**；Cordis 4.3 要求显式写成 `{ prepend: true }`，本插件在安装时以此注册审批观察者。如果未来有插件在本插件之后再次 prepend 并短路审批链，本插件可能观察不到；此时原审批结果不受影响，官方卡片继续生效。
 
 AC-1 … AC-14 的点击验收清单见 [doc/manual-e2e.md](doc/manual-e2e.md)。
 
@@ -237,9 +237,9 @@ npm install
 npm run check   # typecheck + unit/integration tests + build + client bundle verify
 ```
 
-- `npm run build`：Host 用 `tsc` 输出 `lib/`，Client 用 esbuild 输出 DSH module-loader 闭包工厂 `lib/client.js`。
+- `npm run build`：Host 用 `tsc` 输出 `lib/`，Client 用 tsdown + lightningcss 输出 DSH 0.4 module-loader 闭包工厂 `lib/client.js`；卡片样式不再由 JavaScript 手工插入，而是通过模块 `meta().stylesheets`（键为包内路径 `src/client/styles.css`）交给 DSH renderer 安装、替换与卸载，React 保持为模块表 external。
 - `npm run test`：单元 + 集成测试。
-- `npm run verify:client`：在 Node 里按 DSH 模块加载器的方式执行 `lib/client.js`，验证 wrapper、factory、inject 列表和 priority-0 选择器。
+- `npm run verify:client`：在 Node 里按 DSH 模块加载器的方式执行 `lib/client.js`，验证 wrapper、factory、inject 列表、priority-0 选择器、React external、延迟样式元信息，以及卸载/HMR 替换后的样式清理。
 - `tests/m0/`：M0 侦察探针（真实 auto-review reason、prepend/await next、step 边界、客户端坑位）。
 
 真实组合验证（本机已跑过）：

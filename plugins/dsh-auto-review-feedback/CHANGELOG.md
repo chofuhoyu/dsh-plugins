@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0 — 2026-12-27
+
+- Migrated to DSH `0.4.0-rc.1`: DSH packages, `@deepseek-ai/cordis` 4.3.0, `@deepseek-ai/schemastery` 3.21.x, and React 19 runtime/types; raised `engines.dsh` and peer ranges to `^0.4.0-rc.1`.
+- Registered the `approval/request` observer with the explicit `{ prepend: true }` Cordis 4.3 option so it stays ahead of existing approval answerers; added real waterfall-order and higher-priority-listener degradation coverage.
+- Rebuilt the client half with tsdown + lightningcss as a DSH 0.4 module artifact carrying lazy `meta().stylesheets` metadata (package-relative `src/client/styles.css`) instead of manually inserting a `<style>` element, leaving React external and the renderer in charge of install, HMR replacement, and unload cleanup.
+- Migrated tests, M0 probes, and the `review-font-size` preview scenario to `@deepseek-ai/dsh-session-store`, `ctx.agents.create({ sessionId, agentOptions })` with `handle.agent`/`handle.dispose()`, workspace environments, and the 0.4 tool testkit; added coverage for approval abort, translator mount/fallback, annotation timeout/failure, followup delivery, and notify/relay service snapshots.
+
+## Unreleased
+
+- Migrated to DSH `0.4.0-rc.1`: DSH packages, `@deepseek-ai/cordis` 4.3.0, `@deepseek-ai/schemastery` 3.21.x, and React 19 runtime/types; raised `engines.dsh` and peer ranges to `^0.4.0-rc.1`.
+- Registered the `approval/request` observer with the explicit `{ prepend: true }` Cordis 4.3 option so it stays ahead of existing approval answerers; added real waterfall-order and higher-priority-listener degradation coverage.
+- Rebuilt the client half with tsdown + lightningcss as a DSH 0.4 module artifact carrying lazy `meta().stylesheets` metadata (package-relative `src/client/styles.css`) instead of manually inserting a `<style>` element, leaving React external and the renderer in charge of install, HMR replacement, and unload cleanup.
+- Migrated tests, M0 probes, and the `review-font-size` preview scenario to `@deepseek-ai/dsh-session-store`, `ctx.agents.create({ sessionId, agentOptions })` with `handle.agent`/`handle.dispose()`, workspace environments, and the 0.4 tool testkit; added coverage for approval abort, translator mount/fallback, annotation timeout/failure, followup delivery, and notify/relay service snapshots.
+
 ## 0.6.8 — 2026-12-27
 
 - Kept the compact Auto review card fully visible at scaled or short viewports by allowing it to use most of the conversation viewport.

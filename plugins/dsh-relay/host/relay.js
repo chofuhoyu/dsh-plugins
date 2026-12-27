@@ -664,8 +664,8 @@ export class RelayBridge {
   }
 
   async install() {
-    this.disposers.push(this.ctx.on('approval/request', this.onApproval, true))
-    this.disposers.push(this.ctx.on('user-questions/request', this.onQuestion, true))
+    this.disposers.push(this.ctx.on('approval/request', this.onApproval, { prepend: true }))
+    this.disposers.push(this.ctx.on('user-questions/request', this.onQuestion, { prepend: true }))
     this.subscribeReviewService()
     await this.loadIdentity()
     if (this.config.relayEnabled && this.configuredInstanceId) this.connect()
@@ -1568,6 +1568,25 @@ export class RelayBridge {
     }
   }
 
+  /**
+   * Resolve the directory shown for one workspace. DSH 0.4 stores directories
+   * on the workspace's default environment; only an older registry without
+   * `environments.mainDirectory` may still expose the removed `workspace.path`.
+   */
+  workspaceDirectory(registry, workspace) {
+    const environments = registry?.environments
+    if (typeof environments?.mainDirectory === 'function') {
+      try {
+        const directory = environments.mainDirectory(workspace.defaultEnvironmentId)
+        return typeof directory === 'string' ? directory : ''
+      } catch (error) {
+        this.ctx.logger.warn(`relay: could not read the main directory of workspace ${String(workspace?.id ?? '')}: ${error instanceof Error ? error.message : String(error)}`)
+        return ''
+      }
+    }
+    return typeof workspace?.path === 'string' ? workspace.path : ''
+  }
+
   async catalog() {
     const controller = this.ctx.get('sessionController')
     const registry = this.ctx.get('workspaceRegistry')
@@ -1596,7 +1615,7 @@ export class RelayBridge {
       workspaces.push({
         id: String(workspace.id),
         title: String(workspace.title ?? ''),
-        path: String(workspace.path ?? ''),
+        path: this.workspaceDirectory(registry, workspace),
         sessions,
       })
     }
