@@ -26,9 +26,10 @@ dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#m
 
 ## 开发与验证
 
-在插件目录运行：
+在插件目录安装依赖并运行测试：
 
 ```sh
+npm install
 npm test
 ```
 
