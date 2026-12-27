@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Arbeitsbaum-Symbol in der Zeile",
+    "description": "Zeigt ein Git-Branch-Symbol nach der Zeitangabe einer Sitzung, während die Sitzung in ihrem eigenen Arbeitsbaum arbeitet. Erfordert den Arbeitsbaumdienst des Forge-Pakets, der die sessionWorktree-Projektion bereitstellt."
+  }
+}

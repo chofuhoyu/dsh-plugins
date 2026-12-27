@@ -39,6 +39,7 @@ dsh-plugins/
 │   ├── dsh-keep-awake/         macOS 合盖防休眠开关
 │   ├── dsh-notify/             通知中心（含 Bark 与本地通知渠道组件）
 │   ├── dsh-relay/              DSH 中继连接插件
+│   ├── dsh-worktree-row-icon/  会话行工作树图标
 │   └── dsh-model-shift/
 ├── services/
 │   └── dsh-relay-server/       独立部署的中继服务

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Worktree row icon",
+    "description": "Shows a git-branch icon after a Session's time label while the Session works in its own worktree. Requires the Forge bundle's worktree service, which provides the sessionWorktree projection."
+  }
+}

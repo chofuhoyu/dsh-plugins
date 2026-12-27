@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Icono de árbol de trabajo en la fila",
+    "description": "Muestra un icono de rama de git después de la hora de la sesión mientras la sesión trabaja en su propio árbol de trabajo. Requiere el servicio de árboles de trabajo del paquete Forge, que aporta la proyección sessionWorktree."
+  }
+}
