@@ -1056,6 +1056,82 @@ body[data-ds-dark-theme] .arf-review-surface {
   color: var(--arf-text);
   outline: none;
 }
+.arf-review-surface .arf-command-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 1.55em;
+  margin: 0 1px;
+  padding: 0 6px;
+  border: 1px solid var(--arf-code-border);
+  border-radius: 6px;
+  background: var(--arf-break-bg);
+  color: var(--arf-text);
+  font: inherit;
+  font-size: 1em;
+  line-height: 1;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.arf-review-surface .arf-command-chip:hover,
+.arf-review-surface .arf-command-chip:focus-visible {
+  border-color: var(--arf-accent);
+  background: color-mix(in srgb, var(--arf-break-bg) 40%, var(--arf-accent) 22%);
+  color: var(--arf-text);
+  outline: none;
+}
+.arf-review-surface .arf-command-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 10px 8px;
+}
+.arf-review-surface .arf-command-cards--nested { margin: 6px 10px 0; }
+.arf-review-surface .arf-command-card {
+  overflow: hidden;
+  border: 1px solid var(--arf-code-border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--arf-code-bg) 82%, var(--arf-btn-bg) 18%);
+}
+.arf-review-surface .arf-command-card:focus-visible { outline: 2px solid var(--arf-accent); outline-offset: 2px; }
+.arf-review-surface .arf-command-card-head {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--arf-line);
+}
+.arf-review-surface .arf-command-card--collapsed .arf-command-card-head { border-bottom: 0; }
+.arf-review-surface .arf-command-card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  background: none;
+  color: var(--arf-text-2);
+  font: inherit;
+  font-family: var(--arf-sans);
+  font-size: var(--arf-font-size-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+.arf-review-surface .arf-command-card-toggle:hover,
+.arf-review-surface .arf-command-card-toggle:focus-visible {
+  background: var(--arf-btn-bg);
+  color: var(--arf-text);
+  outline: none;
+}
+.arf-review-surface .arf-command-card-arrow { width: 1em; color: var(--arf-muted); }
+.arf-review-surface .arf-command-card-title { color: var(--arf-text); font-weight: 650; }
+.arf-review-surface .arf-command-card-wrapper {
+  padding: 1px 6px;
+  border: 1px solid var(--arf-code-border);
+  border-radius: 999px;
+  color: var(--arf-text-2);
+  font-family: var(--arf-mono);
+  font-size: var(--arf-font-size-secondary);
+}
+.arf-review-surface .arf-command-card-body { padding: 7px 0 9px; }
+.arf-review-surface .arf-code-lines--card { padding: 0 10px; }
 .arf-optip {
   position: fixed;
   z-index: 2147483001;

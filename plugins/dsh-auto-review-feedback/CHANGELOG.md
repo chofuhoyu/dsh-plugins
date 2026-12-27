@@ -9,6 +9,7 @@
 
 ## Unreleased
 
+- Added a default-on "Nested commands" switch before separator explanations. Quoted command strings collapse to clickable chips in the outer command and render as separate expandable cards with their own layout, annotations, and separator explanations; turning the switch off restores the inline nested layout.
 - Detected shell commands passed as quoted string arguments to wrappers such as `ssh`, `sh -c`, `eval`, `su -c`, `watch`, container `exec`, and `find -exec`; their contents now tokenize, highlight, and wrap after inner connectors with nesting-aware indentation while ordinary quoted arguments remain untouched.
 - Migrated to DSH `0.4.0-rc.1`: DSH packages, `@deepseek-ai/cordis` 4.3.0, `@deepseek-ai/schemastery` 3.21.x, and React 19 runtime/types; raised `engines.dsh` and peer ranges to `^0.4.0-rc.1`.
 - Registered the `approval/request` observer with the explicit `{ prepend: true }` Cordis 4.3 option so it stays ahead of existing approval answerers; added real waterfall-order and higher-priority-listener degradation coverage.

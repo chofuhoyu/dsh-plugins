@@ -64,6 +64,11 @@ export declare const zh: {
     readonly 'review.openSidebar': "打开侧边栏";
     readonly 'review.newSession': "新建会话";
     readonly 'review.explainSeparators': "解释分隔符";
+    readonly 'review.commandCards': "内嵌命令";
+    readonly 'review.commandCardsTitle': "把字符串里的命令单独显示为卡片";
+    readonly 'review.commandCardChip': "命令{index}";
+    readonly 'review.commandCardAria': "定位到内嵌命令 {index}";
+    readonly 'review.commandCardTitle': "内嵌命令 {index}";
     readonly 'review.copy': "复制原始命令";
     readonly 'review.copyAction': "复制";
     readonly 'review.copied': "已复制原始命令";

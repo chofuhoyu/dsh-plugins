@@ -188,6 +188,38 @@ test('wraps commands passed as quoted strings at their own connectors', () => {
   assert.ok(layout[0].tokens.some((token) => token.depth === 1 && token.kind === 'command'))
 })
 
+test('shows quoted command strings as separate cards by default', () => {
+  const command = `ssh host 'echo one; echo two'`
+  const review = makeReview({ command })
+  const ui = createReviewUi(review)
+  ui.expanded = true
+  ui.reasonExpanded = true
+  assert.equal(ui.commandCards, true)
+  const html = renderReviewCard(makePending(review), { ui, pendingUi: {}, interactive: true })
+  const cardToggle = html.indexOf('data-action="review-command-cards"')
+  const explainToggle = html.indexOf('data-action="review-explain"')
+  assert.ok(cardToggle >= 0 && explainToggle > cardToggle, 'command card toggle precedes separator explanations')
+  assert.match(html, /aria-checked="true" title="把字符串里的命令单独显示为卡片"/)
+  assert.match(html, /class="arf-command-chip"[^>]*>命令1</)
+  assert.match(html, /data-arf-command-card="1"/)
+  assert.match(html, /data-action="review-command-toggle"/)
+  assert.match(html, /内嵌命令 1/)
+  assert.match(html, /class="arf-tok arf-tok-cmd">echo</)
+
+  ui.collapsedCards = [1]
+  const collapsed = renderReviewCard(makePending(review), { ui, pendingUi: {}, interactive: true })
+  assert.match(collapsed, /class="arf-command-chip"[^>]*>命令1</)
+  assert.doesNotMatch(collapsed, /arf-command-card-body/)
+
+  ui.collapsedCards = []
+  ui.commandCards = false
+  const inline = renderReviewCard(makePending(review), { ui, pendingUi: {}, interactive: true })
+  assert.match(inline, /aria-checked="false" title="把字符串里的命令单独显示为卡片"/)
+  assert.doesNotMatch(inline, /data-arf-command-card="1"/)
+  assert.doesNotMatch(inline, /arf-command-chip/)
+  assert.match(inline, /class="arf-tok arf-tok-cmd">echo</)
+})
+
 test('maps platform Enter chords to approval actions', () => {
   const none = { meta: false, control: false, alt: false, shift: false }
   assert.equal(approvalShortcutAction({ ...none, meta: true }, 'MacIntel'), 'allow')

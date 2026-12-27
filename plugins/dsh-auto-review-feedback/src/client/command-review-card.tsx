@@ -1,5 +1,6 @@
 /** Interactive shell command inspector for Auto review denials. */
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -21,9 +22,15 @@ import { globalApprovalShortcut } from './global-shortcuts.js'
 import { exceedsLineLimit, footprintHeight, resolveLineHeight } from './layout.js'
 import { forwardForced, forwardVisible, initialForward } from './select.js'
 import {
+  buildCommandStringView,
+  extractCommandStrings,
   layoutShell,
+  mapCommandStringAnnotations,
+  type ShellCommandString,
   type ShellLayoutLine,
+  type ShellCommandStringMarker,
   type ShellTokenKind,
+  type ShellViewAnnotation,
   type VisualRow,
 } from './shell.js'
 import { lineNumberAtOffset } from '../shared/annotations.js'
@@ -49,6 +56,7 @@ interface RowPiece {
   readonly end: number
   readonly kind: ShellTokenKind
   readonly note: number | undefined
+  readonly card: number | undefined
 }
 
 const EMPTY_ANNOTATIONS: readonly ReviewAnnotation[] = []
@@ -170,13 +178,23 @@ function layoutSignature(lines: readonly ShellLayoutLine[]): string {
   return lines.map(line => `${line.text.length}/${line.rows.map(row => `${row.start}-${row.end}@${row.indent}`).join(',')}`).join('|')
 }
 
-/** Measure and wrap the original command inside the actual code viewport. */
+interface ShellLayoutMetrics {
+  readonly layout: readonly ShellLayoutLine[]
+  readonly maxContent: number
+  readonly measure: (value: string) => number
+}
+
+/** Measure and wrap a command inside the actual code viewport. */
 function useShellLayout(
   command: string,
   viewport: RefObject<HTMLDivElement | null>,
   expanded: boolean,
-): ShellLayoutLine[] {
-  const [layout, setLayout] = useState<ShellLayoutLine[]>(() => layoutShell(command, FALLBACK_WIDTH, fallbackMeasure))
+): ShellLayoutMetrics {
+  const [metrics, setMetrics] = useState<ShellLayoutMetrics>(() => ({
+    layout: layoutShell(command, FALLBACK_WIDTH, fallbackMeasure),
+    maxContent: FALLBACK_WIDTH,
+    measure: fallbackMeasure,
+  }))
   const signature = useRef('')
   useClientLayoutEffect(() => {
     const element = viewport.current
@@ -209,10 +227,10 @@ function useShellLayout(
         }
       }
       const next = layoutShell(command, maxContent, measure)
-      const nextSignature = layoutSignature(next)
+      const nextSignature = `${maxContent}/${layoutSignature(next)}`
       if (nextSignature !== signature.current) {
         signature.current = nextSignature
-        setLayout(next)
+        setMetrics({ layout: next, maxContent, measure })
       }
     }
     compute()
@@ -224,14 +242,15 @@ function useShellLayout(
     observer.observe(element)
     return () => { observer.disconnect() }
   }, [command, expanded, viewport])
-  return layout
+  return metrics
 }
 
 /** Split one visual row at token styles and annotation boundaries without changing its text. */
 function rowPieces(
   line: ShellLayoutLine,
   row: VisualRow,
-  annotations: readonly ReviewAnnotation[],
+  annotations: readonly ShellViewAnnotation[],
+  markers: readonly ShellCommandStringMarker[],
 ): RowPiece[] {
   if (row.end <= row.start) return []
   const cuts = new Set<number>([row.start, row.end])
@@ -252,6 +271,15 @@ function rowPieces(
     cuts.add(overlapStart)
     cuts.add(overlapEnd)
   }
+  for (const marker of markers) {
+    const start = marker.start - line.start
+    const end = marker.end - line.start
+    const overlapStart = Math.max(row.start, start)
+    const overlapEnd = Math.min(row.end, end)
+    if (overlapEnd <= overlapStart) continue
+    cuts.add(overlapStart)
+    cuts.add(overlapEnd)
+  }
   const sorted = [...cuts].sort((left, right) => left - right)
   const pieces: RowPiece[] = []
   for (let index = 0; index + 1 < sorted.length; index += 1) {
@@ -266,24 +294,31 @@ function rowPieces(
       }
     }
     let note: number | undefined
-    for (let annotationIndex = 0; annotationIndex < annotations.length; annotationIndex += 1) {
-      const annotation = annotations[annotationIndex]!
+    for (const annotation of annotations) {
       if (annotation.start <= line.start + start && line.start + end <= annotation.end) {
-        note = annotationIndex
+        note = annotation.index
+        break
+      }
+    }
+    let card: number | undefined
+    for (const marker of markers) {
+      if (marker.start - line.start <= start && line.start + end <= marker.end) {
+        card = marker.id
+        note = undefined
         break
       }
     }
     const previous = pieces[pieces.length - 1]
-    if (previous !== undefined && previous.end === start && previous.kind === kind && previous.note === note) {
+    if (previous !== undefined && previous.end === start && previous.kind === kind && previous.note === note && previous.card === card) {
       pieces[pieces.length - 1] = { ...previous, end }
     } else {
-      pieces.push({ start, end, kind, note })
+      pieces.push({ start, end, kind, note, card })
     }
   }
   return pieces
 }
 
-function lineHasAnnotation(line: ShellLayoutLine, annotations: readonly ReviewAnnotation[]): boolean {
+function lineHasAnnotation(line: ShellLayoutLine, annotations: readonly ShellViewAnnotation[]): boolean {
   if (line.end === line.start) return false
   return annotations.some(annotation => annotation.start < line.end && annotation.end > line.start)
 }
@@ -358,6 +393,8 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   const [focusMode, setFocusMode] = useState(false)
   const [rawMode, setRawMode] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [commandCards, setCommandCards] = useState(true)
+  const [collapsedCards, setCollapsedCards] = useState<ReadonlySet<number>>(() => new Set())
   const [explainOperators, setExplainOperators] = useState(false)
   const [operatorHint, setOperatorHint] = useState<{ readonly text: string; readonly left: number; readonly top: number; readonly below: boolean } | null>(null)
   const [overlayRect, setOverlayRect] = useState<OverlayGeometry | null>(null)
@@ -375,8 +412,21 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
     : true
 
-  const layout = useShellLayout(props.command, viewportRef, expanded)
   const annotationList = annotationsState.status === 'ok' ? annotationsState.annotations : EMPTY_ANNOTATIONS
+  const commandStrings = extractCommandStrings(props.command)
+  const rootCommandStrings = commandStrings.filter(commandString => commandString.parent === null)
+  const cardsActive = commandCards && rootCommandStrings.length > 0
+  const commandStringById = new Map(commandStrings.map(commandString => [commandString.id, commandString]))
+  const cardLabel = (commandString: ShellCommandString): string =>
+    t('review.commandCardChip', { index: String(commandString.id) })
+  const mainView = cardsActive
+    ? buildCommandStringView(props.command, 0, commandStrings, null, cardLabel)
+    : undefined
+  const { layout, maxContent, measure } = useShellLayout(mainView?.text ?? props.command, viewportRef, expanded)
+  const mainAnnotations: readonly ShellViewAnnotation[] = mainView === undefined
+    ? annotationList.map((annotation, index) => ({ start: annotation.start, end: annotation.end, index }))
+    : mapCommandStringAnnotations(annotationList, 0, props.command.length, rootCommandStrings, mainView.replacements)
+  const mainMarkers = mainView?.markers ?? []
   const annotationCount = annotationList.length
   const pinnedIndex = annotationCount === 0 ? 0 : Math.min(pinned, annotationCount - 1)
   const canForward = forwardVisible(config, props.matched)
@@ -428,6 +478,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     setFocusMode(false)
     setRawMode(false)
     setExpanded(false)
+    setCollapsedCards(new Set())
   }, [approval.key])
 
   const reviewerReason = review?.reason
@@ -832,12 +883,16 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     setHover(current => current === index ? null : current)
   }
 
-  const pinsByEnd = new Map<number, number[]>()
-  annotationList.forEach((annotation, index) => {
-    const bucket = pinsByEnd.get(annotation.end)
-    if (bucket === undefined) pinsByEnd.set(annotation.end, [index])
-    else bucket.push(index)
-  })
+  const pinsFor = (annotations: readonly ShellViewAnnotation[]): Map<number, number[]> => {
+    const pins = new Map<number, number[]>()
+    annotations.forEach((annotation) => {
+      const bucket = pins.get(annotation.end)
+      if (bucket === undefined) pins.set(annotation.end, [annotation.index])
+      else bucket.push(annotation.index)
+    })
+    return pins
+  }
+  const mainPins = pinsFor(mainAnnotations)
 
   const allowHint = approvalShortcutHint('allow')
   const rejectHint = approvalShortcutHint('reject')
@@ -872,6 +927,42 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     setOperatorHint({ text, left, top: below ? rect.bottom + 8 : rect.top - 8, below })
   }
 
+  function toggleCommandCard(id: number): void {
+    setCollapsedCards((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function revealCommandCard(id: number): void {
+    setCollapsedCards((current) => {
+      const next = new Set(current)
+      let currentCard = commandStringById.get(id)
+      while (currentCard !== undefined) {
+        next.delete(currentCard.id)
+        currentCard = currentCard.parent === null ? undefined : commandStringById.get(currentCard.parent)
+      }
+      return next
+    })
+    if (typeof window === 'undefined') return
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        const viewport = viewportRef.current
+        const host = inspectorRef.current
+        if (viewport === null || host === null) return
+        const card = host.querySelector<HTMLElement>(`[data-arf-command-card="${id}"]`)
+        if (card === null) return
+        const viewportRect = viewport.getBoundingClientRect()
+        const cardRect = card.getBoundingClientRect()
+        const top = viewport.scrollTop + (cardRect.top - viewportRect.top) - 12
+        viewport.scrollTo({ top: Math.max(0, top), behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+        card.focus({ preventScroll: true })
+      })
+    })
+  }
+
   const renderPins = (pins: readonly number[] | undefined): ReactNode => {
     if (pins === undefined || pins.length === 0) return null
     return pins.map(index => (
@@ -896,8 +987,15 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     ))
   }
 
-  const renderCodeRow = (line: ShellLayoutLine, row: VisualRow, rowIndex: number): ReactNode => {
-    const pieces = rowPieces(line, row, annotationList)
+  const renderCodeRow = (
+    line: ShellLayoutLine,
+    row: VisualRow,
+    rowIndex: number,
+    annotations: readonly ShellViewAnnotation[],
+    markers: readonly ShellCommandStringMarker[],
+    pinsByEnd: Map<number, number[]>,
+  ): ReactNode => {
+    const pieces = rowPieces(line, row, annotations, markers)
     const nodes: ReactNode[] = []
     let runNote: number | undefined
     let runPieces: RowPiece[] = []
@@ -907,6 +1005,24 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       const pins = pinsByEnd.get(line.start + endOffset)
       const spans = runPieces.map((piece, pieceIndex) => {
         const text = line.text.slice(piece.start, piece.end)
+        if (piece.card !== undefined) {
+          const cardId = piece.card
+          return (
+            <button
+              key={pieceIndex}
+              type="button"
+              className="arf-command-chip"
+              data-arf-command-chip={cardId}
+              aria-label={t('review.commandCardAria', { index: String(cardId) })}
+              onClick={(event) => {
+                event.stopPropagation()
+                revealCommandCard(cardId)
+              }}
+            >
+              {text}
+            </button>
+          )
+        }
         if (explainOperators && piece.kind === 'operator' && operatorHintText(text) !== undefined) {
           return (
             <button
@@ -969,8 +1085,14 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
     return <div key={rowIndex} className="arf-code-row" style={row.indent > 0 ? { paddingLeft: `${row.indent}ch` } : undefined}>{nodes}</div>
   }
 
-  const renderLine = (line: ShellLayoutLine, collapsed: boolean): ReactNode => {
-    const annotated = lineHasAnnotation(line, annotationList)
+  const renderLine = (
+    line: ShellLayoutLine,
+    collapsed: boolean,
+    annotations: readonly ShellViewAnnotation[],
+    markers: readonly ShellCommandStringMarker[],
+    pinsByEnd: Map<number, number[]>,
+  ): ReactNode => {
+    const annotated = lineHasAnnotation(line, annotations)
     const classes = ['arf-code-line']
     if (annotated) classes.push('arf-code-line--annotated')
     if (collapsed) classes.push('arf-code-line--collapsed')
@@ -989,7 +1111,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               {rows.slice(1).map((_, index) => <span key={index} className="arf-cont">↳</span>)}
             </div>
             <div className="arf-code-rows">
-              {rows.map((row, rowIndex) => renderCodeRow(line, row, rowIndex))}
+              {rows.map((row, rowIndex) => renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd))}
             </div>
           </div>
         </div>
@@ -1000,7 +1122,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
   const renderedLines: ReactNode[] = []
   let hiddenCount = 0
   for (const line of layout) {
-    const annotated = lineHasAnnotation(line, annotationList)
+    const annotated = lineHasAnnotation(line, mainAnnotations)
     const collapsed = focusMode && !annotated
     if (focusMode && annotated && hiddenCount > 0) {
       renderedLines.push(
@@ -1014,7 +1136,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       hiddenCount = 0
     }
     if (collapsed) hiddenCount += 1
-    renderedLines.push(renderLine(line, collapsed))
+    renderedLines.push(renderLine(line, collapsed, mainAnnotations, mainMarkers, mainPins))
   }
   if (focusMode && hiddenCount > 0) {
     renderedLines.push(
@@ -1025,6 +1147,68 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
         <i />
       </div>,
     )
+  }
+
+  const renderCommandCard = (commandString: ShellCommandString): ReactNode => {
+    const collapsed = collapsedCards.has(commandString.id)
+    const children = commandStrings.filter(child => child.parent === commandString.id)
+    const source = props.command.slice(commandString.innerStart, commandString.innerEnd)
+    const view = buildCommandStringView(source, commandString.innerStart, commandStrings, commandString.id, cardLabel)
+    const cardLayout = layoutShell(view.text, maxContent, measure)
+    const cardAnnotations = mapCommandStringAnnotations(
+      annotationList,
+      commandString.innerStart,
+      commandString.innerEnd,
+      children,
+      view.replacements,
+    )
+    const cardPins = pinsFor(cardAnnotations)
+    const rows = cardLayout.map(line => (
+      <Fragment key={line.index}>
+        {line.rows.map((row, rowIndex) => renderCodeRow(line, row, rowIndex, cardAnnotations, view.markers, cardPins))}
+      </Fragment>
+    ))
+    return (
+      <section
+        key={commandString.id}
+        className={`arf-command-card${collapsed ? ' arf-command-card--collapsed' : ''}`}
+        data-arf-command-card={commandString.id}
+        tabIndex={-1}
+      >
+        <div className="arf-command-card-head">
+          <button
+            type="button"
+            className="arf-command-card-toggle"
+            aria-expanded={!collapsed}
+            onClick={() => { toggleCommandCard(commandString.id) }}
+          >
+            <span className="arf-command-card-arrow" aria-hidden="true">{collapsed ? '▸' : '▾'}</span>
+            <span className="arf-command-card-title">
+              {t('review.commandCardTitle', { index: String(commandString.id) })}
+            </span>
+            {commandString.wrapper !== undefined
+              ? <span className="arf-command-card-wrapper">{commandString.wrapper}</span>
+              : null}
+          </button>
+        </div>
+        {collapsed
+          ? null
+          : (
+            <div className="arf-command-card-body">
+              <div className="arf-code-lines arf-code-lines--card">{rows}</div>
+              {children.length > 0
+                ? <div className="arf-command-cards arf-command-cards--nested">{children.map(renderCommandCard)}</div>
+                : null}
+            </div>
+          )}
+      </section>
+    )
+  }
+
+  const renderCommandCards = (): ReactNode => {
+    if (!cardsActive) return null
+    const roots = commandStrings.filter(commandString => commandString.parent === null)
+    return <div className="arf-command-cards">{roots.map(renderCommandCard)}</div>
   }
 
   const renderAnnotationsRail = (): ReactNode => {
@@ -1330,6 +1514,17 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
                 type="button"
                 role="switch"
                 className="arf-explain-toggle"
+                aria-checked={commandCards}
+                title={t('review.commandCardsTitle')}
+                onClick={() => { setCommandCards(value => !value) }}
+              >
+                <span className="arf-switch" aria-hidden="true"><i /></span>
+                <span>{t('review.commandCards')}</span>
+              </button>
+              <button
+                type="button"
+                role="switch"
+                className="arf-explain-toggle"
                 aria-checked={explainOperators}
                 title={t('review.explainSeparators')}
                 onClick={() => { setExplainOperators(value => !value) }}
@@ -1388,9 +1583,12 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
               {rawMode
                 ? <pre className="arf-raw-code" aria-label={t('review.raw')}>{props.command}</pre>
                 : (
-                  <div className="arf-code-lines" id={annotationId}>
-                    {renderedLines}
-                  </div>
+                  <>
+                    <div className="arf-code-lines" id={annotationId}>
+                      {renderedLines}
+                    </div>
+                    {renderCommandCards()}
+                  </>
                 )}
             </div>
           </div>

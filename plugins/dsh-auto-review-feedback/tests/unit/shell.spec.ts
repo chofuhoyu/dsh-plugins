@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { layoutShell, tokenizeShell, wrapShellLine } from '../../src/client/shell.js'
+import {
+  buildCommandStringView,
+  extractCommandStrings,
+  layoutShell,
+  mapCommandStringAnnotations,
+  tokenizeShell,
+  wrapShellLine,
+} from '../../src/client/shell.js'
 
 function charMeasure(value: string): number {
   return Array.from(value).length
@@ -275,5 +282,74 @@ describe('commands passed as quoted strings', () => {
       const line = tokenizeShell(command)[0]!
       expect(line.tokens.every(token => token.depth === 0)).toBe(true)
     }
+  })
+})
+
+describe('command string cards', () => {
+  it('extracts nested command strings with wrapper and parent metadata', () => {
+    const command = `ssh host 'sudo sh -c "echo one; echo two"'`
+    const strings = extractCommandStrings(command)
+    expect(strings).toHaveLength(2)
+    expect(strings[0]).toMatchObject({ id: 1, depth: 1, parent: null, wrapper: 'ssh' })
+    expect(strings[1]).toMatchObject({ id: 2, depth: 2, parent: 1, wrapper: 'sh' })
+    for (const entry of strings) {
+      expect(command.charAt(entry.start)).toMatch(/['"]/u)
+      expect(command.charAt(entry.end - 1)).toBe(command.charAt(entry.start))
+      expect(entry.innerStart).toBe(entry.start + 1)
+      expect(entry.innerEnd).toBe(entry.end - 1)
+    }
+  })
+
+  it('collapses direct children into markers and maps their annotations', () => {
+    const command = `ssh host 'echo one; echo two' && echo outer`
+    const strings = extractCommandStrings(command)
+    const view = buildCommandStringView(command, 0, strings, null, () => '命令1')
+    expect(view.text).toBe('ssh host 命令1 && echo outer')
+    expect(view.markers).toHaveLength(1)
+    expect(view.markers[0]).toMatchObject({ id: 1, start: 9, end: 12 })
+    expect(view.replacements).toHaveLength(1)
+
+    const annotations = [
+      { start: 0, end: 3 },
+      { start: command.indexOf('echo one'), end: command.indexOf('echo two') },
+      { start: command.indexOf('echo outer'), end: command.length },
+    ]
+    const mapped = mapCommandStringAnnotations(annotations, 0, command.length, strings, view.replacements)
+    expect(mapped).toEqual([
+      { start: 0, end: 3, index: 0 },
+      { start: view.text.indexOf('echo outer'), end: view.text.length, index: 2 },
+    ])
+  })
+
+  it('gives nested cards their own view coordinates and annotations', () => {
+    const command = `ssh host 'sudo sh -c "echo one; echo two"'`
+    const strings = extractCommandStrings(command)
+    const outer = strings[0]!
+    const inner = strings[1]!
+    const outerText = command.slice(outer.innerStart, outer.innerEnd)
+    const outerView = buildCommandStringView(outerText, outer.innerStart, strings, outer.id, () => '命令2')
+    expect(outerView.text).toBe('sudo sh -c 命令2')
+    const nested = mapCommandStringAnnotations(
+      [{ start: inner.innerStart + 'echo one'.length, end: inner.innerEnd }],
+      outer.innerStart,
+      outer.innerEnd,
+      strings.filter(entry => entry.parent === outer.id),
+      outerView.replacements,
+    )
+    expect(nested).toEqual([])
+
+    const innerText = command.slice(inner.innerStart, inner.innerEnd)
+    const innerView = buildCommandStringView(innerText, inner.innerStart, strings, inner.id, () => '')
+    expect(innerView.text).toBe(innerText)
+    const innerAnnotations = mapCommandStringAnnotations(
+      [{ start: inner.start, end: inner.end }],
+      inner.innerStart,
+      inner.innerEnd,
+      strings.filter(entry => entry.parent === inner.id),
+      innerView.replacements,
+    )
+    expect(innerAnnotations).toEqual([
+      { start: 0, end: innerText.length, index: 0 },
+    ])
   })
 })

@@ -14,6 +14,8 @@ export interface ShellToken {
     readonly kind: ShellTokenKind;
     /** 0 for the outer command; 1+ for tokens inside a command string argument. */
     readonly depth: number;
+    /** Wrapper command name recorded on the opening quote of a parsed command string. */
+    readonly wrapper?: string;
 }
 /** One physical line: hard newlines are never joined or added. */
 export interface ShellLine {
@@ -42,8 +44,77 @@ export interface ShellLayoutLine extends ShellLine {
  * @returns physical lines with covering token spans.
  */
 export declare function tokenizeShell(command: string): ShellLine[];
+/**
+ * Find every quoted shell command string in source order.
+ * @param command - original shell command.
+ * @returns command-string ranges with their nesting relationships.
+ */
+export declare function extractCommandStrings(command: string): ShellCommandString[];
+/**
+ * Replace direct child command strings in a snippet with display labels.
+ * @param source - original snippet text.
+ * @param baseOffset - snippet start offset inside the full command.
+ * @param commandStrings - all command strings extracted from the full command.
+ * @param parent - descriptor id whose direct children are collapsed, or null for the outer command.
+ * @param label - display label for one collapsed command string.
+ * @returns the display text plus marker and replacement mappings.
+ */
+export declare function buildCommandStringView(source: string, baseOffset: number, commandStrings: readonly ShellCommandString[], parent: number | null, label: (commandString: ShellCommandString) => string): ShellCommandStringView;
+/**
+ * Map annotations that belong to one view into its display coordinates.
+ * Annotations that touch a collapsed child are left for that child's card.
+ * @param annotations - annotations in full-command coordinates.
+ * @param viewStart - view start offset inside the full command.
+ * @param viewEnd - view end offset inside the full command.
+ * @param children - command strings collapsed in this view.
+ * @param replacements - replacements for those children.
+ * @returns annotation slices local to the view text, preserving source indices.
+ */
+export declare function mapCommandStringAnnotations(annotations: readonly {
+    readonly start: number;
+    readonly end: number;
+}[], viewStart: number, viewEnd: number, children: readonly ShellCommandString[], replacements: readonly ShellCommandStringReplacement[]): ShellViewAnnotation[];
 /** Connector tokens that must end a visual row rather than start the next one. */
 export declare function isConnector(value: string): boolean;
+/** One quoted string argument that contains a parsed shell command. */
+export interface ShellCommandString {
+    readonly id: number;
+    readonly depth: number;
+    readonly start: number;
+    readonly end: number;
+    readonly innerStart: number;
+    readonly innerEnd: number;
+    readonly lineIndex: number;
+    readonly parent: number | null;
+    readonly wrapper: string | undefined;
+}
+/** One replacement of a direct child command string in a display text. */
+export interface ShellCommandStringReplacement {
+    readonly start: number;
+    readonly end: number;
+    readonly displayStart: number;
+    readonly displayEnd: number;
+}
+/** One clickable command-string marker in a display text. */
+export interface ShellCommandStringMarker {
+    readonly id: number;
+    readonly start: number;
+    readonly end: number;
+    readonly originalStart: number;
+    readonly originalEnd: number;
+}
+/** A command view whose direct child command strings were collapsed to markers. */
+export interface ShellCommandStringView {
+    readonly text: string;
+    readonly markers: readonly ShellCommandStringMarker[];
+    readonly replacements: readonly ShellCommandStringReplacement[];
+}
+/** One annotation mapped into a command view's local coordinates. */
+export interface ShellViewAnnotation {
+    readonly start: number;
+    readonly end: number;
+    readonly index: number;
+}
 /**
  * Soft-wrap one physical line into visual rows. Connectors always end a row so
  * each command starts at the left edge. When a command segment is too wide,

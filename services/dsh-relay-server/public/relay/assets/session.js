@@ -5,6 +5,7 @@
 import { computeViewportFrame } from './viewport.js';
 import { deriveStatsSummary, deriveStatsDetail } from './stats.js';
 import { appendPendingBlockers } from './blockers.js';
+import { extractCommandStrings } from './review-shell.js';
 import {
   buildCompactDisplayItems,
   buildLinearDisplayItems,
@@ -1949,6 +1950,56 @@ function toggleReviewExplain(pid) {
   if (!ui) return;
   ui.explainOperators = !ui.explainOperators;
   renderBlockerUi();
+}
+
+function toggleReviewCommandCards(pid) {
+  const ui = reviewUiFor(pid);
+  if (!ui) return;
+  ui.commandCards = ui.commandCards === false;
+  renderBlockerUi();
+}
+
+function toggleReviewCommandCard(pid, cardId) {
+  const ui = reviewUiFor(pid);
+  const id = Number(cardId);
+  if (!ui || !Number.isInteger(id)) return;
+  const collapsed = new Set(Array.isArray(ui.collapsedCards) ? ui.collapsedCards.map(Number) : []);
+  if (collapsed.has(id)) collapsed.delete(id);
+  else collapsed.add(id);
+  ui.collapsedCards = [...collapsed];
+  renderBlockerUi();
+}
+
+function revealReviewCommandCard(pid, cardId) {
+  const pending = findPending(pid);
+  const ui = reviewUiFor(pid);
+  const id = Number(cardId);
+  if (!pending || !ui || !isReviewPending(pending) || !Number.isInteger(id)) return;
+  const command = typeof pending.review.command === 'string' ? pending.review.command : '';
+  const commandStrings = extractCommandStrings(command);
+  const byId = new Map(commandStrings.map((commandString) => [commandString.id, commandString]));
+  const collapsed = new Set(Array.isArray(ui.collapsedCards) ? ui.collapsedCards.map(Number) : []);
+  let current = byId.get(id);
+  while (current !== undefined) {
+    collapsed.delete(current.id);
+    current = current.parent === null ? undefined : byId.get(current.parent);
+  }
+  ui.collapsedCards = [...collapsed];
+  renderBlockerUi();
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      const card = findReviewCard(pid);
+      const target = card?.querySelector(`[data-arf-command-card="${id}"]`);
+      const viewport = card?.querySelector('.arf-code-viewport');
+      if (!(target instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return;
+      const viewportRect = viewport.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const top = viewport.scrollTop + (targetRect.top - viewportRect.top) - 12;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      viewport.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+      target.focus({ preventScroll: true });
+    });
+  });
 }
 
 function copyReviewCommand(pid) {
@@ -4464,6 +4515,15 @@ function handleDocumentClick(event) {
       break;
     case 'review-explain':
       toggleReviewExplain(actionEl.dataset.pendingId || '');
+      break;
+    case 'review-command-cards':
+      toggleReviewCommandCards(actionEl.dataset.pendingId || '');
+      break;
+    case 'review-command-toggle':
+      toggleReviewCommandCard(actionEl.dataset.pendingId || '', actionEl.dataset.commandCard || '');
+      break;
+    case 'review-command-card':
+      revealReviewCommandCard(actionEl.dataset.pendingId || '', actionEl.dataset.commandCard || '');
       break;
     case 'review-copy':
       copyReviewCommand(actionEl.dataset.pendingId || '');

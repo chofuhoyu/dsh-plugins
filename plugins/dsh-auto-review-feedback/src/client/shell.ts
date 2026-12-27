@@ -26,6 +26,8 @@ export interface ShellToken {
   readonly kind: ShellTokenKind
   /** 0 for the outer command; 1+ for tokens inside a command string argument. */
   readonly depth: number
+  /** Wrapper command name recorded on the opening quote of a parsed command string. */
+  readonly wrapper?: string
 }
 
 /** One physical line: hard newlines are never joined or added. */
@@ -523,10 +525,16 @@ function findTerminator(value: string): boolean {
   return false
 }
 
-function markQuotedString(text: string, tokens: readonly ShellToken[], index: number, marks: Set<number>): boolean {
+function markQuotedString(
+  text: string,
+  tokens: readonly ShellToken[],
+  index: number,
+  marks: Map<number, string>,
+  wrapper: string,
+): boolean {
   const token = tokens[index]
   if (token === undefined || quotedStringRange(text, token) === undefined) return false
-  marks.add(index)
+  if (!marks.has(index)) marks.set(index, wrapper)
   return true
 }
 
@@ -535,7 +543,7 @@ function scanCommandRange(
   tokens: readonly ShellToken[],
   start: number,
   end: number,
-  marks: Set<number>,
+  marks: Map<number, string>,
   budget: number,
 ): void {
   if (budget > 8) return
@@ -547,26 +555,26 @@ function scanCommandRange(
 
   if (SHELL_COMMANDS.has(name)) {
     const command = shellCommandArgument(args)
-    if (command !== undefined) markQuotedString(text, tokens, command, marks)
+    if (command !== undefined) markQuotedString(text, tokens, command, marks, name)
     return
   }
   if (name === 'pwsh' || name === 'powershell') {
     const command = flagArgument(args, ['-command', '-c', '/command', '/c'])
-    if (command !== undefined) markQuotedString(text, tokens, command, marks)
+    if (command !== undefined) markQuotedString(text, tokens, command, marks, name)
     return
   }
   if (name === 'cmd' || name === 'command.com') {
     const command = flagArgument(args, ['/c', '/k'])
-    if (command !== undefined) markQuotedString(text, tokens, command, marks)
+    if (command !== undefined) markQuotedString(text, tokens, command, marks, name)
     return
   }
   if (name === 'eval') {
-    for (const arg of args) markQuotedString(text, tokens, arg.index, marks)
+    for (const arg of args) markQuotedString(text, tokens, arg.index, marks, name)
     return
   }
   if (name === 'su' || name === 'runuser') {
     const command = flagArgument(args, ['-c', '--command'])
-    if (command !== undefined) markQuotedString(text, tokens, command, marks)
+    if (command !== undefined) markQuotedString(text, tokens, command, marks, name)
     return
   }
   if (REMOTE_SHELLS.has(name)) {
@@ -578,7 +586,7 @@ function scanCommandRange(
     index += 1
     if (args[index]?.text === '--') index += 1
     const remote = args.slice(index)
-    for (const arg of remote) markQuotedString(text, tokens, arg.index, marks)
+    for (const arg of remote) markQuotedString(text, tokens, arg.index, marks, name)
     const first = remote[0]
     if (first !== undefined) scanCommandRange(text, tokens, first.index, end, marks, budget + 1)
     return
@@ -588,7 +596,7 @@ function scanCommandRange(
     const index = parseOperandStart(args, spec)
     const first = args[index]
     if (first === undefined) return
-    if (!markQuotedString(text, tokens, first.index, marks)) {
+    if (!markQuotedString(text, tokens, first.index, marks, name)) {
       scanCommandRange(text, tokens, first.index, end, marks, budget + 1)
     }
     return
@@ -630,7 +638,7 @@ function scanCommandRange(
       const value = args[index]!.text
       if (value !== '-S' && value !== '--split-string') continue
       const command = args[index + 1]
-      if (command !== undefined) markQuotedString(text, tokens, command.index, marks)
+      if (command !== undefined) markQuotedString(text, tokens, command.index, marks, name)
     }
   }
   const index = parseOperandStart(args, wrapper)
@@ -638,8 +646,8 @@ function scanCommandRange(
   if (first !== undefined) scanCommandRange(text, tokens, first.index, end, marks, budget + 1)
 }
 
-function findCommandStringTokens(text: string, tokens: readonly ShellToken[]): Set<number> {
-  const marks = new Set<number>()
+function findCommandStringTokens(text: string, tokens: readonly ShellToken[]): Map<number, string> {
+  const marks = new Map<number, string>()
   for (const range of commandRanges(text, tokens)) {
     scanCommandRange(text, tokens, range.start, range.end, marks, 0)
   }
@@ -659,7 +667,7 @@ function expandCommandStrings(
   depth: number,
   remaining: number,
 ): ShellToken[] {
-  const marked = remaining > 0 ? findCommandStringTokens(text, tokens) : new Set<number>()
+  const marked = remaining > 0 ? findCommandStringTokens(text, tokens) : new Map<number, string>()
   const result: ShellToken[] = []
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index]!
@@ -672,7 +680,14 @@ function expandCommandStrings(
       result.push({ ...token, depth })
       continue
     }
-    result.push({ start: token.start, end: range.innerStart, kind: 'string', depth })
+    const wrapper = marked.get(index)
+    result.push({
+      start: token.start,
+      end: range.innerStart,
+      kind: 'string',
+      depth,
+      ...(wrapper === undefined ? {} : { wrapper }),
+    })
     const inner = parseCommandString(text.slice(range.innerStart, range.innerEnd), depth + 1, remaining - 1)
     for (const innerToken of inner) {
       result.push({
@@ -680,10 +695,141 @@ function expandCommandStrings(
         end: innerToken.end + range.innerStart,
         kind: innerToken.kind,
         depth: innerToken.depth,
+        ...(innerToken.wrapper === undefined ? {} : { wrapper: innerToken.wrapper }),
       })
     }
     result.push({ start: range.innerEnd, end: token.end, kind: 'string', depth })
   }
+  return result
+}
+
+function isCommandStringQuoteToken(text: string, token: ShellToken): boolean {
+  if (token.kind !== 'string' || token.end - token.start !== 1) return false
+  const quote = text.charAt(token.start)
+  return quote === "'" || quote === '"'
+}
+
+/**
+ * Find every quoted shell command string in source order.
+ * @param command - original shell command.
+ * @returns command-string ranges with their nesting relationships.
+ */
+export function extractCommandStrings(command: string): ShellCommandString[] {
+  const result: ShellCommandString[] = []
+  for (const line of tokenizeShell(command)) {
+    const open = new Map<number, number>()
+    for (const token of line.tokens) {
+      if (!isCommandStringQuoteToken(line.text, token)) continue
+      const existing = open.get(token.depth)
+      if (existing !== undefined) {
+        open.delete(token.depth)
+        const current = result[existing]!
+        result[existing] = {
+          ...current,
+          end: line.start + token.end,
+          innerEnd: line.start + token.start,
+        }
+        continue
+      }
+      const parentOpen = token.depth > 0 ? open.get(token.depth - 1) : undefined
+      const id = result.length + 1
+      result.push({
+        id,
+        depth: token.depth + 1,
+        start: line.start + token.start,
+        end: line.start + token.end,
+        innerStart: line.start + token.end,
+        innerEnd: line.start + token.end,
+        lineIndex: line.index,
+        parent: parentOpen === undefined ? null : result[parentOpen]!.id,
+        wrapper: token.wrapper,
+      })
+      open.set(token.depth, result.length - 1)
+    }
+  }
+  return result
+}
+
+/**
+ * Replace direct child command strings in a snippet with display labels.
+ * @param source - original snippet text.
+ * @param baseOffset - snippet start offset inside the full command.
+ * @param commandStrings - all command strings extracted from the full command.
+ * @param parent - descriptor id whose direct children are collapsed, or null for the outer command.
+ * @param label - display label for one collapsed command string.
+ * @returns the display text plus marker and replacement mappings.
+ */
+export function buildCommandStringView(
+  source: string,
+  baseOffset: number,
+  commandStrings: readonly ShellCommandString[],
+  parent: number | null,
+  label: (commandString: ShellCommandString) => string,
+): ShellCommandStringView {
+  const sourceEnd = baseOffset + source.length
+  const children = commandStrings
+    .filter(child => child.parent === parent && child.start >= baseOffset && child.end <= sourceEnd)
+    .slice()
+    .sort((left, right) => left.start - right.start)
+  const markers: ShellCommandStringMarker[] = []
+  const replacements: ShellCommandStringReplacement[] = []
+  let text = ''
+  let cursor = 0
+  for (const child of children) {
+    const start = child.start - baseOffset
+    const end = child.end - baseOffset
+    if (start < cursor) continue
+    text += source.slice(cursor, start)
+    const displayStart = text.length
+    text += label(child)
+    const displayEnd = text.length
+    markers.push({ id: child.id, start: displayStart, end: displayEnd, originalStart: start, originalEnd: end })
+    replacements.push({ start, end, displayStart, displayEnd })
+    cursor = end
+  }
+  text += source.slice(cursor)
+  return { text, markers, replacements }
+}
+
+function mapViewOffset(offset: number, replacements: readonly ShellCommandStringReplacement[]): number {
+  let mapped = offset
+  for (const replacement of replacements) {
+    if (offset < replacement.end) {
+      if (offset >= replacement.start) return replacement.displayStart
+      break
+    }
+    mapped += (replacement.displayEnd - replacement.displayStart) - (replacement.end - replacement.start)
+  }
+  return mapped
+}
+
+/**
+ * Map annotations that belong to one view into its display coordinates.
+ * Annotations that touch a collapsed child are left for that child's card.
+ * @param annotations - annotations in full-command coordinates.
+ * @param viewStart - view start offset inside the full command.
+ * @param viewEnd - view end offset inside the full command.
+ * @param children - command strings collapsed in this view.
+ * @param replacements - replacements for those children.
+ * @returns annotation slices local to the view text, preserving source indices.
+ */
+export function mapCommandStringAnnotations(
+  annotations: readonly { readonly start: number; readonly end: number }[],
+  viewStart: number,
+  viewEnd: number,
+  children: readonly ShellCommandString[],
+  replacements: readonly ShellCommandStringReplacement[],
+): ShellViewAnnotation[] {
+  const result: ShellViewAnnotation[] = []
+  annotations.forEach((annotation, index) => {
+    const overlapStart = Math.max(annotation.start, viewStart)
+    const overlapEnd = Math.min(annotation.end, viewEnd)
+    if (overlapEnd <= overlapStart) return
+    if (children.some(child => annotation.start < child.end && annotation.end > child.start)) return
+    const start = mapViewOffset(overlapStart - viewStart, replacements)
+    const end = mapViewOffset(overlapEnd - viewStart, replacements)
+    if (end > start) result.push({ start, end, index })
+  })
   return result
 }
 
@@ -776,6 +922,50 @@ interface Segment {
   readonly start: number
   readonly end: number
   readonly tokens: readonly ShellToken[]
+}
+
+/** One quoted string argument that contains a parsed shell command. */
+export interface ShellCommandString {
+  readonly id: number
+  readonly depth: number
+  readonly start: number
+  readonly end: number
+  readonly innerStart: number
+  readonly innerEnd: number
+  readonly lineIndex: number
+  readonly parent: number | null
+  readonly wrapper: string | undefined
+}
+
+/** One replacement of a direct child command string in a display text. */
+export interface ShellCommandStringReplacement {
+  readonly start: number
+  readonly end: number
+  readonly displayStart: number
+  readonly displayEnd: number
+}
+
+/** One clickable command-string marker in a display text. */
+export interface ShellCommandStringMarker {
+  readonly id: number
+  readonly start: number
+  readonly end: number
+  readonly originalStart: number
+  readonly originalEnd: number
+}
+
+/** A command view whose direct child command strings were collapsed to markers. */
+export interface ShellCommandStringView {
+  readonly text: string
+  readonly markers: readonly ShellCommandStringMarker[]
+  readonly replacements: readonly ShellCommandStringReplacement[]
+}
+
+/** One annotation mapped into a command view's local coordinates. */
+export interface ShellViewAnnotation {
+  readonly start: number
+  readonly end: number
+  readonly index: number
 }
 
 const CONTINUATION_INDENT = 2
