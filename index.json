@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798364991,
+          "publishTimestamp": 1798384875,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "c79ba55cbb6447d6dab66cf017cc7d4408339ad4",
+            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,12 +76,43 @@
       "versions": [
         {
           "version": "0.7.0",
-          "publishTimestamp": 1798364991,
+          "publishTimestamp": 1798384875,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "c79ba55cbb6447d6dab66cf017cc7d4408339ad4",
+            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
             "path": "plugins/dsh-auto-review-feedback"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-keep-awake",
+      "title": {
+        "en": "Keep awake",
+        "zh": "防休眠"
+      },
+      "description": {
+        "en": "Keep this Mac awake with the lid closed so DSH can keep running. The switch appears in the session header and the new-session row. Enabling asks for administrator approval and restores sleep when DSH exits. Do not put the Mac in a bag while it is on.",
+        "zh": "合盖后也让这台 Mac 保持唤醒，让 DSH 继续运行。开关位于会话标题栏和首页新会话行；开启需要管理员授权，退出 DSH 时恢复系统休眠。开启期间请勿将 Mac 放进包里。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzNiAzNiIgd2lkdGg9IjM2IiBoZWlnaHQ9IjM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IktlZXAgYXdha2UiPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJrYXctc3VuIiB4MT0iMTgiIHkxPSIxMSIgeDI9IjE4IiB5Mj0iMjUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZEMzZFIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI0Y1OUUwQiIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRTg5MjBCIiBzdHJva2Utd2lkdGg9IjIuNiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj4KICAgIDxwYXRoIGQ9Ik0xOCAzLjh2My40TTE4IDI4Ljh2My40TTMuOCAxOGgzLjRNMjguOCAxOGgzLjRNNy45NSA3Ljk1bDIuNCAyLjRNMjUuNjUgMjUuNjVsMi40IDIuNE0yOC4wNSA3Ljk1bC0yLjQgMi40TTEwLjM1IDI1LjY1bC0yLjQgMi40Ii8+CiAgPC9nPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTgiIHI9IjciIGZpbGw9InVybCgja2F3LXN1bikiLz4KPC9zdmc+Cg==",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-keep-awake"
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798384875,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "path": "plugins/dsh-keep-awake"
           },
           "engines": {
             "dsh": "^0.4.0-rc.1"
@@ -109,11 +140,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798364991,
+          "publishTimestamp": 1798384875,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "c79ba55cbb6447d6dab66cf017cc7d4408339ad4",
+            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
@@ -154,11 +185,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798364991,
+          "publishTimestamp": 1798384875,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "c79ba55cbb6447d6dab66cf017cc7d4408339ad4",
+            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
             "path": "plugins/dsh-notify"
           },
           "engines": {
@@ -195,11 +226,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798364991,
+          "publishTimestamp": 1798384875,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "c79ba55cbb6447d6dab66cf017cc7d4408339ad4",
+            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
             "path": "plugins/dsh-relay"
           },
           "engines": {
@@ -332,6 +363,13 @@
         }
       },
       "versions": [
+        {
+          "version": "1.9.133",
+          "publishTimestamp": 1798369637,
+          "source": {
+            "type": "npm"
+          }
+        },
         {
           "version": "1.9.132",
           "publishTimestamp": 1798364495,
