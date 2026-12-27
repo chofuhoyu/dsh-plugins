@@ -22,7 +22,7 @@ window.__ModuleLoader__.load({
 
     const zh = {
       'label': '防休眠',
-      'hint': '需要管理员权限 · 系统级设置 · Mac 将保持唤醒',
+      'hint': '需要管理员授权（支持 Touch ID） · 系统级设置 · Mac 将保持唤醒',
       'on': '已开启',
       'pendingEnabling': '授权中…',
       'pendingDisabling': '恢复中…',
@@ -55,7 +55,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       'label': 'Keep awake',
-      'hint': 'Admin approval required · System-wide setting · Keeps this Mac awake',
+      'hint': 'Admin approval (Touch ID supported) · System-wide setting · Keeps this Mac awake',
       'on': 'On',
       'pendingEnabling': 'Waiting for admin…',
       'pendingDisabling': 'Restoring…',

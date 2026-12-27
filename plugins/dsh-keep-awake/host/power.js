@@ -4,7 +4,7 @@
  * Ordinary power assertions stop idle sleep but not clamshell sleep. The only
  * reliable way to keep an Apple Silicon Mac awake with the lid closed is the
  * root-only `pmset -a disablesleep 1` setting. This controller turns it on
- * through one native administrator prompt, then leaves a detached root helper
+ * through one native authorization prompt, then leaves a detached root helper
  * watching a lease and the DSH process so the setting is restored when DSH
  * stops managing it.
  */
@@ -12,16 +12,21 @@
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 const PMSET = '/usr/bin/pmset'
 const OSASCRIPT = '/usr/bin/osascript'
+const SUDO = '/usr/bin/sudo'
+const BIOUTIL = '/usr/bin/bioutil'
+const PAM_SUDO_FILES = ['/etc/pam.d/sudo', '/etc/pam.d/sudo_local']
 const HELPER_DIRECTORY = '/private/var/run'
 const LEASE_INTERVAL_MS = 2_000
 const LEASE_STALE_SECONDS = 120
 const ENABLE_TIMEOUT_MS = 12_000
 const DISABLE_TIMEOUT_MS = 10_000
+const SUDO_COMMAND_TIMEOUT_MS = 15_000
 const ADMIN_TIMEOUT_MS = 5 * 60 * 1_000
 const PREVIEW_DELAY_MS = 650
 const PREVIEW_RESTORE_DELAY_MS = 260
@@ -65,6 +70,43 @@ export function parseSleepDisabled(output) {
     throw Object.assign(new Error('macOS pmset output did not include SleepDisabled'), { code: 'state-read-failed' })
   }
   return match[1] === '1'
+}
+
+/**
+ * Whether a PAM service file enables Touch ID for sudo. Comments do not count.
+ * @param {string} contents - contents of a PAM service file.
+ * @returns {boolean} whether an active line loads pam_tid.so.
+ */
+export function pamUsesTouchId(contents) {
+  return String(contents).split(/\r?\n/).some((line) => {
+    const trimmed = line.trim()
+    return trimmed !== '' && !trimmed.startsWith('#') && /\bpam_tid\.so\b/.test(trimmed)
+  })
+}
+
+/**
+ * Whether `bioutil -r` reports usable biometric unlock for the current user.
+ * Macs without Touch ID hardware print no unlock line at all.
+ * @param {string} output - stdout of `/usr/bin/bioutil -r`.
+ * @returns {boolean} whether Touch ID can authenticate this user.
+ */
+export function biometricsUsable(output) {
+  const text = String(output)
+  const effective = /^\s*Effective biometrics for unlock:\s*(\d+)\s*$/m.exec(text)
+  if (effective !== null) return effective[1] !== '0'
+  const enabled = /^\s*Biometrics for unlock:\s*(\d+)\s*$/m.exec(text)
+  return enabled !== null && enabled[1] !== '0'
+}
+
+/**
+ * Encode a shell script for `sudo /bin/sh -c`. The script travels as base64
+ * so no escaping depends on its text.
+ * @param {string} shellScript - root script to run.
+ * @returns {string} command for `/bin/sh -c`.
+ */
+export function buildSudoCommand(shellScript) {
+  const encoded = Buffer.from(shellScript, 'utf8').toString('base64')
+  return `printf %s ${encoded} | /usr/bin/base64 -D | /bin/sh -s`
 }
 
 /**
@@ -201,13 +243,48 @@ function controllerError(code, message, cause) {
 }
 
 /**
+ * Whether Touch ID can authorize sudo on this Mac.
+ * @param {string} [platform] - current platform (overridable in tests).
+ * @returns {Promise<boolean>} whether pam_tid and usable biometrics are present.
+ */
+async function detectTouchIdSudo(platform = process.platform) {
+  if (platform !== 'darwin') return false
+  let configured = false
+  for (const path of PAM_SUDO_FILES) {
+    try {
+      if (pamUsesTouchId(await readFile(path, 'utf8'))) {
+        configured = true
+        break
+      }
+    } catch {
+      // A missing sudo_local is normal on older macOS releases.
+    }
+  }
+  if (!configured) return false
+  try {
+    const { stdout } = await collect(BIOUTIL, ['-r'], { timeout: 5_000 })
+    return biometricsUsable(stdout)
+  } catch {
+    return false
+  }
+}
+
+/** Whether sudo failed because it could not obtain credentials without a prompt. */
+function sudoNeedsAuthorization(error) {
+  const text = `${error?.stderr ?? ''}\n${error?.message ?? ''}`
+  return /a password is required|a terminal is required|no askpass program/i.test(text)
+}
+
+/**
  * The DSH Keep Awake controller.
  *
  * One instance owns one DSH process's view of the system setting. Enabling
- * starts an administrator request in the background; the client polls
- * `status()` while the native prompt is open. Disabling uses the detached
+ * starts an authorization request in the background; the client polls
+ * `status()` while the native prompt is open. When sudo is configured for
+ * Touch ID, that authorization prompt is macOS's Touch ID dialog; otherwise
+ * it is the system administrator password dialog. Disabling uses the detached
  * helper when this instance started it, and falls back to another
- * administrator request when the setting was enabled outside this instance.
+ * authorization request when the setting was enabled outside this instance.
  */
 export class KeepAwakeController {
   /**
@@ -238,7 +315,10 @@ export class KeepAwakeController {
     this.previewEnabled = false
 
     this.readSleepDisabled = options.readSleepDisabled ?? (() => this.#readSleepDisabledFromSystem())
-    this.runPrivileged = options.runPrivileged ?? (script => this.#runAsAdministrator(script))
+    this.canUseTouchId = options.canUseTouchId ?? (() => detectTouchIdSudo(this.platform))
+    this.runWithTouchId = options.runWithTouchId ?? (script => this.#runWithTouchId(script))
+    this.runAsAdministrator = options.runAsAdministrator ?? (script => this.#runAsAdministrator(script))
+    this.runPrivileged = options.runPrivileged ?? (script => this.#runPrivileged(script))
   }
 
   /** Whether this installation can control macOS sleep. */
@@ -436,6 +516,44 @@ export class KeepAwakeController {
     }
   }
 
+  async #runPrivileged(script) {
+    if (await this.canUseTouchId()) {
+      try {
+        await this.runWithTouchId(script)
+        return
+      } catch (error) {
+        if (error?.code !== 'authorization-failed') throw error
+        this.logger?.info?.(`keep-awake: Touch ID authorization unavailable, asking for the administrator password: ${error.message}`)
+      }
+    }
+    await this.runAsAdministrator(script)
+  }
+
+  async #runWithTouchId(script) {
+    await this.#ensureSudoAuthorization()
+    try {
+      await collect(SUDO, ['-n', '/bin/sh', '-c', buildSudoCommand(script)], { timeout: SUDO_COMMAND_TIMEOUT_MS })
+    } catch (error) {
+      if (sudoNeedsAuthorization(error)) {
+        throw controllerError('authorization-failed', error?.stderr?.trim?.() || error?.message || String(error), error)
+      }
+      throw controllerError('power-command-failed', error?.stderr?.trim?.() || error?.message || String(error), error)
+    }
+  }
+
+  async #ensureSudoAuthorization() {
+    try {
+      await collect(SUDO, ['-v'], { timeout: ADMIN_TIMEOUT_MS + 10_000 })
+    } catch (error) {
+      const timedOut = error?.killed === true || (error?.signal !== null && error?.signal !== undefined)
+      throw controllerError(
+        timedOut ? 'authorization-timeout' : 'authorization-failed',
+        error?.stderr?.trim?.() || error?.message || String(error),
+        error,
+      )
+    }
+  }
+
   async #readSleepDisabledFromSystem() {
     const { stdout } = await collect(PMSET, ['-g'])
     return parseSleepDisabled(stdout)
@@ -513,6 +631,8 @@ export class KeepAwakeController {
 export const internals = Object.freeze({
   PMSET,
   OSASCRIPT,
+  SUDO,
+  BIOUTIL,
   HELPER_DIRECTORY,
   LEASE_STALE_SECONDS,
   ENABLE_TIMEOUT_MS,

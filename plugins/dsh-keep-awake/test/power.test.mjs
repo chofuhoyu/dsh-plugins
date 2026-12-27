@@ -10,6 +10,9 @@ import {
   buildAdminAppleScript,
   buildHelperScript,
   buildLaunchScript,
+  buildSudoCommand,
+  biometricsUsable,
+  pamUsesTouchId,
   parseSleepDisabled,
 } from '../host/power.js'
 
@@ -70,6 +73,34 @@ test('parseSleepDisabled reads the macOS 27 line', () => {
   assert.equal(parseSleepDisabled('System-wide power settings:\n SleepDisabled\t\t0\n'), false)
   assert.equal(parseSleepDisabled('SleepDisabled 1\n'), true)
   assert.throws(() => parseSleepDisabled('sleep 1\n'), { code: 'state-read-failed' })
+})
+
+test('pamUsesTouchId counts only active pam_tid lines', () => {
+  assert.equal(pamUsesTouchId('auth sufficient pam_tid.so\n'), true)
+  assert.equal(pamUsesTouchId('# auth sufficient pam_tid.so\n'), false)
+  assert.equal(pamUsesTouchId('auth include sudo_local\nauth required pam_opendirectory.so\n'), false)
+})
+
+test('biometricsUsable reads usable unlock biometrics', () => {
+  assert.equal(biometricsUsable('User Touch ID configuration:\n\tEffective biometrics for unlock: 1\n'), true)
+  assert.equal(biometricsUsable('Effective biometrics for unlock: 0\n'), false)
+  assert.equal(biometricsUsable('Biometrics for unlock: 1\n'), true)
+  assert.equal(biometricsUsable('Operation performed successfully.\n'), false)
+})
+
+test('the sudo command carries the script as base64', () => {
+  const script = '#!/bin/sh\necho "it\'s safe; $(not run)"\n'
+  const command = buildSudoCommand(script)
+  const encoded = /printf %s ([A-Za-z0-9+/=]+)/.exec(command)?.[1]
+  assert.ok(encoded, 'sudo command contains the encoded script')
+  assert.equal(Buffer.from(encoded, 'base64').toString('utf8'), script)
+  assert.match(command, /\/bin\/sh -s/)
+})
+
+test('the sudo command runs the encoded script', { skip: process.platform !== 'darwin' }, () => {
+  const result = spawnSync('/bin/sh', ['-c', buildSudoCommand('printf ok')], { encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stdout, 'ok')
 })
 
 test('helper restores sleep when the stop file appears', { skip: process.platform !== 'darwin' }, async (t) => {
@@ -269,5 +300,119 @@ test('turning off an externally enabled setting requests a direct restore', asyn
   await controller.disable()
   assert.match(scripts[0], /pmset' -a disablesleep 0/)
   assert.equal((await controller.status()).enabled, false)
+  controller.dispose()
+})
+
+test('Touch ID authorization is used when sudo supports it', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  const calls = []
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    canUseTouchId: async () => true,
+    runWithTouchId: async () => {
+      calls.push('touch-id')
+      sleepDisabled = true
+    },
+    runAsAdministrator: async () => {
+      calls.push('password')
+      sleepDisabled = true
+    },
+    enableTimeoutMs: 500,
+  })
+  await controller.enable()
+  const status = await controller.status()
+  assert.deepEqual(calls, ['touch-id'])
+  assert.equal(status.enabled, true)
+  assert.equal(status.managed, true)
+  controller.dispose()
+})
+
+test('a failed Touch ID authorization falls back to the administrator prompt', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  const calls = []
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    canUseTouchId: async () => true,
+    runWithTouchId: async () => {
+      calls.push('touch-id')
+      throw Object.assign(new Error('Touch ID failed'), { code: 'authorization-failed' })
+    },
+    runAsAdministrator: async () => {
+      calls.push('password')
+      sleepDisabled = true
+    },
+    enableTimeoutMs: 500,
+  })
+  await controller.enable()
+  assert.deepEqual(calls, ['touch-id', 'password'])
+  assert.equal((await controller.status()).enabled, true)
+  controller.dispose()
+})
+
+test('a Touch ID timeout does not fall back to the password prompt', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  const calls = []
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    canUseTouchId: async () => true,
+    runWithTouchId: async () => {
+      throw Object.assign(new Error('Touch ID timed out'), { code: 'authorization-timeout' })
+    },
+    runAsAdministrator: async () => {
+      calls.push('password')
+      sleepDisabled = true
+    },
+    enableTimeoutMs: 50,
+  })
+  await controller.enable()
+  const status = await controller.status()
+  assert.deepEqual(calls, [])
+  assert.equal(status.enabled, false)
+  assert.equal(status.errorCode, 'authorization-timeout')
+  controller.dispose()
+})
+
+test('the administrator prompt is used directly when Touch ID is unavailable', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  const calls = []
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    canUseTouchId: async () => false,
+    runWithTouchId: async () => {
+      calls.push('touch-id')
+    },
+    runAsAdministrator: async () => {
+      calls.push('password')
+      sleepDisabled = true
+    },
+    enableTimeoutMs: 500,
+  })
+  await controller.enable()
+  assert.deepEqual(calls, ['password'])
+  assert.equal((await controller.status()).enabled, true)
   controller.dispose()
 })

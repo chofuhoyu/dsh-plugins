@@ -19,9 +19,9 @@ dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#m
 - 会话标题栏的工具区，常驻在会话页；
 - 首页新会话行，和工作区、模式、新建工作树并排；
 
-休眠允许时图标是月亮，阻止休眠时图标是太阳。把鼠标停在开关上会显示一行提示：需要管理员权限 · 系统级设置 · Mac 将保持唤醒。
+休眠允许时图标是月亮，阻止休眠时图标是太阳。把鼠标停在开关上会显示一行提示：需要管理员授权（支持 Touch ID） · 系统级设置 · Mac 将保持唤醒。
 
-打开开关后，DSH 会请求 macOS 管理员授权，然后关闭系统休眠。即使合盖，Mac 也会保持唤醒，DSH 可以继续运行；网络连接仍需由系统正常维持。
+打开开关后，DSH 会请求 macOS 管理员授权（配置了 Touch ID 时优先使用 Touch ID），然后关闭系统休眠。即使合盖，Mac 也会保持唤醒，DSH 可以继续运行；网络连接仍需由系统正常维持。
 
 ## 系统行为
 
@@ -29,10 +29,27 @@ macOS 上普通的防休眠断言（`caffeinate`、IOKit power assertion）只�
 
 插件的实现分为两步：
 
-1. 通过系统自带的 AppleScript 授权弹窗请求一次管理员权限，把 `disablesleep` 设为 1。插件不接触、不保存管理员密码。
+1. 通过 `sudo` 的 Touch ID 授权，或系统自带的 AppleScript 管理员密码弹窗，请求一次管理员权限，把 `disablesleep` 设为 1。插件不接触、不保存管理员密码。
 2. 以独立 session 启动一个只执行固定 `pmset` 命令的 root helper。helper 监视租约、停止标记和 DSH 进程；关闭开关、退出 DSH 或进程失联时会恢复 `disablesleep 0`。插件卸载时也会发出停止标记。
 
 开关每次读取的是 macOS 的当前真实状态（`pmset -g`），因此其他工具改动休眠设置时界面也会跟着变化。如果休眠限制不是由当前 DSH 进程开启的，关闭开关时仍会请求管理员授权。
+
+## Touch ID 授权
+
+插件优先使用 macOS 的 Touch ID 授权，前提是本机同时满足：
+
+- 有可用的 Touch ID，当前用户已启用指纹；
+- `sudo` 的 PAM 配置中加载了 `pam_tid.so`（位于 `/etc/pam.d/sudo` 或 `/etc/pam.d/sudo_local`）。
+
+满足条件时，开启或关闭开关会调用 `sudo` 请求授权，系统显示 Touch ID 提示，不再要求输入管理员密码。插件不读取、不保存密码，也不修改 PAM 或 sudoers 配置。
+
+如果 Touch ID 不可用、被取消或没有通过，插件会回退到系统自带的管理员密码弹窗。在 macOS 14 及以上，如果 `sudo` 还没有启用 Touch ID，可以把下面这行加入 `/etc/pam.d/sudo_local`，再重新操作开关：
+
+```text
+auth       sufficient     pam_tid.so
+```
+
+也可以在终端里运行 `sudo -v`，确认这个配置已经生效。
 
 ## 注意事项
 
@@ -63,7 +80,7 @@ npm run preview -- dsh-keep-awake --scenario keep-awake-toggle
 npm --prefix plugins/dsh-keep-awake test
 ```
 
-也可以直接运行 `node --test plugins/dsh-keep-awake/test/*.test.mjs`。检查覆盖 `pmset` 输出解析、root helper 脚本、控制器状态机、页面路由，以及 Client 半的两个可见位置、状态播报插槽的注册和渲染。helper 测试使用临时目录和假的 `pmset`，不需要管理员权限。
+也可以直接运行 `node --test plugins/dsh-keep-awake/test/*.test.mjs`。检查覆盖 `pmset` 输出解析、root helper 脚本、控制器状态机、Touch ID 授权检测与回退、页面路由，以及 Client 半的两个可见位置、状态播报插槽的注册和渲染。helper 测试使用临时目录和假的 `pmset`，不需要管理员权限。
 
 ## 文件结构
 
