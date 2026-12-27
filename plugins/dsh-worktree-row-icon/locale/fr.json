@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Icône d’arbre de travail dans la ligne",
+    "description": "Affiche une icône de branche Git après l’heure de la session lorsque celle-ci travaille dans son propre arbre de travail. Nécessite le service d’arbres de travail du paquet Forge, qui fournit la projection sessionWorktree."
+  }
+}

@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
 .kaw-thumb { position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-primary); transition:transform 140ms ease; }
 .kaw-track[data-on='true'] .kaw-thumb { transform:translateX(10px); }
 .kaw-tooltip { position:absolute; z-index:1100; top:calc(100% + 8px); right:0; display:inline-flex; box-sizing:border-box; width:max-content; max-width:min(50vw, calc(100vw - 24px)); padding:3px 7px; border-radius:var(--dsw-radius-sm); background:var(--dsw-alias-tooltip-bg); color:var(--dsw-alias-tooltip-label); font-size:13px; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; visibility:hidden; opacity:0; transform:translateY(-2px); transition:opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms; }
-.kaw-control:hover .kaw-tooltip, .kaw-control:focus-within .kaw-tooltip { visibility:visible; opacity:1; transform:none; transition-delay:0s; }
+.kaw-control:hover .kaw-tooltip, .kaw-chip:focus-visible + .kaw-tooltip { visibility:visible; opacity:1; transform:none; transition-delay:0s; }
 @media (prefers-reduced-motion: reduce) {
   .kaw-track, .kaw-thumb, .kaw-tooltip { transition:none; }
 }

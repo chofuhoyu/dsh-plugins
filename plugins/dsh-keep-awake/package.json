@@ -1,6 +1,6 @@
 {
   "name": "dsh-keep-awake",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Prevent macOS system sleep, including with the lid closed, so DSH can keep running. The switch appears in the session header and the new-session row.",
   "type": "module",
   "main": "index.js",

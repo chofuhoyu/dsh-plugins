@@ -33,11 +33,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798384875,
+          "publishTimestamp": 1798386502,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
             "path": "plugins/dsh-always-auto"
           },
           "engines": {
@@ -76,11 +76,11 @@
       "versions": [
         {
           "version": "0.7.0",
-          "publishTimestamp": 1798384875,
+          "publishTimestamp": 1798386502,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
             "path": "plugins/dsh-auto-review-feedback"
           },
           "engines": {
@@ -106,12 +106,12 @@
       },
       "versions": [
         {
-          "version": "0.1.0",
-          "publishTimestamp": 1798384875,
+          "version": "0.1.1",
+          "publishTimestamp": 1798386502,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
             "path": "plugins/dsh-keep-awake"
           },
           "engines": {
@@ -140,11 +140,11 @@
       "versions": [
         {
           "version": "0.3.0",
-          "publishTimestamp": 1798384875,
+          "publishTimestamp": 1798386502,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
             "path": "plugins/dsh-model-shift"
           },
           "engines": {
@@ -185,11 +185,11 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798384875,
+          "publishTimestamp": 1798386502,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
             "path": "plugins/dsh-notify"
           },
           "engines": {
@@ -226,12 +226,55 @@
       "versions": [
         {
           "version": "0.2.0",
-          "publishTimestamp": 1798384875,
+          "publishTimestamp": 1798386502,
           "source": {
             "type": "git",
             "url": "https://github.com/chofuhoyu/dsh-plugins",
-            "commit": "844d145d919283d93e011ca1a854c3223d749f49",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
             "path": "plugins/dsh-relay"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "dsh-worktree-row-icon",
+      "title": {
+        "en": "Worktree row icon",
+        "de": "Arbeitsbaum-Symbol in der Zeile",
+        "es": "Icono de árbol de trabajo en la fila",
+        "fr": "Icône d’arbre de travail dans la ligne",
+        "ja": "ワークツリーの行内アイコン",
+        "pt": "Ícone de árvore de trabalho na linha",
+        "ru": "Значок рабочего дерева в строке",
+        "zh": "工作树行内图标"
+      },
+      "description": {
+        "en": "Shows a git-branch icon after a Session's time label while the Session works in its own worktree. Requires the Forge bundle's worktree service, which provides the sessionWorktree projection.",
+        "de": "Zeigt ein Git-Branch-Symbol nach der Zeitangabe einer Sitzung, während die Sitzung in ihrem eigenen Arbeitsbaum arbeitet. Erfordert den Arbeitsbaumdienst des Forge-Pakets, der die sessionWorktree-Projektion bereitstellt.",
+        "es": "Muestra un icono de rama de git después de la hora de la sesión mientras la sesión trabaja en su propio árbol de trabajo. Requiere el servicio de árboles de trabajo del paquete Forge, que aporta la proyección sessionWorktree.",
+        "fr": "Affiche une icône de branche Git après l’heure de la session lorsque celle-ci travaille dans son propre arbre de travail. Nécessite le service d’arbres de travail du paquet Forge, qui fournit la projection sessionWorktree.",
+        "ja": "セッションが専用のワークツリーで動作している間、時間ラベルの後に git ブランチアイコンを表示します。sessionWorktree プロジェクションを提供する Forge バンドルのワークツリーサービスを有効にする必要があります。",
+        "pt": "Mostra um ícone de branch Git depois do horário da sessão enquanto a sessão trabalha em sua própria árvore de trabalho. Requer o serviço de árvores de trabalho do pacote Forge, que fornece a projeção sessionWorktree.",
+        "ru": "Показывает значок ветки Git после времени сеанса, пока сеанс работает в собственном рабочем дереве. Требуется служба рабочих деревьев из пакета Forge, предоставляющая проекцию sessionWorktree.",
+        "zh": "会话在自己的工作树中运行时，在时间标签后显示 git 分支图标。需要启用 Forge 插件包中的工作树服务，由它提供 sessionWorktree 投影。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNMTEuNSAxMC41VjI1LjUiIHN0cm9rZT0iIzRCNkZBNSIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0yNC41IDEwLjVDMjQuNSAxNi4zIDIwLjEgMTguMiAxMS41IDIwLjEiIHN0cm9rZT0iIzRCNkZBNSIgc3Ryb2tlLXdpZHRoPSIyLjQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgogIDxjaXJjbGUgY3g9IjExLjUiIGN5PSI4LjciIHI9IjMiIGZpbGw9IiM0QjZGQTUiLz4KICA8Y2lyY2xlIGN4PSIyNC41IiBjeT0iOC43IiByPSIzIiBmaWxsPSIjNEI2RkE1Ii8+CiAgPGNpcmNsZSBjeD0iMTEuNSIgY3k9IjI3LjMiIHI9IjMiIGZpbGw9IiM0QjZGQTUiLz4KPC9zdmc+Cg==",
+      "repository": {
+        "url": "https://github.com/chofuhoyu/dsh-plugins",
+        "directory": "plugins/dsh-worktree-row-icon"
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1798386502,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "e770b08ee3fbce146c06a972fb865f33245aaaea",
+            "path": "plugins/dsh-worktree-row-icon"
           },
           "engines": {
             "dsh": "^0.4.0-rc.1"
