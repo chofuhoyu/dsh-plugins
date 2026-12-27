@@ -130,6 +130,7 @@ window.__ModuleLoader__.load({
   .kaw-chip:not([data-on='true']):not([data-tone='error']):hover:not([aria-disabled='true']) { background:var(--dsw-alias-interactive-bg-hover); }
 }
 .kaw-glyph { display:inline-flex; flex:none; align-items:center; justify-content:center; width:16px; height:16px; }
+.kaw-chip[data-on='true'] .kaw-glyph { color:var(--dsw-alias-state-warn-primary); }
 .kaw-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .kaw-track { position:relative; flex:none; box-sizing:border-box; width:24px; height:14px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); transition:background-color 140ms ease; }
 .kaw-track[data-on='true'] { background:var(--dsw-alias-state-warn-primary); }
@@ -406,8 +407,20 @@ window.__ModuleLoader__.load({
         stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
         'aria-hidden': true,
       },
-      h('path', { d: 'M19.6 14.9A8.3 8.3 0 0 1 9.1 4.4 8.7 8.7 0 1 0 19.6 14.9Z' }),
-      h('path', { d: 'M4.5 4.5 19.5 19.5' }))
+      h('path', {
+        d: 'M19.6 14.9A8.3 8.3 0 0 1 9.1 4.4 8.7 8.7 0 1 0 19.6 14.9Z',
+        fill: 'currentColor', fillOpacity: 0.14,
+      }))
+    }
+
+    function SunIcon({ size = 15 }) {
+      return h('svg', {
+        viewBox: '0 0 24 24', width: size, height: size, fill: 'none',
+        stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round',
+        'aria-hidden': true,
+      },
+      h('circle', { cx: 12, cy: 12, r: 3.8, fill: 'currentColor', fillOpacity: 0.16 }),
+      h('path', { d: 'M12 2.7v2.2M12 19.1v2.2M2.7 12h2.2M19.1 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6' }))
     }
 
     function WarningIcon() {
@@ -474,7 +487,7 @@ window.__ModuleLoader__.load({
             void toggle()
           },
         },
-        h('span', { className: 'kaw-glyph' }, h(MoonIcon)),
+        h('span', { className: 'kaw-glyph', 'data-icon': on ? 'sun' : 'moon' }, on ? h(SunIcon) : h(MoonIcon)),
         h('span', { className: 'kaw-label' }, chipLabel(status, t)),
         h('span', { className: 'kaw-track', 'data-on': on ? 'true' : 'false', 'aria-hidden': true },
           h('span', { className: 'kaw-thumb' }))),

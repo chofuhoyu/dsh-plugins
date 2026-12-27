@@ -1,4 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" role="img" aria-label="Keep awake">
-  <path d="M25.1 5.7a12.8 12.8 0 1 0 5.4 22.6 10.1 10.1 0 0 1-5.4-22.6Z" fill="#3B5BDB"/>
-  <path d="M6.7 6.4 29.6 29.6" fill="none" stroke="#F5A524" stroke-width="3.4" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="kaw-sun" x1="18" y1="11" x2="18" y2="25" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFD36E"/>
+      <stop offset="1" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="#E8920B" stroke-width="2.6" stroke-linecap="round">
+    <path d="M18 3.8v3.4M18 28.8v3.4M3.8 18h3.4M28.8 18h3.4M7.95 7.95l2.4 2.4M25.65 25.65l2.4 2.4M28.05 7.95l-2.4 2.4M10.35 25.65l-2.4 2.4"/>
+  </g>
+  <circle cx="18" cy="18" r="7" fill="url(#kaw-sun)"/>
 </svg>

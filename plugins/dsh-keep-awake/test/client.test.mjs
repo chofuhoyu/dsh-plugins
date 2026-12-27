@@ -143,6 +143,10 @@ function findSwitch(tree) {
   return flatten(tree).find(node => node.props?.role === 'switch')
 }
 
+function findIcon(tree) {
+  return flatten(tree).find(node => node.props?.['data-icon'] !== undefined)
+}
+
 function findStatus(tree) {
   return flatten(tree).find(node => node.props?.role === 'status')
 }
@@ -216,6 +220,7 @@ test('a compact switch loads the off state, renders in both compact slots, and t
   assert.equal(switchNode.props['aria-checked'], false)
   assert.equal(switchNode.props['data-keep-awake'], 'header')
   assert.equal(switchNode.props['aria-label'], undefined)
+  assert.equal(findIcon(loaded).props['data-icon'], 'moon')
   assert.match(textOf(loaded), /keep-awake\.label/)
   const description = flatten(loaded).find(node => node.props?.id === switchNode.props['aria-describedby'])
   assert.ok(description, 'the compact switch points at its purpose description')
@@ -262,6 +267,7 @@ test('the session panel renders the active state and its lid-close warning', asy
   assert.match(textOf(byId.get(describedBy[1])), /keep-awake\.detailOn/)
   const header = renderNode(client.registrations[0].component({ t: client.t }))
   assert.match(textOf(header), /keep-awake\.on/)
+  assert.equal(findIcon(header).props['data-icon'], 'sun')
   client.cleanup()
 })
 
