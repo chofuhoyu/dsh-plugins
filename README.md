@@ -120,7 +120,7 @@ npm run preview -- dsh-notify --scenario approval-notify
 runner 会把它们一起安装并构建到同一个隔离 profile，控制页仍复用同一套场景库：
 
 ```sh
-npm run preview -- dsh-auto-review-feedback --scenario review-font-size \
+npm run preview -- dsh-auto-review-feedback --scenario migration-0-4-unified \
   --with dsh-always-auto --with dsh-model-shift --with dsh-notify --with dsh-relay
 ```
 
