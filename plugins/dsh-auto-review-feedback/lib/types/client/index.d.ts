@@ -1,5 +1,6 @@
-/** Browser half: install the locale/styles and elect the auto-review-feedback card. */
+/** Browser half: register the locale/styles and elect the auto-review-feedback card. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis';
+import './styles.css';
 /** Required client services: slots, copy, keyboard input, and the shell actions the overlay reuses. */
 export declare const inject: string[];
 /**

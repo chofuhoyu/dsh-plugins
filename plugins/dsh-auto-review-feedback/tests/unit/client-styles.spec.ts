@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { STYLES } from '../../src/client/styles.js'
-import { REVIEW_STYLES } from '../../src/client/review-styles.js'
+
+const STYLES = readFileSync(new URL('../../src/client/styles.css', import.meta.url), 'utf8')
+const REVIEW_MARKER = '/* Review surface styles */'
+const REVIEW_STYLES = STYLES.slice(STYLES.indexOf(REVIEW_MARKER) + REVIEW_MARKER.length)
 
 /** Read one top-level rule body without depending on the rest of the sheet's formatting. */
 function blockIn(styles: string, selector: string): string {

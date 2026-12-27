@@ -1,4 +1,4 @@
-/** Browser half: install the locale/styles and elect the auto-review-feedback card. */
+/** Browser half: register the locale/styles and elect the auto-review-feedback card. */
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
@@ -10,7 +10,7 @@ import { fetchConfig, uiLocale } from './api.js'
 import { en, NS, zh } from './locales.js'
 import { AutoReviewFeedbackPanel, type AutoReviewFeedbackInjected } from './panel.js'
 import { compileClientPattern, matchApproval, type MatchedApproval } from './select.js'
-import { installStyles } from './styles.js'
+import './styles.css'
 import { disposeFeedbackToast, FeedbackToastView } from './toast.js'
 import { disposeDeliveryWatch } from './delivery-watch.js'
 
@@ -24,7 +24,6 @@ export const inject = ['slots', 'locale', 'shortcuts', 'layout', 'uiWorkspace']
  */
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'auto-review-feedback: locale')
-  ctx.effect(() => installStyles(), 'auto-review-feedback: styles')
   const lifetime = new AbortController()
   ctx.effect(() => () => { lifetime.abort(); disposeFeedbackToast(); disposeDeliveryWatch() }, 'auto-review-feedback: lifetime')
   const getLocale = (): string => uiLocale(ctx.locale.getSnapshot().active)
