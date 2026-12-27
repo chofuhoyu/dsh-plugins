@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Ícone de árvore de trabalho na linha",
+    "description": "Mostra um ícone de branch Git depois do horário da sessão enquanto seu diretório de trabalho atual estiver dentro de uma árvore de trabalho Git registrada em seu log, tenha ela começado ali ou criado ou entrado em uma com a ferramenta de árvores de trabalho. Requer o serviço de árvores de trabalho do pacote Forge para registrar as árvores de trabalho."
+  }
+}
