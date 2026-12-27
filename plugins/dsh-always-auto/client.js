@@ -11,8 +11,49 @@
  * shipped permission surfaces' token set, so their colors, glyphs, spacing, and
  * dropdown chrome match the native selectors exactly.
  */
+
+/*
+ * These rules are the shipped PermissionRow.module.css and
+ * PermissionSelect.module.css declarations with local class names. Keeping
+ * the same tokens, sizes, and breakpoints is what makes the custom controls
+ * indistinguishable from the native selectors.
+ *
+ * The stylesheet travels in the client module metadata, so DSH owns its
+ * <style data-plugin="dsh-always-auto" data-path="client.js"> node across
+ * plugin unload, replacement, and HMR instead of a manually injected tag.
+ */
+const CSS = `
+.dsh-aa-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
+.dsh-aa-rowText{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:48px}
+@media (max-width:767px){html:not([data-windows-titlebar]):not([data-platform='darwin']) .dsh-aa-rowText{padding-right:16px}}
+.dsh-aa-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}
+.dsh-aa-desc{font-size:12px;font-weight:400;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.dsh-aa-selector{display:inline-flex;align-items:center;gap:12px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font:inherit;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer}
+@media (hover:hover){.dsh-aa-selector:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-aa-selector:disabled{cursor:default}
+.dsh-aa-rowChevron{flex:none}
+.dsh-aa-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;height:28px;padding:0 4px 0 8px;border:none;border-radius:var(--dsw-radius-sm);outline:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;font-weight:500;cursor:pointer}
+@media (hover:hover){.dsh-aa-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dsh-aa-trigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
+.dsh-aa-trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}
+.dsh-aa-triggerIcon{display:inline-flex;flex:0 0 auto}
+.dsh-aa-triggerIcon svg{width:14px;height:14px}
+.dsh-aa-triggerLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-aa-optionLabel{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}
+.dsh-aa-optionLabelText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dsh-aa-badge{flex:none;color:var(--dsw-alias-label-tertiary);font-size:8px;line-height:10px;font-weight:500;letter-spacing:.2px}
+.dsh-aa-triggerChevron{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-caption);transition:transform 120ms ease}
+@container (max-width:460px){.dsh-aa-trigger:has(.dsh-aa-triggerIcon) .dsh-aa-triggerLabel{display:none}}
+.dsh-aa-triggerChevronOpen{transform:rotate(180deg)}
+`
+
 window.__ModuleLoader__.load({
   id: 'dsh-always-auto',
+  meta: () => ({
+    stylesheets: {
+      'client.js': { text: () => CSS },
+    },
+  }),
   factory(require) {
     const React = require('react')
     const {
@@ -88,50 +129,6 @@ window.__ModuleLoader__.load({
       close: 'Close',
     }
 
-    /*
-     * These rules are the shipped PermissionRow.module.css and
-     * PermissionSelect.module.css declarations with local class names. Keeping
-     * the same tokens, sizes, and breakpoints is what makes the custom controls
-     * indistinguishable from the native selectors.
-     */
-    const CSS = `
-.dsh-aa-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
-.dsh-aa-rowText{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding-right:48px}
-@media (max-width:767px){html:not([data-windows-titlebar]):not([data-platform='darwin']) .dsh-aa-rowText{padding-right:16px}}
-.dsh-aa-title{font-size:14px;font-weight:400;line-height:22px;color:var(--dsw-alias-label-primary)}
-.dsh-aa-desc{font-size:12px;font-weight:400;line-height:18px;color:var(--dsw-alias-label-tertiary)}
-.dsh-aa-selector{display:inline-flex;align-items:center;gap:12px;height:36px;padding:0 14px;border:none;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-module-platform);font:inherit;font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary);cursor:pointer}
-@media (hover:hover){.dsh-aa-selector:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-.dsh-aa-selector:disabled{cursor:default}
-.dsh-aa-rowChevron{flex:none}
-.dsh-aa-trigger{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:220px;height:28px;padding:0 4px 0 8px;border:none;border-radius:var(--dsw-radius-sm);outline:none;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;font-weight:500;cursor:pointer}
-@media (hover:hover){.dsh-aa-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
-.dsh-aa-trigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
-.dsh-aa-trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}
-.dsh-aa-triggerIcon{display:inline-flex;flex:0 0 auto}
-.dsh-aa-triggerIcon svg{width:14px;height:14px}
-.dsh-aa-triggerLabel{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-aa-optionLabel{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%}
-.dsh-aa-optionLabelText{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dsh-aa-badge{flex:none;color:var(--dsw-alias-label-tertiary);font-size:8px;line-height:10px;font-weight:500;letter-spacing:.2px}
-.dsh-aa-triggerChevron{display:inline-flex;flex:0 0 auto;color:var(--dsw-alias-label-caption);transition:transform 120ms ease}
-@container (max-width:460px){.dsh-aa-trigger:has(.dsh-aa-triggerIcon) .dsh-aa-triggerLabel{display:none}}
-.dsh-aa-triggerChevronOpen{transform:rotate(180deg)}
-`
-
-    /** Install the plugin stylesheet once; the returned disposer removes it. */
-    function installStyles() {
-      if (typeof document === 'undefined') return () => {}
-      if (document.querySelector('style[data-plugin="dsh-always-auto"]') !== null) return () => {}
-      const style = document.createElement('style')
-      style.dataset.plugin = 'dsh-always-auto'
-      style.textContent = CSS
-      document.head.appendChild(style)
-      return () => {
-        style.remove()
-      }
-    }
-
     /** One tiny external store shared by React components and imperative reads. */
     function createStore(initial) {
       let value = initial
@@ -154,7 +151,7 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Subscribe a component to a store with React 18's external-store hook. */
+    /** Subscribe a component to a store with React 19's external-store hook. */
     function useStore(store) {
       return React.useSyncExternalStore(store.subscribe, store.get, store.get)
     }
@@ -539,7 +536,6 @@ window.__ModuleLoader__.load({
         ru: en,
         pt: en,
       }), 'always-auto: locale dictionaries')
-      ctx.effect(() => installStyles(), 'always-auto: styles')
 
       const t = ctx.locale.bind(NS)
       const catalogs = createCatalog(ctx)
@@ -550,10 +546,10 @@ window.__ModuleLoader__.load({
       const permissionForm = ctx.configForms.get('permission')
       const autoForm = ctx.configForms.get('always-auto')
 
-      ctx.slots.inject('settings.general.item', () => {
+      ctx.slots.inject('settings.general.group.display.item', () => {
         try {
           return ctx.slots.register({
-            name: 'settings.general.item',
+            name: 'settings.general.group.display.item',
             id: 'permission',
             order: -20,
             priority: -1,
@@ -624,6 +620,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    return { inject: ['commandUi', 'connection', 'sessions', 'slots', 'locale', 'remote', 'remote.permissionPresets', 'configForms'], apply }
+    return { inject: ['commandUi', 'connection', 'sessions', 'slots', 'locale', 'remote', 'remote:permissionPresets', 'configForms'], apply }
   },
 })
