@@ -12,6 +12,10 @@ DeepSeek Harness 的通知中心。它监听 DSH 中需要人处理的事件，�
 
 在插件管理器中打开本插件的页面，可以单独关闭 Bark 或本地通知组件而不影响通知中心和其他渠道。通知中心是通用的 Hub；其他渠道（例如飞书通知）通过 `notify` 服务注册，不需要修改本插件。
 
+## 兼容版本
+
+当前版本在 DSH 0.4.0-rc.1 上验证，`package.json` 的 `engines.dsh` 声明为 `^0.4.0-rc.1`。通知中心以 `{ prepend: true }` 注册审批与结构化提问的 waterfall 监听器，先记录待处理请求，再通过 `next()` 委托给真正的回答者，不改变用户看到的卡片或审批结果。自动审查通知在委托返回后读取 `dsh-auto-review-feedback` 的译文；未安装该插件、翻译未完成、失败或审批已经处理时，退回审查意见原文或不再发送。
+
 ## 安装与设置
 
 在 DeepSeek Harness 的「插件」页打开 Discover（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到本插件安装；也可以从本仓库的 `plugins/dsh-notify` 目录安装：
@@ -189,4 +193,4 @@ node plugins/dsh-notify/scripts/check-client-local.mjs
 npm run preview -- dsh-notify --scenario notification-settings-tabs
 ```
 
-这些脚本不依赖浏览器或额外 npm 包。中继服务器和远程会话网页由 [`dsh-relay`](../dsh-relay/README.md) 插件与独立部署的 [dsh-relay-server](https://github.com/chofuhoyu/dsh-plugins/tree/main/services/dsh-relay-server) 提供。
+这些脚本不依赖浏览器或额外 npm 包，也不访问网络或读取真实 DSH profile、Bark 密钥：Bark 投递在内存中模拟，本地通知只使用隔离的临时状态目录与假的进程调用。中继服务器和远程会话网页由 [`dsh-relay`](../dsh-relay/README.md) 插件与独立部署的 [dsh-relay-server](https://github.com/chofuhoyu/dsh-plugins/tree/main/services/dsh-relay-server) 提供。

@@ -85,8 +85,8 @@ export class NotificationHub {
 
   /** Subscribe to the events notifications are built from and publish the service. */
   install() {
-    this.disposers.push(this.ctx.on('approval/request', this.onApproval, true))
-    this.disposers.push(this.ctx.on('user-questions/request', this.onQuestion, true))
+    this.disposers.push(this.ctx.on('approval/request', this.onApproval, { prepend: true }))
+    this.disposers.push(this.ctx.on('user-questions/request', this.onQuestion, { prepend: true }))
     this.disposers.push(this.ctx.on('agent/status', this.onStatus))
     this.disposers.push(this.ctx.on('agent/error', this.onError))
     this.disposers.push(this.ctx.on('agent/disposed', this.onDisposed))
