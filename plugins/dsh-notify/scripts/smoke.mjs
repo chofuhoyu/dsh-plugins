@@ -1,11 +1,15 @@
 /**
  * Dependency-free smoke test for dsh-notify.
  *
- * Boots the hub against fake Cordis services, drives real DSH events through
- * the bundled Bark channel, and checks routing, tracing, channel isolation,
- * previews, credentials, and settings routes. It also checks the boundary:
- * the hub sends through registered channels and optional link providers only,
- * while Bark knows nothing about relay or DSH events.
+ * Boots the hub against fake DSH services and a small event bus that mirrors
+ * Cordis 4.3: `{ prepend: true }` unshifts ahead of existing listeners, a
+ * boolean third argument is ignored, and `waterfall` composes listeners
+ * outermost-first around a final fallback. Drives real DSH events through the
+ * bundled channels and checks prepend ordering, pending counts, dedupe,
+ * approval races, all six trigger families, routing, tracing, channel
+ * isolation, previews, credentials, and settings routes. It also checks the
+ * boundary: the hub sends through registered channels and optional link
+ * providers only, while Bark knows nothing about relay or DSH events.
  *
  * Run with `node scripts/smoke.mjs`.
  */
@@ -47,13 +51,47 @@ function makeContext(agent, overrides = {}) {
     sessionTitle: { get: () => ({ title: 'Fixture session' }) },
     ...overrides.services,
   }
+  // Cordis 4.3 registers `{ prepend: true }` listeners at the front and no
+  // longer treats a boolean third argument as prepend.
+  const emit = (event, ...args) => {
+    for (const { handler } of [...(listeners.get(event) ?? [])]) handler(...args)
+  }
+  const waterfall = (event, ...args) => {
+    const fallback = args.pop()
+    const hooks = [...(listeners.get(event) ?? [])]
+    let index = 0
+    const dispatch = () => {
+      const registration = hooks[index++]
+      if (registration === undefined) return fallback()
+      let called = false
+      const next = () => {
+        if (called) throw new Error('next() called multiple times')
+        called = true
+        return dispatch()
+      }
+      return registration.handler(...args, next)
+    }
+    return dispatch()
+  }
   const ctx = {
     logger: { info() {}, warn() {}, debug() {}, error() {} },
     fiber: { entry: { options: {} } },
-    on(event, handler) {
-      listeners.set(event, handler)
-      return () => listeners.delete(event)
+    on(event, handler, options) {
+      const registration = { handler, options }
+      const registrations = listeners.get(event) ?? []
+      listeners.set(event, registrations)
+      if (options?.prepend === true) registrations.unshift(registration)
+      else registrations.push(registration)
+      return () => {
+        const index = registrations.indexOf(registration)
+        if (index < 0) return false
+        registrations.splice(index, 1)
+        if (registrations.length === 0) listeners.delete(event)
+        return true
+      }
     },
+    emit,
+    waterfall,
     get(name) {
       if (name in provided) return provided.get(name)
       if (name in services) return services[name]
@@ -66,7 +104,7 @@ function makeContext(agent, overrides = {}) {
       return typeof dispose === 'function' ? dispose : () => {}
     },
   }
-  return { ctx, listeners, provided, services }
+  return { ctx, listeners, provided, services, emit, waterfall }
 }
 
 const requests = []
@@ -79,7 +117,7 @@ globalThis.fetch = async (url, init) => {
 
 /** Build a hub with the real Bark channel and return all pieces. */
 function boot(agent, { hub: hubInput, bark: barkInput, services } = {}) {
-  const { ctx, listeners, provided } = makeContext(agent, { services })
+  const { ctx, listeners, provided, emit, waterfall } = makeContext(agent, { services })
   const hubConfig = resolveHubConfig(hubInput).config
   const barkConfig = resolveBarkConfig(barkInput).config
   const hub = new NotificationHub(ctx, hubConfig)
@@ -87,7 +125,7 @@ function boot(agent, { hub: hubInput, bark: barkInput, services } = {}) {
   const bark = new BarkChannel(ctx, barkConfig)
   const unregister = hub.registerChannel(bark)
   bark.attach(hub)
-  return { ctx, listeners, provided, hub, bark, unregister, hubConfig, barkConfig }
+  return { ctx, listeners, provided, emit, waterfall, hub, bark, unregister, hubConfig, barkConfig }
 }
 
 /** Register a tiny test channel with the same contract as Bark. */
@@ -187,6 +225,178 @@ const plain = classifyApproval({ toolName: 'edit', displayReason: { en: 'Allow t
 assert.equal(plain.kind, 'approval')
 assert.equal(plain.reason, '允许这次编辑吗？')
 
+// -- prepended listeners keep waterfall order on Cordis 4.3 ----------------
+
+// The event bus used by these tests mirrors the 0.4 change: a boolean third
+// argument is ordinary order, while `{ prepend: true }` unshifts ahead of it.
+{
+  const order = []
+  const { ctx, emit } = makeContext(makeAgent())
+  ctx.on('probe/event', () => order.push('ordinary'))
+  ctx.on('probe/event', () => order.push('legacy-boolean'), true)
+  ctx.on('probe/event', () => order.push('prepended'), { prepend: true })
+  emit('probe/event')
+  assert.deepEqual(order, ['prepended', 'ordinary', 'legacy-boolean'])
+}
+
+{
+  const env = boot(makeAgent())
+  const optionsFor = event => (env.listeners.get(event) ?? []).map(entry => entry.options)
+  assert.deepEqual(optionsFor('approval/request'), [{ prepend: true }])
+  assert.deepEqual(optionsFor('user-questions/request'), [{ prepend: true }])
+  assert.deepEqual(optionsFor('agent/status'), [undefined])
+  assert.deepEqual(optionsFor('agent/error'), [undefined])
+  assert.deepEqual(optionsFor('agent/disposed'), [undefined])
+  env.hub.dispose()
+}
+
+// A UI answerer registered before the hub loads must stay behind the observer:
+// the hub counts the pending request first, delegates, and announces the
+// approval only after the downstream handler returned.
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const order = []
+  const environment = makeContext(agent)
+  let hub
+  let pendingBeforeNext = 0
+  environment.ctx.on('approval/request', async () => {
+    order.push('ui-answerer')
+    pendingBeforeNext = hub.pending.get('session-1')?.approvals ?? 0
+    return 'allowed-once'
+  })
+  hub = new NotificationHub(environment.ctx, resolveHubConfig({}).config)
+  const delivered = []
+  hub.registerChannel({
+    id: 'probe', label: 'Probe', maxPerMinute: 100,
+    deliver: async (notification) => { delivered.push(notification); return { ok: true } },
+  })
+  const announce = hub.announceApproval.bind(hub)
+  hub.announceApproval = (request, sessionId) => { order.push('hub-announce'); return announce(request, sessionId) }
+  hub.install()
+  const outcome = await environment.waterfall('approval/request', {
+    agent, toolName: 'bash', callId: 'prepend-approval', reason: 'needs a decision',
+  }, async () => 'builtin-answer')
+  assert.equal(outcome, 'allowed-once')
+  assert.equal(pendingBeforeNext, 1)
+  assert.deepEqual(order, ['ui-answerer', 'hub-announce'])
+  await wait(20)
+  assert.equal(delivered.length, 1)
+  assert.equal(delivered[0].kind, 'approval')
+  assert.equal(hub.pending.has('session-1'), false)
+  hub.dispose()
+}
+
+// Structured questions delegate after announcing, and the pre-existing
+// answerer still receives the request with the pending counter already set.
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const order = []
+  const environment = makeContext(agent)
+  let hub
+  let pendingBeforeNext = 0
+  environment.ctx.on('user-questions/request', async () => {
+    order.push('ui-answerer')
+    pendingBeforeNext = hub.pending.get('session-1')?.questions ?? 0
+    return { answers: [{ id: 'q', selected: ['yes'] }] }
+  })
+  hub = new NotificationHub(environment.ctx, resolveHubConfig({}).config)
+  const delivered = []
+  hub.registerChannel({
+    id: 'probe', label: 'Probe', maxPerMinute: 100,
+    deliver: async (notification) => { delivered.push(notification); return { ok: true } },
+  })
+  const announce = hub.announceQuestion.bind(hub)
+  hub.announceQuestion = (request, sessionId) => { order.push('hub-announce'); return announce(request, sessionId) }
+  hub.install()
+  const outcome = await environment.waterfall('user-questions/request', {
+    agent, questions: [{ id: 'q', question: 'Proceed?' }], wait: { callId: 'prepend-question' },
+  }, async () => ({ answers: [] }))
+  assert.deepEqual(outcome, { answers: [{ id: 'q', selected: ['yes'] }] })
+  assert.equal(pendingBeforeNext, 1)
+  assert.deepEqual(order, ['hub-announce', 'ui-answerer'])
+  await wait(20)
+  assert.equal(delivered.length, 1)
+  assert.equal(delivered[0].kind, 'question')
+  assert.equal(hub.pending.has('session-1'), false)
+  hub.dispose()
+}
+
+// A listener prepended after the hub has higher priority: it observes the
+// request before the hub, and delegating still lets the hub notify. Consuming
+// without next() never reaches the hub, so neither pending nor raised moves.
+for (const scenario of [
+  {
+    event: 'approval/request',
+    request: agent => ({ agent, toolName: 'bash', callId: 'higher-approval', reason: 'needs a decision' }),
+    answer: async () => 'allowed-once',
+    fallback: async () => 'builtin-answer',
+    expected: 'allowed-once',
+    kind: 'approval',
+    counter: 'approvals',
+  },
+  {
+    event: 'user-questions/request',
+    request: agent => ({ agent, questions: [{ id: 'q', question: 'Proceed?' }], wait: { callId: 'higher-question' } }),
+    answer: async () => ({ answers: [{ id: 'q', selected: ['yes'] }] }),
+    fallback: async () => ({ answers: [] }),
+    expected: { answers: [{ id: 'q', selected: ['yes'] }] },
+    kind: 'question',
+    counter: 'questions',
+  },
+]) {
+  {
+    requests.length = 0
+    const agent = makeAgent()
+    const env = boot(agent)
+    env.unregister()
+    const probe = registerProbe(env.hub, 'probe')
+    const order = []
+    env.ctx.on(scenario.event, async (_request, next) => {
+      order.push('higher-observer:before')
+      assert.equal(env.hub.pending.has('session-1'), false)
+      const answer = await next()
+      order.push('higher-observer:after')
+      return answer
+    }, { prepend: true })
+    env.ctx.on(scenario.event, async () => {
+      order.push('ui-answerer')
+      assert.equal(env.hub.pending.get('session-1')?.[scenario.counter], 1)
+      return await scenario.answer()
+    })
+    const outcome = await env.waterfall(scenario.event, scenario.request(agent), scenario.fallback)
+    assert.deepEqual(outcome, scenario.expected)
+    assert.deepEqual(order, ['higher-observer:before', 'ui-answerer', 'higher-observer:after'])
+    await wait(20)
+    assert.equal(probe.length, 1)
+    assert.equal(probe[0].kind, scenario.kind)
+    assert.equal(env.hub.pending.has('session-1'), false)
+    env.hub.dispose()
+  }
+
+  {
+    requests.length = 0
+    const agent = makeAgent()
+    const env = boot(agent)
+    env.unregister()
+    const probe = registerProbe(env.hub, 'probe')
+    let called = false
+    env.ctx.on(scenario.event, () => {
+      called = true
+      return scenario.expected
+    }, { prepend: true })
+    const outcome = await env.waterfall(scenario.event, scenario.request(agent), scenario.fallback)
+    assert.deepEqual(outcome, scenario.expected)
+    assert.equal(called, true)
+    await wait(20)
+    assert.equal(probe.length, 0)
+    assert.equal(env.hub.pending.has('session-1'), false)
+    assert.equal(env.hub.counters.raised, 0)
+    env.hub.dispose()
+  }
+}
+
 // -- approval -> hub -> Bark with an optional link provider ----------------
 
 {
@@ -199,7 +409,7 @@ assert.equal(plain.reason, '允许这次编辑吗？')
       ? { url: 'https://dsh.ryohai.fun/relay/' }
       : { url: `https://dsh.ryohai.fun/s/${notification.target.sessionId}` },
   })
-  const outcome = await env.listeners.get('approval/request')({
+  const outcome = await env.waterfall('approval/request', {
     agent, toolName: 'bash', callId: 'call-1',
     reason: 'Auto review denied tool "bash": Deletes production rows',
   }, async () => 'allowed-once')
@@ -224,7 +434,7 @@ assert.equal(plain.reason, '允许这次编辑吗？')
 
   // The same occurrence asked again inside the dedupe window is recorded as
   // blocked, with the actual reason, and sends nothing more.
-  await env.listeners.get('approval/request')({
+  await env.waterfall('approval/request', {
     agent, toolName: 'bash', callId: 'call-1',
     reason: 'Auto review denied tool "bash": Deletes production rows',
   }, async () => 'rejected')
@@ -242,7 +452,7 @@ assert.equal(plain.reason, '允许这次编辑吗？')
   const agent = makeAgent()
   const env = boot(agent, { hub: { routes: { bark: { review: false } } } })
   const probe = registerProbe(env.hub, 'probe')
-  await env.listeners.get('approval/request')({
+  await env.waterfall('approval/request', {
     agent, toolName: 'bash', callId: 'call-2',
     reason: 'Auto review denied tool "bash": nope',
   }, async () => 'rejected')
@@ -297,7 +507,7 @@ assert.equal(plain.reason, '允许这次编辑吗？')
   requests.length = 0
   const agent = makeAgent()
   const env = boot(agent)
-  await env.listeners.get('user-questions/request')({
+  await env.waterfall('user-questions/request', {
     agent,
     questions: [
       { id: 'q1', question: 'Which database should the migration use?', detail: 'Fixture detail' },
@@ -313,6 +523,107 @@ assert.equal(plain.reason, '允许这次编辑吗？')
   assert.match(requests[0].body.body, /另有 1 个问题待回答/)
   assert.match(requests[0].body.body, /Fixture detail/)
   assert.equal(env.hub.last.notification.target.callId, 'call-q')
+  env.hub.dispose()
+}
+
+// -- pending counts, settle, dedupe, and idle delay -------------------------
+
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const env = boot(agent, { hub: { idleDelayMs: 0, routes: { probe: { approval: false } } } })
+  env.unregister()
+  const probe = registerProbe(env.hub, 'probe')
+  let settleFirst
+  let settleSecond
+  const firstAnswer = new Promise(resolve => { settleFirst = resolve })
+  const secondAnswer = new Promise(resolve => { settleSecond = resolve })
+  const firstDispatch = env.waterfall('approval/request', {
+    agent, toolName: 'bash', callId: 'pending-1', reason: 'first',
+  }, () => firstAnswer)
+  const secondDispatch = env.waterfall('approval/request', {
+    agent, toolName: 'bash', callId: 'pending-2', reason: 'second',
+  }, () => secondAnswer)
+  assert.equal(env.hub.pending.get('session-1')?.approvals, 2)
+  env.emit('agent/status', { agent, status: 'idle' })
+  await wait(20)
+  assert.equal(env.hub.recent.filter(trace => trace.kind === 'idle' && trace.reason === 'pending-request').length, 1)
+  assert.equal(probe.length, 0)
+  settleFirst('allowed-once')
+  await firstDispatch
+  await wait(5)
+  assert.equal(env.hub.pending.get('session-1')?.approvals, 1)
+  settleSecond('rejected')
+  await secondDispatch
+  await wait(5)
+  assert.equal(env.hub.pending.has('session-1'), false)
+  env.emit('agent/status', { agent, status: 'idle' })
+  await wait(30)
+  assert.deepEqual(probe.map(notification => notification.kind), ['idle'])
+  env.hub.dispose()
+}
+
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const env = boot(agent, { hub: { idleDelayMs: 40 } })
+  env.emit('agent/status', { agent, status: 'idle' })
+  await wait(5)
+  assert.equal(requests.length, 0)
+  env.emit('agent/status', { agent, status: 'running' })
+  await wait(60)
+  assert.equal(requests.length, 0)
+  env.emit('agent/status', { agent, status: 'idle' })
+  await wait(90)
+  assert.equal(requests.length, 1)
+  assert.equal(env.hub.last.kind, 'idle')
+  assert.equal(env.hub.last.status, 'delivered')
+  env.hub.dispose()
+}
+
+// -- plain approval, dedupe, and sandbox escalation -------------------------
+
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const env = boot(agent)
+  const request = {
+    agent, toolName: 'edit', callId: 'dedupe-1',
+    displayReason: { zh: '允许这次编辑吗？', en: 'Allow this edit?' },
+  }
+  await env.waterfall('approval/request', request, async () => 'allowed-once')
+  await wait(20)
+  assert.equal(requests.length, 1)
+  assert.equal(env.hub.last.kind, 'approval')
+  assert.match(requests[0].body.body, /允许这次编辑吗？/)
+  await env.waterfall('approval/request', request, async () => 'rejected')
+  await wait(20)
+  assert.equal(requests.length, 1)
+  assert.equal(env.hub.last.reason, 'duplicate')
+  await env.waterfall('approval/request', { ...request, callId: 'dedupe-2' }, async () => 'allowed-once')
+  await wait(20)
+  assert.equal(requests.length, 2)
+  assert.equal(env.hub.last.kind, 'approval')
+  env.hub.dispose()
+}
+
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const env = boot(agent)
+  const outcome = await env.waterfall('approval/request', {
+    agent, toolName: 'bash', callId: 'escalate-1',
+    reason: 'escalate sandbox to danger-full-access: needs the network',
+  }, async () => 'allowed-once')
+  assert.equal(outcome, 'allowed-once')
+  await wait(30)
+  assert.equal(requests.length, 1)
+  assert.equal(env.hub.last.kind, 'escalation')
+  assert.equal(env.hub.last.notification.vars.mode, 'danger-full-access')
+  assert.equal(env.hub.last.notification.vars.reason, 'needs the network')
+  assert.match(requests[0].body.body, /^模型申请将沙盒权限提升至 danger-full-access/)
+  assert.match(requests[0].body.body, /needs the network/)
+  assert.equal(env.hub.pending.has('session-1'), false)
   env.hub.dispose()
 }
 
@@ -334,7 +645,7 @@ assert.equal(plain.reason, '允许这次编辑吗？')
     },
   }
   const env = boot(agent, { services: { autoReviewFeedback: reviewService } })
-  await env.listeners.get('approval/request')({
+  await env.waterfall('approval/request', {
     agent, toolName: 'bash', callId: 'call-review',
     reason: 'Auto review denied tool "bash": Deletes production rows',
   }, async () => { staged = true; return 'rejected' })
@@ -358,12 +669,63 @@ assert.equal(plain.reason, '允许这次编辑吗？')
     translation: async () => { pending = false; return { status: 'ok', text: '删除生产数据', targetLanguage: 'zh-CN' } },
   }
   const env = boot(agent, { services: { autoReviewFeedback: reviewService } })
-  await env.listeners.get('approval/request')({
+  const raisedBefore = env.hub.counters.raised
+  const outcome = await env.waterfall('approval/request', {
     agent, toolName: 'bash', callId: 'call-answered',
     reason: 'Auto review denied tool "bash": Deletes production rows',
   }, async () => 'rejected')
+  assert.equal(outcome, 'rejected')
   await wait(20)
   assert.equal(requests.length, 0)
+  assert.equal(env.hub.counters.raised, raisedBefore)
+  assert.equal(env.hub.pending.has('session-1'), false)
+  env.hub.dispose()
+}
+
+// A missing, failing, or unfinished review translation falls back to the
+// reviewer's original reason and never changes the approval result.
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const reviewService = {
+    protocol: 1, describe: () => ({}), submit: async () => ({ ok: true }), delivery: () => undefined,
+    subscribe: () => () => {},
+    translation: async () => { throw new Error('translator offline') },
+  }
+  const env = boot(agent, { services: { autoReviewFeedback: reviewService } })
+  const outcome = await env.waterfall('approval/request', {
+    agent, toolName: 'bash', callId: 'call-review-failed',
+    reason: 'Auto review denied tool "bash": Deletes production rows',
+  }, async () => 'rejected')
+  assert.equal(outcome, 'rejected')
+  await wait(30)
+  assert.equal(requests.length, 1)
+  assert.equal(env.hub.last.kind, 'review')
+  assert.equal(env.hub.last.status, 'delivered')
+  assert.match(requests[0].body.body, /Deletes production rows/)
+  assert.equal(env.hub.pending.has('session-1'), false)
+  env.hub.dispose()
+}
+
+{
+  requests.length = 0
+  const agent = makeAgent()
+  const reviewService = {
+    protocol: 1, describe: () => ({}), submit: async () => ({ ok: true }), delivery: () => undefined,
+    subscribe: () => () => {},
+    translation: async () => ({ status: 'pending', text: '删除生产数据' }),
+  }
+  const env = boot(agent, { services: { autoReviewFeedback: reviewService } })
+  const outcome = await env.waterfall('approval/request', {
+    agent, toolName: 'bash', callId: 'call-review-pending',
+    reason: 'Auto review denied tool "bash": Deletes production rows',
+  }, async () => 'allowed-once')
+  assert.equal(outcome, 'allowed-once')
+  await wait(30)
+  assert.equal(requests.length, 1)
+  assert.equal(env.hub.last.kind, 'review')
+  assert.match(requests[0].body.body, /Deletes production rows/)
+  assert.doesNotMatch(requests[0].body.body, /删除生产数据/)
   env.hub.dispose()
 }
 
@@ -373,13 +735,13 @@ assert.equal(plain.reason, '允许这次编辑吗？')
   requests.length = 0
   const agent = makeAgent()
   const env = boot(agent, { hub: { idleDelayMs: 0 } })
-  env.listeners.get('agent/error')({ agent, turn: 3, step: 2, error: new Error('model request failed') })
+  env.emit('agent/error', { agent, turn: 3, step: 2, error: new Error('model request failed') })
   await wait(30)
   assert.equal(requests.length, 1)
   assert.equal(requests[0].body.title, '[DSH] Fixture session')
   assert.match(requests[0].body.body, /^DSH 因错误停止：/)
   assert.match(requests[0].body.body, /model request failed/)
-  env.listeners.get('agent/status')({ agent, status: 'idle' })
+  env.emit('agent/status', { agent, status: 'idle' })
   await wait(30)
   assert.equal(requests.length, 1)
   env.hub.dispose()
@@ -398,23 +760,23 @@ assert.equal(plain.reason, '允许这次编辑吗？')
     return undefined
   }
   goal = { phase: 'active', activation: 'armed', objective: 'Ship it' }
-  env.listeners.get('agent/status')({ agent, status: 'idle' })
+  env.emit('agent/status', { agent, status: 'idle' })
   await wait(30)
   assert.equal(requests.length, 0)
   assert.equal(env.hub.last.reason, 'goal-active')
   goal = undefined
-  env.listeners.get('agent/status')({ agent, status: 'idle' })
+  env.emit('agent/status', { agent, status: 'idle' })
   await wait(30)
   assert.equal(requests.length, 1)
   assert.match(requests[0].body.body, /^DSH 正在等待你的下一步。/)
   assert.equal(env.hub.last.channels[0].title, '[DSH] Fixture session')
-  env.listeners.get('agent/status')({ agent, status: 'idle' })
+  env.emit('agent/status', { agent, status: 'idle' })
   await wait(30)
   assert.equal(requests.length, 1)
   assert.equal(env.hub.last.reason, 'duplicate-turn')
   agent.status = 'running'
-  env.listeners.get('agent/status')({ agent, status: 'idle' })
-  env.listeners.get('agent/status')({ agent, status: 'running' })
+  env.emit('agent/status', { agent, status: 'idle' })
+  env.emit('agent/status', { agent, status: 'running' })
   await wait(30)
   assert.equal(requests.length, 1)
   env.hub.dispose()
@@ -650,9 +1012,18 @@ assert.equal(plain.reason, '允许这次编辑吗？')
       waiters.push(run)
       run()
     },
-    on(event, handler) {
-      listeners.set(event, handler)
-      return () => { if (listeners.get(event) === handler) listeners.delete(event) }
+    on(event, handler, options) {
+      const registration = { handler, options }
+      const registrations = listeners.get(event) ?? []
+      listeners.set(event, registrations)
+      if (options?.prepend === true) registrations.unshift(registration)
+      else registrations.push(registration)
+      return () => {
+        const index = registrations.indexOf(registration)
+        if (index >= 0) registrations.splice(index, 1)
+        if (registrations.length === 0) listeners.delete(event)
+        return index >= 0
+      }
     },
     effect(callback) {
       const dispose = callback()
@@ -684,7 +1055,12 @@ assert.equal(plain.reason, '允许这次编辑吗？')
   assert.ok(routes.some(route => route.path === '/api/notify/config'))
   assert.ok(routes.some(route => route.path === '/api/bark/config' && route.methods.includes('POST')))
   assert.ok(routes.some(route => route.path === '/api/bark/preview'))
-  assert.ok(listeners.has('approval/request') && listeners.has('user-questions/request'))
+  const optionsFor = event => (listeners.get(event) ?? []).map(entry => entry.options)
+  assert.deepEqual(optionsFor('approval/request'), [{ prepend: true }])
+  assert.deepEqual(optionsFor('user-questions/request'), [{ prepend: true }])
+  assert.deepEqual(optionsFor('agent/status'), [undefined])
+  assert.deepEqual(optionsFor('agent/error'), [undefined])
+  assert.deepEqual(optionsFor('agent/disposed'), [undefined])
 
   const testRoute = routes.find(route => route.path === '/api/notify/test')
   const response = await testRoute.fetch(new Request('http://localhost/api/notify/test', {
