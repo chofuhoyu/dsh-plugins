@@ -1,12 +1,11 @@
 /**
  * Preview-only Auto review pending approval.
  *
- * A fresh DSH home opens a draft until a Session exists. This scenario creates
- * one blank Session in the runner's disposable workspace, attaches it, and
- * preloads the tool-call events a real Auto review ask would leave behind. The
- * Web UI reuses that blank Session when it connects. Once the owner event
- * stream is live, the real ApprovalService opens the ask so the real plugin
- * renders its pending card. Only model requests and tool execution are absent.
+ * The Web UI creates and selects its own blank Session in the runner's
+ * disposable workspace. Once that Session's Agent is live, this scenario
+ * preloads the tool-call events a real Auto review ask would leave behind and
+ * opens the ask on that selected Session so the first visit lands on the
+ * pending approval card. Only model requests and tool execution are absent.
  */
 
 const COMMAND = `ssh -o ConnectTimeout=10 tencent 'echo "== docker"; command -v docker >/dev/null && docker ps --format "{{.Names}}\\t{{.Status}}" 2>&1 | head || echo no-docker; echo "== k3s"; systemctl is-active k3s; echo "== flux"; kubectl -n flux-system get kustomization server 2>&1 | head -3; echo "== apps"; kubectl -n apps get deploy --no-headers 2>&1 | head'`
@@ -77,50 +76,28 @@ export default async function apply(preview) {
   preview.cleanup(llm.registerAdapter(['preview'], previewAdapter))
   await defaultModel.saveSelection({ provider: 'preview', model: 'preview-model' })
 
-  // Keep the preview Session's files inside the disposable workspace passed in
-  // by the shared runner instead of DSH's real Documents default workspace.
-  const workspaceRegistry = await preview.waitFor('workspaceRegistry', 20_000)
-  const workingDirectory = await preview.waitFor('workingDirectory', 20_000)
-  const directoryOf = item => workspaceRegistry.environments.mainDirectory(item.defaultEnvironmentId)
-  const workspace = workspaceRegistry.list().find(item => {
-    try {
-      return directoryOf(item) === workingDirectory.defaultDirectory
-    } catch {
-      return false
-    }
-  })
-    ?? await workspaceRegistry.create(workingDirectory.defaultDirectory, 'Preview workspace')
   const agents = await preview.waitFor('agents', 20_000)
-  const selection = defaultModel.currentSelection()
-  const handle = await agents.create({
-    sessionId: 'session-preview-review-nested-command',
-    meta: { cwd: workingDirectory.defaultDirectory },
-    agentOptions: selection,
-  })
-  preview.cleanup(() => handle.dispose())
-  const agent = handle.agent
-  await workspace.attachSession(agent.id)
-  preview.log(`scenario Session created: ${String(agent.id)}`)
-  // Give the workspace/session snapshots a beat to publish the blank member
-  // before the runner exposes the URL for the Web UI to reuse it.
-  await sleep(500)
-
   const approval = await preview.waitFor('approval', 20_000)
   const gateway = await preview.waitFor('typertGateway', 20_000)
 
   // The runner waits for this apply step before it prints the DSH URL, so the
-  // browser cannot be open yet. Finish the scenario, then open the ask as soon
-  // as the Web UI's owner event stream connects and activates the Session.
-  void openApproval(preview, agent, approval, gateway).catch(error => {
+  // browser cannot be open yet. Finish the scenario, then attach the ask to
+  // the blank Session the Web UI selects on its first visit.
+  void openApproval(preview, approval, gateway, agents).catch(error => {
     preview.log(`approval preview failed: ${error instanceof Error ? error.message : String(error)}`)
   })
-  preview.log('scenario Session ready; the approval opens once the Web UI connects')
+  preview.log('scenario ready; the approval opens once the Web UI selects its Session')
 }
 
-async function openApproval(preview, agent, approval, gateway) {
+async function openApproval(preview, approval, gateway, agents) {
   await waitFor(() => gateway.hasLiveClient() ? true : undefined,
     'the Web UI owner event stream', 300_000)
   preview.log('Web UI connected; activating the pending approval')
+  const agent = await waitFor(() => {
+    const live = agents.list()
+    return live.length > 0 ? live[live.length - 1] : undefined
+  }, 'the Web UI session agent', 60_000)
+  preview.log(`Web UI session selected: ${String(agent.id)}`)
   // Let the client apply session/follow and mount the Session's composer before
   // the scoped approval waterfall asks it to publish the pending interaction.
   await sleep(1000)
