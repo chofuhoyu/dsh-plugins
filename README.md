@@ -194,21 +194,34 @@ npm run preview -- --scenario pending-review
 用户明确要求发布时，每完成一个功能并合并到 `main` 就发一版。版本号默认只把最后一位 `z`
 加一；只有用户明确要求时才升 `y`（并把 `z` 归零），`x` 同理。
 
-功能分支不修改版本号。版本号和独立 release commit 由交付脚本根据当前本地 `main` 的版本生成，
-所以并行 ship 不会给同一个版本号各写一次。脚本在任务 worktree 中断言任务分支包含当前
-`main`（保留 `git merge main` 产生的 merge 提交，不 rebase），在已经通过检查的任务分支顶端
-生成只改动发布文件的提交，然后把 `main` 快进到它并从主检出推送。
+功能分支不修改版本号。版本号和独立于功能提交的 release commit 由交付脚本根据当前本地
+`main` 的版本生成，所以并行 ship 不会给同一个版本号各写一次；一个 release commit 可以同时
+发布多个插件。脚本在任务 worktree 中断言任务分支包含当前 `main`（保留 `git merge main`
+产生的 merge 提交，不 rebase），在已经通过检查的任务分支顶端生成只改动发布文件的提交，
+然后把 `main` 快进到它并从主检出推送。
 
 1. 在任务 worktree 里把当前 `main` 合进任务分支，并在任务 worktree 完成本任务的检查。
-2. 调用交付脚本；有 `CHANGELOG.md` 的插件用 `--note`（可重复）或 `--notes-file` 提供变更说明：
+2. 调用交付脚本。发布单个插件时，有 `CHANGELOG.md` 的插件用 `--note`（可重复）或
+   `--notes-file` 提供变更说明：
 
    ```sh
    node scripts/release-plugin.mjs <插件目录名> --note "Add ..."
    ```
 
-   脚本把该插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md` 更新到新版本，
-   生成主题为 `[release] Bump <name> to <version>` 的提交，然后快进并推送 `main`。默认只升 `z`；
-   只有用户明确要求时才传 `--part minor` 或 `--part major`。
+   一次发布多个插件时，把所有插件目录放在同一次调用中，生成一个共同的 release commit：
+
+   ```sh
+   node scripts/release-plugin.mjs dsh-always-auto dsh-model-shift \
+     --part minor --notes-dir <说明目录>
+   ```
+
+   多插件模式要求 `<说明目录>/<插件目录名>.md` 对每个所列插件都存在且内容非空，不能用
+   `--note` 或 `--notes-file`；`--part` 应用于本次全部插件，`--message` 可作为可选的正文
+   开头。脚本一次更新所有所列插件的 `package.json`、存在时的 `package-lock.json` 和
+   `CHANGELOG.md`：单插件提交主题保持 `[release] Bump <name> to <version>`；多插件提交主题
+   为 `[release] Bump <count> plugins`，正文列出每个插件的旧/新版本和各自说明，CHANGELOG 中
+   各自插入对应条目。随后只做一次快进并推送 `main`。默认只升 `z`；只有用户明确要求时才传
+   `--part minor` 或 `--part major`。
 3. 脚本成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit，再运行
    `./scripts/check-repo.sh` 和
    `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`。
@@ -216,15 +229,20 @@ npm run preview -- --scenario pending-review
    快进合入 `main` 并推送。
 
 如果脚本提示 `main` 不是任务分支的祖先，先把最新 `main` 合并进任务分支、重跑检查，再调用脚本。
-脚本通过一个很短的跨 worktree 锁串行取号和生成提交，不需要也请勿添加覆盖整段交付的互斥锁。
-检查或推送失败时按 `/ship` 的规则停下处理，不要手工补版本号。
+如果插件的迁移或功能改动已经进入 `main`，但还没有发布版本（例如同一集成分支的先前发布提交
+把整条分支带入了 `main`），用 `--base <rev>` 指定不早于各插件上次发布的基线。该基线必须是
+本地 `main` 的祖先，且其中每个所列插件的版本都与当前 `main` 一致；这样可以避免把同一批改动
+重复取号。脚本通过一个很短的跨 worktree 锁串行取号和生成提交，不需要也请勿添加覆盖整段交付的
+互斥锁。检查或推送失败时按 `/ship` 的规则停下处理，不要手工补版本号。
 
 本仓库不创建发布 tag；索引按默认分支的当前版本枚举。生成器读远端默认分支，所以推送版本提交
 之后再生成索引。`index.json` 的 `source.commit` 通常指向这次的版本提交，而不是紧接着的索引
 提交；不要手工修改它。
 
-同一个会话里发布多个插件时，每个插件分别调用一次脚本；每次成功后先把任务分支快进到
-`main`，再发布下一个插件，最后统一生成一次索引，把 `index.json` 提交并推送。
+同一个会话里发布多个插件时，把它们放进一次脚本调用，生成一个包含这些插件版本变更的 release
+commit，再统一生成一次索引，把 `index.json` 提交并推送。不要对已被先前 release commit 带入
+`main`、但尚未取号的插件重复调用不带 `--base` 的单插件脚本；脚本会因相对 `main` 没有改动而
+拒绝取号。
 
 脚本的回归测试在根目录运行 `npm run test:release`。
 
@@ -292,6 +310,7 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 |---|---|
 | `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件与服务包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
+| `scripts/release-plugin.mjs` | 在任务 worktree 中为一个或多个插件取号，生成共同的独立 release commit 并快进、推送 `main`。 |
 | `scripts/release-service.mjs` | 在 server 仓库锁内校验候选源提交、生成服务 pin 的 `[release]` 提交并同步 GitHub/Gitee。 |
 | `scripts/config/merge-config.sh` | 合并 `dsh-cost-meter` 的用户设置和本地 token，输出完整配置。 |
 

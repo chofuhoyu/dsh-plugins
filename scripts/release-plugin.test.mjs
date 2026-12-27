@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -105,6 +106,29 @@ function addPluginFile(worktree, file, content, message) {
   writeFileSync(join(worktree, 'plugins', 'demo', file), content)
   git(worktree, ['add', `plugins/demo/${file}`])
   git(worktree, ['commit', '-m', message, '-m', 'Add a separate plugin file for a concurrent feature.'])
+}
+
+function addPluginToMain(repo, directory, name, version) {
+  const plugin = join(repo.main, 'plugins', directory)
+  mkdirSync(plugin, { recursive: true })
+  writeFileSync(join(plugin, 'package.json'), manifest(name, version))
+  writeFileSync(join(plugin, 'index.js'), `export const ${directory.replace(/\W/g, '_')} = 1\n`)
+  git(repo.main, ['add', `plugins/${directory}`])
+  git(repo.main, ['commit', '-m', `[feat] Add the ${name} plugin`, '-m', 'Seed another plugin for batch release tests.'])
+  git(repo.main, ['push', 'origin', 'main'])
+}
+
+function changePluginAt(worktree, directory, file, content, message) {
+  writeFileSync(join(worktree, 'plugins', directory, file), content)
+  git(worktree, ['add', `plugins/${directory}/${file}`])
+  git(worktree, ['commit', '-m', message, '-m', 'Exercise the release script with a real plugin change.'])
+}
+
+function writeNotes(repo, notes) {
+  const dir = join(repo.root, 'release-notes')
+  mkdirSync(dir, { recursive: true })
+  for (const [plugin, text] of Object.entries(notes)) writeFileSync(join(dir, `${plugin}.md`), text)
+  return dir
 }
 
 function runRelease(worktree, args) {
@@ -273,4 +297,137 @@ test('simultaneous release scripts produce one version and the other retries aft
   assert.equal(JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/demo/package.json')).version, '1.2.5')
   assert.equal(git(repo.main, ['status', '--porcelain']).stdout, '')
   assert.equal(git(repo.main, ['rev-parse', 'HEAD']).stdout.trim(), git(repo.main, ['rev-parse', 'origin/main']).stdout.trim())
+})
+
+test('release script bumps multiple plugins in one release commit and one push', t => {
+  const repo = createRepository(t)
+  addPluginToMain(repo, 'other', 'dsh-other', '2.0.0')
+  const task = repo.worktree('task/batch')
+  changePluginAt(task, 'demo', 'index.js', 'export const value = 2\n', '[feat] Update the demo plugin for a batch release')
+  changePluginAt(task, 'other', 'index.js', 'export const other = 2\n', '[feat] Update the other plugin for a batch release')
+  const testedTip = git(task, ['rev-parse', 'HEAD']).stdout.trim()
+  const notes = writeNotes(repo, {
+    demo: '- Demo batch note.\n',
+    other: '- Other batch note.\n',
+  })
+
+  const result = runRelease(task, [
+    'demo', 'other', '--part', 'minor', '--notes-dir', notes,
+    '--message', 'Release the migration batch.', '--date', DATE,
+  ])
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /bumped dsh-demo 1\.2\.3 -> 1\.3\.0/)
+  assert.match(result.stdout, /bumped dsh-other 2\.0\.0 -> 2\.1\.0/)
+
+  const main = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
+  const originMain = git(repo.main, ['rev-parse', 'origin/main']).stdout.trim()
+  assert.equal(main, originMain)
+  assert.equal(git(repo.main, ['log', '-1', '--format=%s']).stdout.trim(), '[release] Bump 2 plugins')
+  assert.deepEqual(git(repo.main, ['rev-list', '--parents', '-n', '1', 'HEAD']).stdout.trim().split(/\s+/), [main, testedTip])
+  const body = git(repo.main, ['log', '-1', '--format=%B']).stdout
+  assert.match(body, /^Release the migration batch\./m)
+  assert.match(body, /- dsh-demo 1\.2\.3 -> 1\.3\.0/)
+  assert.match(body, /- dsh-other 2\.0\.0 -> 2\.1\.0/)
+  assert.match(body, /### dsh-demo\n\n- Demo batch note\./)
+  assert.match(body, /### dsh-other\n\n- Other batch note\./)
+  assert.deepEqual(
+    git(repo.main, ['diff', '--name-only', testedTip, main]).stdout.trim().split(/\r?\n/).sort(),
+    [
+      'plugins/demo/CHANGELOG.md',
+      'plugins/demo/package-lock.json',
+      'plugins/demo/package.json',
+      'plugins/other/package.json',
+    ],
+  )
+  assert.equal(JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/demo/package.json')).version, '1.3.0')
+  assert.equal(JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/other/package.json')).version, '2.1.0')
+  const demoLock = JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/demo/package-lock.json'))
+  assert.equal(demoLock.version, '1.3.0')
+  assert.equal(demoLock.packages[''].version, '1.3.0')
+  assert.equal(existsSync(join(repo.main, 'plugins', 'other', 'package-lock.json')), false)
+  assert.equal(existsSync(join(repo.main, 'plugins', 'other', 'CHANGELOG.md')), false)
+  assert.equal(
+    show({ cwd: repo.main, name: 'main' }, 'plugins/demo/CHANGELOG.md'),
+    `# Changelog\n\n## 1.3.0 — ${DATE}\n\n- Demo batch note.\n\n## 1.2.3 — 2026-01-01\n\n- Initial release.\n`,
+  )
+  assert.equal(read(task, 'plugins/demo/index.js'), 'export const value = 2\n')
+  assert.equal(read(task, 'plugins/other/index.js'), 'export const other = 2\n')
+  assert.equal(git(task, ['rev-parse', 'HEAD']).stdout.trim(), testedTip)
+  assert.equal(git(task, ['status', '--porcelain']).stdout, '')
+  git(task, ['merge', '--ff-only', 'main'])
+  assert.equal(git(task, ['rev-parse', 'HEAD']).stdout.trim(), main)
+  assert.equal(git(repo.main, ['status', '--porcelain']).stdout, '')
+})
+
+test('multiple-plugin release validates every plugin before changing main', t => {
+  const repo = createRepository(t)
+  addPluginToMain(repo, 'other', 'dsh-other', '2.0.0')
+  const task = repo.worktree('task/batch-validation')
+  changePluginAt(task, 'demo', 'index.js', 'export const value = 2\n', '[feat] Change only the demo plugin')
+  const notes = writeNotes(repo, {
+    demo: '- Demo note.\n',
+    other: '- Other note.\n',
+  })
+  const taskHead = git(task, ['rev-parse', 'HEAD']).stdout.trim()
+  const mainHead = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
+
+  const unchanged = runRelease(task, ['demo', 'other', '--notes-dir', notes, '--date', DATE])
+  assert.equal(unchanged.status, 1)
+  assert.match(unchanged.stderr, /plugins\/other has no changes since main; refusing to bump an unchanged plugin/)
+  assert.equal(git(task, ['rev-parse', 'HEAD']).stdout.trim(), taskHead)
+  assert.equal(git(task, ['status', '--porcelain']).stdout, '')
+  assert.equal(git(repo.main, ['rev-parse', 'HEAD']).stdout.trim(), mainHead)
+  assert.equal(git(repo.main, ['rev-parse', 'origin/main']).stdout.trim(), mainHead)
+  assert.equal(JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/demo/package.json')).version, '1.2.3')
+
+  const wrongNotes = runRelease(task, ['demo', 'other', '--note', 'Old-style note', '--date', DATE])
+  assert.equal(wrongNotes.status, 1)
+  assert.match(wrongNotes.stderr, /--note and --notes-file are only for a single plugin; use --notes-dir/)
+
+  const duplicate = runRelease(task, ['demo', 'demo', '--notes-dir', notes, '--date', DATE])
+  assert.equal(duplicate.status, 1)
+  assert.match(duplicate.stderr, /plugin directory "demo" was passed more than once/)
+  assert.equal(git(repo.main, ['rev-parse', 'HEAD']).stdout.trim(), mainHead)
+})
+
+test('explicit base supports changes already on main and prevents a duplicate bump', t => {
+  const repo = createRepository(t)
+  addPluginToMain(repo, 'other', 'dsh-other', '2.0.0')
+  const base = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
+  const task = repo.worktree('task/already-on-main')
+  changePluginAt(task, 'demo', 'index.js', 'export const value = 2\n', '[feat] Change the demo plugin before merging')
+  changePluginAt(task, 'other', 'index.js', 'export const other = 2\n', '[feat] Change the other plugin before merging')
+  git(repo.main, ['merge', '--ff-only', 'task/already-on-main'])
+  git(repo.main, ['push', 'origin', 'main'])
+  const notes = writeNotes(repo, {
+    demo: '- Demo note.\n',
+    other: '- Other note.\n',
+  })
+  const args = ['demo', 'other', '--part', 'minor', '--notes-dir', notes, '--base', base, '--date', DATE]
+
+  const withoutBase = runRelease(task, ['demo', 'other', '--part', 'minor', '--notes-dir', notes, '--date', DATE])
+  assert.equal(withoutBase.status, 1)
+  assert.match(withoutBase.stderr, /plugins\/demo has no changes since main; refusing to bump an unchanged plugin/)
+
+  const released = runRelease(task, args)
+  assert.equal(released.status, 0, released.stderr)
+  const releasedMain = git(repo.main, ['rev-parse', 'HEAD']).stdout.trim()
+  assert.equal(releasedMain, git(repo.main, ['rev-parse', 'origin/main']).stdout.trim())
+  assert.equal(git(repo.main, ['log', '-1', '--format=%s']).stdout.trim(), '[release] Bump 2 plugins')
+  assert.equal(JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/demo/package.json')).version, '1.3.0')
+  assert.equal(JSON.parse(show({ cwd: repo.main, name: 'main' }, 'plugins/other/package.json')).version, '2.1.0')
+  const body = git(repo.main, ['log', '-1', '--format=%B']).stdout
+  assert.match(body, /- dsh-demo 1\.2\.3 -> 1\.3\.0/)
+  assert.match(body, /- dsh-other 2\.0\.0 -> 2\.1\.0/)
+  assert.match(body, /### dsh-demo\n\n- Demo note\./)
+  assert.match(body, /### dsh-other\n\n- Other note\./)
+
+  git(task, ['merge', '--ff-only', 'main'])
+  const duplicate = runRelease(task, args)
+  assert.equal(duplicate.status, 1)
+  assert.match(duplicate.stderr, /version at --base .* is .* but local main has .* choose a baseline at or after the plugin's last release/)
+  assert.equal(git(repo.main, ['rev-parse', 'HEAD']).stdout.trim(), releasedMain)
+  assert.equal(git(repo.main, ['rev-parse', 'origin/main']).stdout.trim(), releasedMain)
+  assert.equal(git(task, ['rev-parse', 'HEAD']).stdout.trim(), releasedMain)
+  assert.equal(git(repo.main, ['status', '--porcelain']).stdout, '')
 })
