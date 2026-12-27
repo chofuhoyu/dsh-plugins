@@ -278,16 +278,8 @@ html.keyboard-open body.session-active .topbar { display: none; }
 .directory-session-pane > .workspace-search { margin-bottom: 12px; }
 .create-card .workspace-search { flex: 0 0 auto; }
 
-@media (min-width: 1025px) {
-  body.sessions-view { overflow: hidden; }
-  body.sessions-view .app-shell { height: 100dvh; min-height: 0; overflow: hidden; }
-  body.sessions-view .main-col { height: 100dvh; min-height: 0; overflow: hidden; }
-  body.sessions-view .view-wrap { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; overflow: hidden; }
-  body.sessions-view .sessions-home { flex: 1 1 auto; min-height: 0; grid-template-rows: auto auto minmax(0, 1fr); }
-  body.sessions-view .directory-panel { display: flex; flex-direction: column; min-height: 0; }
-  body.sessions-view .directory-panel > .directory-session-pane { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  body.sessions-view .directory-panel > .empty-state { flex: 1 1 auto; }
-}
+/* The home directory grows with its content and scrolls with the document,
+   matching the management lists instead of trapping rows in an inner pane. */
 
 /* --------------------------------------------------------------------------
    New session page: workspace, permission preset, and model selectors
