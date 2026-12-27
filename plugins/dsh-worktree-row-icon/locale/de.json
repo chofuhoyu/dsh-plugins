@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Arbeitsbaum-Symbol in der Zeile",
-    "description": "Zeigt ein Git-Branch-Symbol nach der Zeitangabe einer Sitzung, während ihr aktuelles Arbeitsverzeichnis in einem in ihrem Protokoll vermerkten Git-Arbeitsbaum liegt, unabhängig davon, ob sie dort gestartet ist oder mit dem Arbeitsbaumwerkzeug einen erstellt oder betreten hat. Erfordert den Arbeitsbaumdienst des Forge-Pakets, der die Arbeitsbäume vermerkt."
+    "description": "Zeigt ein Git-Branch-Symbol nach der Zeitangabe einer Sitzung, sobald ihr Protokoll einen Git-Arbeitsbaum vermerkt – unabhängig davon, ob sie dort gestartet ist oder mit dem Arbeitsbaumwerkzeug einen erstellt oder betreten hat, und auch nach der Rückkehr ins Projektverzeichnis. Erfordert den Arbeitsbaumdienst des Forge-Pakets, der die Arbeitsbäume vermerkt."
   }
 }

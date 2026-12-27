@@ -6,14 +6,15 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const NS = 'worktreeRowIcon';
-    const zh = { 'list.worktree': '在自己的工作树中' };
-    const en = { 'list.worktree': 'In its own worktree' };
-    const ja = { 'list.worktree': '専用のワークツリー内' };
-    const es = { 'list.worktree': 'En su propio árbol de trabajo' };
-    const fr = { 'list.worktree': 'Dans son propre arbre de travail' };
-    const de = { 'list.worktree': 'Im eigenen Arbeitsbaum' };
-    const ru = { 'list.worktree': 'В собственном рабочем дереве' };
-    const pt = { 'list.worktree': 'Na sua própria árvore de trabalho' };
+    const zh = { 'list.worktree': '使用过工作树' };
+    const en = { 'list.worktree': 'Used a worktree' };
+    const ja = { 'list.worktree': 'ワークツリーを使用したことがあります' };
+    const es = { 'list.worktree': 'Ha usado un árbol de trabajo' };
+    const fr = { 'list.worktree': 'A utilisé un arbre de travail' };
+    const de = { 'list.worktree': 'Hat einen Arbeitsbaum verwendet' };
+    const ru = { 'list.worktree': 'Использовал рабочее дерево' };
+    const pt = { 'list.worktree': 'Usou uma árvore de trabalho' };
+    const SESSION_FACTS_PATH = 'api/worktree-row-icon';
 
     const iconStyle = {
       display: 'inline-flex',
@@ -25,9 +26,58 @@ window.__ModuleLoader__.load({
       pointerEvents: 'none',
     };
 
+    function coreHasWorktree(values) {
+      const created = values?.worktree;
+      if (Array.isArray(created) && created.length > 0) return true;
+      return values?.sessionWorktree != null;
+    }
+
+    let sessionFacts = new Set();
+    let sessionFactsPromise;
+    const sessionFactListeners = new Set();
+
+    function publishSessionFacts(ids) {
+      sessionFacts = new Set(ids);
+      for (const listener of sessionFactListeners) listener();
+    }
+
+    function loadSessionFacts() {
+      if (sessionFactsPromise !== undefined) return sessionFactsPromise;
+      if (typeof fetch !== 'function') {
+        sessionFactsPromise = Promise.resolve();
+        return sessionFactsPromise;
+      }
+      sessionFactsPromise = Promise.resolve()
+        .then(() => fetch(SESSION_FACTS_PATH, { cache: 'no-store' }))
+        .then(response => response.ok ? response.json() : null)
+        .then(body => {
+          if (Array.isArray(body?.sessions)) {
+            publishSessionFacts(body.sessions.filter(id => typeof id === 'string'));
+          }
+        })
+        .catch(() => {});
+      return sessionFactsPromise;
+    }
+
+    function useSessionFacts() {
+      return React.useSyncExternalStore(
+        listener => {
+          sessionFactListeners.add(listener);
+          return () => sessionFactListeners.delete(listener);
+        },
+        () => sessionFacts,
+      );
+    }
+
     function WorktreeRowIcon({ sessionId, useSessions, t }) {
-      const inside = useSessions(state => state.byId[sessionId]?.projectionValues?.worktreeRowIcon === true);
-      if (!inside) return null;
+      const facts = useSessionFacts();
+      const listed = useSessions(state => {
+        const values = state.byId[sessionId]?.projectionValues;
+        if (!values) return null;
+        if (typeof values.worktreeRowIcon === 'boolean') return values.worktreeRowIcon;
+        return coreHasWorktree(values) ? true : null;
+      });
+      if ((listed ?? facts.has(sessionId)) !== true) return null;
       return h(
         'span',
         {
@@ -43,6 +93,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
+        void loadSessionFacts();
         ctx.effect(
           () => ctx.locale.register(NS, { zh, en, ja, es, fr, de, ru, pt }),
           'worktree-row-icon: dictionaries',

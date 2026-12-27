@@ -52,6 +52,15 @@ window.__ModuleLoader__.load({
       'short.unsupported': '仅支持 macOS',
       'short.network': '连接失败',
       'short.default': '操作失败',
+      'leftoverTitle': '防休眠不由本次 DSH 管理',
+      'leftoverStatus': '未管理',
+      'leftoverAria': '防休眠，未管理',
+      'leftoverBody': '可能来自上次遗留或其他程序。',
+      'leftoverCauses': '常见原因：上次 DSH 异常退出时没有恢复，另一个 DSH 进程，或其他程序/手动设置。',
+      'leftoverExit': '此状态下退出 DSH 不会修改休眠设置。',
+      'leftoverInterference': '恢复系统休眠会关闭当前系统级防休眠，可能影响其他程序有意保持的防休眠。',
+      'leftoverReset': '恢复系统休眠',
+      'leftoverResetHint': '需要管理员授权。恢复后开关恢复可用，可重新由本插件开启并管理。',
     }
 
     const en = {
@@ -85,12 +94,25 @@ window.__ModuleLoader__.load({
       'short.unsupported': 'macOS only',
       'short.network': 'Host unreachable',
       'short.default': 'Failed',
+      'leftoverTitle': 'Sleep prevention is not managed by this DSH',
+      'leftoverStatus': 'Unmanaged',
+      'leftoverAria': 'Keep awake, unmanaged',
+      'leftoverBody': 'It may be left over from a previous run or enabled by another program.',
+      'leftoverCauses': 'Likely causes: a previous DSH exited without restoring sleep, another DSH process, or another program or manual setting.',
+      'leftoverExit': 'Leaving DSH in this state does not change the sleep setting.',
+      'leftoverInterference': 'Restoring system sleep turns off the current system-wide sleep prevention and may affect other programs that intentionally keep it on.',
+      'leftoverReset': 'Restore system sleep',
+      'leftoverResetHint': 'Requires administrator approval. After restoring, the switch becomes available and can be enabled and managed by this plugin again.',
     }
 
     const CSS = `
 .kaw-control { position:relative; display:inline-flex; align-items:center; min-width:0; max-width:220px; }
 .kaw-chip { appearance:none; display:inline-flex; align-items:center; gap:0; box-sizing:border-box; height:28px; min-width:0; max-width:100%; padding:0 8px 0 9px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-secondary); font-family:inherit; font-size:13px; font-weight:500; line-height:20px; white-space:nowrap; cursor:pointer; transition:background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
 .kaw-chip[data-on='true'] { color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 15%, transparent); }
+.kaw-chip[data-leftover='true'] { color:var(--dsw-alias-label-tertiary); border-color:var(--dsw-alias-border-l2); background:transparent; }
+.kaw-chip[data-leftover='true'] .kaw-glyph { color:var(--dsw-alias-label-tertiary); }
+.kaw-chip[data-leftover='true'] .kaw-track { background:var(--dsw-alias-border-l2); }
+.kaw-chip[data-leftover='true'] .kaw-hint { color:var(--dsw-alias-state-error-primary); }
 .kaw-chip[aria-disabled='true'] { cursor:default; opacity:.72; }
 .kaw-chip[data-pending='true'] { cursor:progress; }
 .kaw-chip:focus-visible { outline:var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset:2px; }
@@ -109,8 +131,23 @@ window.__ModuleLoader__.load({
 .kaw-track[data-on='true'] { background:var(--dsw-alias-state-warn-primary); }
 .kaw-thumb { position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-primary); transition:transform 140ms ease; }
 .kaw-track[data-on='true'] .kaw-thumb { transform:translateX(10px); }
+.kaw-card { position:absolute; z-index:100; top:calc(100% + 12px); right:0; box-sizing:border-box; width:min(300px, calc(100vw - 24px)); padding:12px 14px; border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent); border-radius:var(--dsw-radius-lg); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 16%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); box-shadow:var(--dsw-elevation-panel); opacity:0; visibility:hidden; pointer-events:none; transform:translateY(-4px); transition:opacity 140ms ease, transform 140ms ease, visibility 140ms ease; text-align:start; white-space:normal; }
+.kaw-card::before { content:''; position:absolute; left:0; right:0; top:-12px; height:12px; }
+.kaw-control[data-leftover='true']:hover .kaw-card,
+.kaw-control[data-leftover='true']:focus-within .kaw-card { opacity:1; visibility:visible; pointer-events:auto; transform:none; }
+.kaw-card-title { margin:0 0 6px; color:var(--dsw-alias-state-error-primary); font-size:13px; font-weight:600; line-height:20px; }
+.kaw-card-body { margin:0 0 6px; color:var(--dsw-alias-label-primary); font-size:12px; line-height:18px; }
+.kaw-card-causes { margin:0 0 6px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.kaw-card-exit { margin:0 0 6px; color:var(--dsw-alias-label-secondary); font-size:12px; line-height:18px; }
+.kaw-card-interference { margin:0 0 10px; color:var(--dsw-alias-label-primary); font-size:12px; line-height:18px; font-weight:500; }
+.kaw-card-error { margin:0 0 8px; color:var(--dsw-alias-label-error); font-size:12px; line-height:18px; }
+.kaw-reset { appearance:none; display:flex; align-items:center; justify-content:center; width:100%; height:32px; padding:0 12px; border:0.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 60%, transparent); border-radius:var(--dsw-radius-sm); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 36%, var(--dsw-alias-bg-layer-1)); color:var(--dsw-alias-label-primary); font:inherit; font-size:13px; font-weight:600; line-height:20px; cursor:pointer; }
+.kaw-reset:hover:not(:disabled) { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 48%, var(--dsw-alias-bg-layer-1)); }
+.kaw-reset:focus-visible { outline:var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset:2px; }
+.kaw-reset:disabled { opacity:.6; cursor:default; }
+.kaw-card-hint { margin:8px 0 0; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:16px; }
 @media (prefers-reduced-motion: reduce) {
-  .kaw-chip, .kaw-track, .kaw-thumb, .kaw-hint { transition:none; }
+  .kaw-chip, .kaw-track, .kaw-thumb, .kaw-hint, .kaw-card { transition:none; }
 }
 `
 
@@ -434,8 +471,13 @@ window.__ModuleLoader__.load({
       return ''
     }
 
+    function leftoverOf(status) {
+      return status.enabled === true && status.managed === false && status.pending !== 'enabling'
+    }
+
     function ToggleChip({ t, variant }) {
       const status = useKeepAwake()
+      const elementId = React.useId()
       if (status.loading) return null
       if (!status.supported && visibleError(status) === null) return null
       const pending = pendingOf(status)
@@ -444,16 +486,20 @@ window.__ModuleLoader__.load({
       const on = status.enabled === true
       const busy = pending !== null || status.requesting
       const unknown = status.enabled === null
-      const blocked = busy || unknown
-      const expanded = pending !== null || noticeActive
-      const hint = pending === 'enabling'
-        ? t('pendingEnabling')
-        : pending === 'disabling'
-          ? t('pendingDisabling')
-          : noticeText(notice, t)
+      const leftover = leftoverOf(status)
+      const blocked = busy || unknown || leftover
+      const expanded = leftover || pending !== null || noticeActive
+      const hint = leftover
+        ? t('leftoverStatus')
+        : pending === 'enabling'
+          ? t('pendingEnabling')
+          : pending === 'disabling'
+            ? t('pendingDisabling')
+            : noticeText(notice, t)
+      const cardBodyId = `${elementId}-body`
       return h(React.Fragment, null,
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
-        h('span', { className: 'kaw-control' },
+        h('span', { className: 'kaw-control', 'data-leftover': leftover ? 'true' : undefined },
           h('button', {
             type: 'button',
             role: 'switch',
@@ -463,7 +509,9 @@ window.__ModuleLoader__.load({
             'data-pending': busy ? 'true' : undefined,
             'data-expanded': expanded ? 'true' : undefined,
             'data-unknown': unknown ? 'true' : undefined,
-            'aria-label': t('label'),
+            'data-leftover': leftover ? 'true' : undefined,
+            'aria-label': leftover ? t('leftoverAria') : t('label'),
+            'aria-describedby': leftover ? cardBodyId : undefined,
             'aria-checked': on,
             'aria-busy': busy ? 'true' : undefined,
             'aria-disabled': blocked ? 'true' : undefined,
@@ -481,7 +529,28 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'kaw-sep', 'aria-hidden': true }, '·'),
                 h('span', { className: 'kaw-hint-text' }, hint))),
           h('span', { className: 'kaw-track', 'data-on': on ? 'true' : 'false', 'aria-hidden': true },
-            h('span', { className: 'kaw-thumb' })))))
+            h('span', { className: 'kaw-thumb' }))),
+          leftover
+            ? h('div', { className: 'kaw-card', role: 'group', 'aria-label': t('leftoverTitle') },
+              h('p', { className: 'kaw-card-title' }, t('leftoverTitle')),
+              h('p', { className: 'kaw-card-body', id: cardBodyId }, t('leftoverBody')),
+              h('p', { className: 'kaw-card-causes' }, t('leftoverCauses')),
+              h('p', { className: 'kaw-card-exit' }, t('leftoverExit')),
+              h('p', { className: 'kaw-card-interference' }, t('leftoverInterference')),
+              status.errorCode !== null
+                ? h('p', { className: 'kaw-card-error', role: 'alert' }, t(`error.${errorKind(status.errorCode)}`))
+                : null,
+              h('button', {
+                type: 'button',
+                className: 'kaw-reset',
+                disabled: busy,
+                onClick: () => {
+                  if (busy) return
+                  void toggle()
+                },
+              }, busy ? t('pendingDisabling') : t('leftoverReset')),
+              h('p', { className: 'kaw-card-hint' }, t('leftoverResetHint')))
+            : null))
     }
 
     const HIDDEN_STYLE = Object.freeze({

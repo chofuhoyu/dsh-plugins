@@ -20,16 +20,19 @@ const PMSET = '/usr/bin/pmset'
 const OSASCRIPT = '/usr/bin/osascript'
 const SUDO = '/usr/bin/sudo'
 const BIOUTIL = '/usr/bin/bioutil'
+const PGREP = '/usr/bin/pgrep'
 const PAM_SUDO_FILES = ['/etc/pam.d/sudo', '/etc/pam.d/sudo_local']
 const HELPER_DIRECTORY = '/private/var/run'
 const LEASE_INTERVAL_MS = 2_000
 const LEASE_STALE_SECONDS = 120
 const ENABLE_TIMEOUT_MS = 12_000
 const DISABLE_TIMEOUT_MS = 10_000
+const DISPOSE_TIMEOUT_MS = 2_500
 const SUDO_COMMAND_TIMEOUT_MS = 15_000
 const ADMIN_TIMEOUT_MS = 5 * 60 * 1_000
 const PREVIEW_DELAY_MS = 650
 const PREVIEW_RESTORE_DELAY_MS = 260
+const PREVIEW_LEFTOVER_SCENARIO = 'keep-awake-leftover'
 
 const HELPER_END = 'DSH_KEEP_AWAKE_HELPER_SCRIPT'
 
@@ -225,6 +228,25 @@ function collect(command, args, options = {}) {
   })
 }
 
+/**
+ * Whether a process is still running with this helper script path. The path is
+ * unique to one enable request, so PID reuse cannot keep a dead helper looking
+ * alive.
+ * @param {string} helperPath - root helper script passed to /bin/sh.
+ * @returns {Promise<boolean>} whether pgrep finds a process with that script path.
+ */
+export async function helperProcessRunning(helperPath) {
+  if (typeof helperPath !== 'string' || helperPath === '') return false
+  const pattern = helperPath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  try {
+    const { stdout } = await collect(PGREP, ['-f', pattern], { timeout: 5_000 })
+    return stdout.trim() !== ''
+  } catch (error) {
+    if (error?.code === 1) return false
+    throw error
+  }
+}
+
 /** Map an administrator-command failure to a stable client code. */
 function adminErrorCode(error) {
   const text = `${error?.message ?? ''}\n${error?.stderr ?? ''}`
@@ -296,25 +318,30 @@ export class KeepAwakeController {
     this.arch = options.arch ?? process.arch
     this.home = options.home ?? env.DSH_HOME ?? join(homedir(), '.dsh')
     this.runRoot = options.runRoot ?? join(this.home, 'plugins', 'dsh-keep-awake', 'runs')
-    this.preview = options.preview ?? Boolean(env.DSH_PREVIEW_SCENARIO_ID)
+    this.previewScenario = options.previewScenario ?? env.DSH_PREVIEW_SCENARIO_ID ?? null
+    this.preview = options.preview ?? Boolean(this.previewScenario)
     this.previewDelayMs = options.previewDelayMs ?? PREVIEW_DELAY_MS
     this.previewRestoreDelayMs = options.previewRestoreDelayMs ?? PREVIEW_RESTORE_DELAY_MS
     this.enableTimeoutMs = options.enableTimeoutMs ?? ENABLE_TIMEOUT_MS
     this.disableTimeoutMs = options.disableTimeoutMs ?? DISABLE_TIMEOUT_MS
+    this.disposeTimeoutMs = options.disposeTimeoutMs ?? DISPOSE_TIMEOUT_MS
     this.leaseIntervalMs = options.leaseIntervalMs ?? LEASE_INTERVAL_MS
     this.leaseStaleSeconds = options.leaseStaleSeconds ?? LEASE_STALE_SECONDS
     this.now = options.now ?? Date.now
     this.logger = options.logger
     this.disposed = false
+    this.disposePromise = undefined
     this.pending = null
     this.operation = null
     this.helper = null
     this.errorCode = null
     this.error = null
     this.errorAt = null
-    this.previewEnabled = false
+    this.previewEnabled = this.preview && this.previewScenario === PREVIEW_LEFTOVER_SCENARIO
+    this.previewManaged = false
 
     this.readSleepDisabled = options.readSleepDisabled ?? (() => this.#readSleepDisabledFromSystem())
+    this.helperAlive = options.helperAlive ?? (helper => helperProcessRunning(helper.path))
     this.canUseTouchId = options.canUseTouchId ?? (() => detectTouchIdSudo(this.platform))
     this.runWithTouchId = options.runWithTouchId ?? (script => this.#runWithTouchId(script))
     this.runAsAdministrator = options.runAsAdministrator ?? (script => this.#runAsAdministrator(script))
@@ -334,7 +361,7 @@ export class KeepAwakeController {
     if (this.preview) {
       return this.#snapshot({
         enabled: this.previewEnabled,
-        managed: this.previewEnabled,
+        managed: this.previewManaged,
         simulated: true,
       })
     }
@@ -352,9 +379,15 @@ export class KeepAwakeController {
       this.#releaseHelper()
     }
 
+    const helper = this.helper
+    let managed = helper !== null && enabled !== false
+    if (managed && this.pending !== 'enabling') {
+      managed = await this.#isHelperAlive(helper)
+    }
+
     return this.#snapshot({
       enabled,
-      managed: this.helper !== null && enabled !== false,
+      managed,
     })
   }
 
@@ -396,17 +429,42 @@ export class KeepAwakeController {
     return operation
   }
 
-  /** Stop the helper without waiting; the helper restores sleep when it observes the stop file. */
+  /**
+   * Release a helper this DSH process owns and wait for sleep to be restored.
+   * A helper that is already gone is left alone: the switch is then showing a
+   * leftover setting that may belong to another program, and exiting DSH must
+   * not change it.
+   * @returns {Promise<void>} completion of the bounded emergency release.
+   */
   dispose() {
-    if (this.disposed) return
+    if (this.disposePromise !== undefined) return this.disposePromise
+    if (this.disposed) return Promise.resolve()
     this.disposed = true
-    if (this.previewEnabled) this.previewEnabled = false
-    if (this.helper !== null) this.#releaseHelper()
-    if (this.operation !== null) this.operation = null
-    this.errorCode = null
-    this.error = null
-    this.errorAt = null
-    this.pending = null
+    const helper = this.helper
+    const pendingEnabling = this.pending === 'enabling'
+    if (this.preview) {
+      this.previewEnabled = false
+      this.previewManaged = false
+    }
+    this.disposePromise = (async () => {
+      if (helper !== null) {
+        const alive = pendingEnabling || await this.#isHelperAlive(helper)
+        if (alive) {
+          this.#releaseHelper({ keepDirectory: pendingEnabling })
+          if (!this.preview && !await this.#waitForEnabled(false, this.disposeTimeoutMs)) {
+            this.logger?.warn?.('keep-awake: helper did not restore sleep before DSH exited')
+          }
+        } else {
+          this.#abandonHelper(helper)
+        }
+      }
+      if (this.operation !== null) this.operation = null
+      this.errorCode = null
+      this.error = null
+      this.errorAt = null
+      this.pending = null
+    })()
+    return this.disposePromise
   }
 
   #snapshot({ enabled, managed, simulated = false }) {
@@ -448,7 +506,10 @@ export class KeepAwakeController {
   async #runEnable() {
     if (this.preview) {
       await delay(this.previewDelayMs)
-      if (!this.disposed) this.previewEnabled = true
+      if (!this.disposed) {
+        this.previewEnabled = true
+        this.previewManaged = true
+      }
       return
     }
     if (!this.supported) throw controllerError('unsupported', 'macOS is required to prevent sleep')
@@ -457,7 +518,7 @@ export class KeepAwakeController {
     if (this.helper !== null) this.#releaseHelper()
     const run = this.#createRun()
     const helperPath = join(HELPER_DIRECTORY, `dsh-keep-awake-${randomBytes(12).toString('hex')}.sh`)
-    const helper = { ...run, leaseTimer: null }
+    const helper = { ...run, path: helperPath, alive: true, leaseTimer: null }
     this.helper = helper
     this.#touchLease(helper)
     helper.leaseTimer = setInterval(() => { this.#touchLease(helper) }, this.leaseIntervalMs)
@@ -473,7 +534,7 @@ export class KeepAwakeController {
     try {
       await this.runPrivileged(launchScript)
       if (this.disposed) {
-        this.#releaseHelper()
+        this.#releaseHelper({ keepDirectory: true })
         return
       }
       if (!await this.#waitForEnabled(true, this.enableTimeoutMs)) {
@@ -491,15 +552,21 @@ export class KeepAwakeController {
     if (this.preview) {
       await delay(this.previewRestoreDelayMs)
       this.previewEnabled = false
+      this.previewManaged = false
       return
     }
     if (!this.supported) throw controllerError('unsupported', 'macOS is required to prevent sleep')
 
     const helper = this.helper
     if (helper !== null) {
+      const alive = await this.#isHelperAlive(helper)
       this.#releaseHelper()
-      if (await this.#waitForEnabled(false, this.disableTimeoutMs)) return
-      this.logger?.warn?.('keep-awake: the DSH helper did not restore sleep; asking for administrator approval')
+      if (alive) {
+        if (await this.#waitForEnabled(false, this.disableTimeoutMs)) return
+        this.logger?.warn?.('keep-awake: the DSH helper did not restore sleep; asking for administrator approval')
+      } else if (!await this.#readStateForAction()) {
+        return
+      }
     } else if (!await this.#readStateForAction()) {
       return
     }
@@ -527,6 +594,22 @@ export class KeepAwakeController {
       }
     }
     await this.runAsAdministrator(script)
+  }
+
+  /**
+   * Probe the helper on disk. A probe failure keeps the last known answer so a
+   * broken probe cannot turn a live helper into a leftover state.
+   * @param {object} helper - one helper record.
+   * @returns {Promise<boolean>} whether the helper process is still running.
+   */
+  async #isHelperAlive(helper) {
+    try {
+      helper.alive = (await this.helperAlive(helper)) === true
+      return helper.alive
+    } catch (error) {
+      this.logger?.warn?.(`keep-awake: helper liveness check failed: ${error instanceof Error ? error.message : String(error)}`)
+      return helper.alive !== false
+    }
   }
 
   async #runWithTouchId(script) {
@@ -607,7 +690,7 @@ export class KeepAwakeController {
     }
   }
 
-  #releaseHelper() {
+  #releaseHelper({ keepDirectory = false } = {}) {
     const helper = this.helper
     if (helper === null) return
     if (helper.leaseTimer !== null) {
@@ -620,10 +703,24 @@ export class KeepAwakeController {
       this.logger?.warn?.(`keep-awake: could not write helper stop file: ${error instanceof Error ? error.message : String(error)}`)
     }
     this.helper = null
+    if (keepDirectory) return
     const timer = setTimeout(() => {
       try { rmSync(helper.directory, { recursive: true, force: true }) } catch {}
     }, 10_000)
     timer.unref?.()
+  }
+
+  /**
+   * Drop a helper whose ownership can no longer be proved. No stop marker is
+   * written and the running helper is not asked to change the sleep setting.
+   * @param {object} helper - one helper record.
+   */
+  #abandonHelper(helper) {
+    if (helper.leaseTimer !== null) {
+      clearInterval(helper.leaseTimer)
+      helper.leaseTimer = null
+    }
+    if (this.helper === helper) this.helper = null
   }
 }
 
@@ -633,9 +730,11 @@ export const internals = Object.freeze({
   OSASCRIPT,
   SUDO,
   BIOUTIL,
+  PGREP,
   HELPER_DIRECTORY,
   LEASE_STALE_SECONDS,
   ENABLE_TIMEOUT_MS,
   DISABLE_TIMEOUT_MS,
+  DISPOSE_TIMEOUT_MS,
   ADMIN_TIMEOUT_MS,
 })

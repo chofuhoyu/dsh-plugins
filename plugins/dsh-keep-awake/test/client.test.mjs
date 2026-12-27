@@ -163,6 +163,14 @@ function findHint(tree) {
   return flatten(tree).find(node => node.props?.className === 'kaw-hint')
 }
 
+function findCard(tree) {
+  return flatten(tree).find(node => node.props?.className === 'kaw-card')
+}
+
+function findReset(tree) {
+  return flatten(tree).find(node => node.props?.className === 'kaw-reset')
+}
+
 function registrationFor(client, slot) {
   return client.registrations.find(entry => entry.options.name === slot)
 }
@@ -200,6 +208,9 @@ test('the client registers the switches and one root-owned live region', async (
   assert.doesNotMatch(clientSource, /kaw-tooltip/)
   assert.match(clientSource, /\.kaw-chip\[data-expanded='true'\] \.kaw-hint/)
   assert.match(clientSource, /\.kaw-hint \{[^}]*color:var\(--dsw-alias-label-tertiary\)/)
+  assert.match(clientSource, /\.kaw-chip\[data-leftover='true'\] \.kaw-hint/)
+  assert.match(clientSource, /\.kaw-card \{[^}]*background:color-mix\(in srgb, var\(--dsw-alias-state-error-primary\)/)
+  assert.match(clientSource, /\.kaw-reset \{[^}]*width:100%/)
   assert.doesNotMatch(clientSource, /data-tone/)
   assert.doesNotMatch(clientSource, /…/, 'pending hints do not use an ellipsis')
   assert.match(clientSource, /const NOTICE_MS = 2_000/)
@@ -297,6 +308,137 @@ test('the active switch renders the sun without a persistent on label', async ()
     assert.equal(textOf(findHint(tree)), '')
     assert.equal(findIcon(tree).props['data-icon'], 'sun')
   }
+  client.cleanup()
+})
+
+test('a leftover switch is gray, disabled, and exposes a reset card', async () => {
+  let status = {
+    supported: true,
+    enabled: true,
+    managed: false,
+    pending: null,
+    simulated: false,
+    errorCode: null,
+  }
+  const client = await loadClient({
+    initialStatus: status,
+    fetchImpl: async (url) => {
+      if (url.endsWith('/disable')) {
+        status = { ...status, pending: 'disabling' }
+        return response({ ok: true, status })
+      }
+      if (url.endsWith('/status')) {
+        if (status.pending === 'disabling') status = { ...status, pending: null, enabled: false }
+        return response({ ok: true, status })
+      }
+      throw new Error(`unexpected request: ${url}`)
+    },
+  })
+  const headerSlot = registrationFor(client, 'conversation.session.header.utilities')
+  renderNode(headerSlot.component({ t: client.t }))
+  client.runTimer()
+  await client.flush()
+  const tree = renderNode(headerSlot.component({ t: client.t }))
+  const control = flatten(tree).find(node => node.props?.className === 'kaw-control')
+  const switchNode = findSwitch(tree)
+  const card = findCard(tree)
+  assert.ok(card, 'the leftover state keeps its explanation card')
+  assert.equal(control.props['data-leftover'], 'true')
+  assert.equal(switchNode.props['data-on'], 'true')
+  assert.equal(switchNode.props['data-leftover'], 'true')
+  assert.equal(switchNode.props['aria-disabled'], 'true')
+  assert.equal(switchNode.props['aria-checked'], true)
+  assert.equal(switchNode.props['aria-busy'], undefined)
+  assert.equal(switchNode.props['data-expanded'], 'true')
+  assert.equal(switchNode.props['aria-label'], 'keep-awake.leftoverAria')
+  assert.match(textOf(findHint(tree)), /keep-awake\.leftoverStatus/)
+  assert.ok(switchNode.props['aria-describedby'], 'the switch references the explanation')
+  const body = flatten(tree).find(node => node.props?.id === switchNode.props['aria-describedby'])
+  assert.ok(body, 'the described card body exists')
+  assert.match(textOf(body), /keep-awake\.leftoverBody/)
+  assert.match(textOf(card), /keep-awake\.leftoverTitle/)
+  assert.match(textOf(card), /keep-awake\.leftoverCauses/)
+  assert.match(textOf(card), /keep-awake\.leftoverExit/)
+  assert.match(textOf(card), /keep-awake\.leftoverInterference/)
+  assert.match(textOf(card), /keep-awake\.leftoverReset/)
+  assert.match(textOf(card), /keep-awake\.leftoverResetHint/)
+  assert.equal(textOf(findLabel(tree)), 'keep-awake.label')
+  assert.equal(findIcon(tree).props['data-icon'], 'sun')
+
+  const postsBefore = client.calls.filter(call => call.method === 'POST').length
+  await switchNode.props.onClick()
+  await client.flush()
+  assert.equal(client.calls.filter(call => call.method === 'POST').length, postsBefore, 'the leftover switch does not toggle')
+
+  const reset = findReset(tree)
+  assert.ok(reset)
+  assert.equal(reset.props.disabled, false)
+  await reset.props.onClick()
+  await client.flush()
+  assert.deepEqual(client.calls.filter(call => call.method === 'POST').map(call => call.url), ['api/keep-awake/disable'])
+  const pendingTree = renderNode(headerSlot.component({ t: client.t }))
+  assert.equal(findSwitch(pendingTree).props['aria-busy'], 'true')
+  assert.equal(findReset(pendingTree).props.disabled, true)
+  assert.match(textOf(findHint(pendingTree)), /keep-awake\.leftoverStatus/, 'the permanent label stays while restoring')
+  assert.match(textOf(findReset(pendingTree)), /keep-awake\.pendingDisabling/)
+  client.runTimer()
+  await client.flush()
+  const restored = renderNode(headerSlot.component({ t: client.t }))
+  assert.equal(findCard(restored), undefined)
+  const restoredSwitch = findSwitch(restored)
+  assert.equal(restoredSwitch.props['aria-checked'], false)
+  assert.equal(restoredSwitch.props['aria-disabled'], undefined)
+  assert.equal(restoredSwitch.props['data-leftover'], undefined)
+  client.cleanup()
+})
+
+test('a canceled leftover reset keeps the card and explains the failure', async () => {
+  let status = {
+    supported: true,
+    enabled: true,
+    managed: false,
+    pending: null,
+    simulated: false,
+    errorCode: null,
+  }
+  const client = await loadClient({
+    initialStatus: status,
+    fetchImpl: async (url) => {
+      if (url.endsWith('/disable')) {
+        status = { ...status, pending: 'disabling' }
+        return response({ ok: true, status })
+      }
+      if (url.endsWith('/status')) {
+        if (status.pending === 'disabling') {
+          status = { ...status, pending: null, errorCode: 'authorization-cancelled' }
+        }
+        return response({ ok: true, status })
+      }
+      throw new Error(`unexpected request: ${url}`)
+    },
+  })
+  const headerSlot = registrationFor(client, 'conversation.session.header.utilities')
+  renderNode(headerSlot.component({ t: client.t }))
+  client.runTimer()
+  await client.flush()
+  await findReset(renderNode(headerSlot.component({ t: client.t }))).props.onClick()
+  await client.flush()
+  client.runTimer()
+  await client.flush()
+  const tree = renderNode(headerSlot.component({ t: client.t }))
+  const card = findCard(tree)
+  const switchNode = findSwitch(tree)
+  assert.ok(card, 'the card stays while the leftover setting remains')
+  assert.equal(switchNode.props['data-leftover'], 'true')
+  assert.equal(switchNode.props['aria-disabled'], 'true')
+  assert.equal(switchNode.props['aria-busy'], undefined)
+  assert.match(textOf(findHint(tree)), /keep-awake\.leftoverStatus/)
+  const alert = flatten(card).find(node => node.props?.role === 'alert')
+  assert.ok(alert, 'the card shows the reset failure')
+  assert.match(textOf(alert), /keep-awake\.error\.denied/)
+  const reset = findReset(tree)
+  assert.ok(reset)
+  assert.equal(reset.props.disabled, false)
   client.cleanup()
 })
 
