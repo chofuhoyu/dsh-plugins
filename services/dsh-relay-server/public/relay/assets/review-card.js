@@ -632,7 +632,7 @@ function renderCodeBlocksSection(command, commandStrings, ui, pid) {
       ? `<span class="arf-codeblock-wrapper">${escapeHtml(commandString.wrapper)}</span>`
       : ''
     const reason = codeBlockReason(commandString)
-    return `<button type="button" class="arf-codeblock-card${active ? ' arf-codeblock-card--active' : ''}" data-action="review-code-block-locate" data-code-block="${commandString.id}" data-pending-id="${pid}" aria-pressed="${active}">
+    return `<button type="button" class="arf-codeblock-card${active ? ' arf-codeblock-card--active' : ''}" data-arf-codeblock-card="${commandString.id}" data-action="review-code-block-locate" data-code-block="${commandString.id}" data-pending-id="${pid}" aria-pressed="${active}">
       <span class="arf-codeblock-top"><span class="arf-codeblock-title">字符串命令 ${commandString.id}</span>${wrapper}<span class="arf-codeblock-loc">L${lineNumberAtOffset(command, commandString.start)}</span></span>
       <span class="arf-codeblock-reason">${escapeHtml(reason)}</span>
       <span class="arf-codeblock-locate">定位到命令中的虚线框</span>

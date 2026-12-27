@@ -217,6 +217,7 @@ test('frames quoted command strings and explains them in the code blocks rail', 
   assert.match(html, /arf-hit/)
   assert.match(html, /class="arf-codeblocks"/)
   assert.match(html, /class="arf-codeblock-card"/)
+  assert.match(html, /data-arf-codeblock-card="1"/)
   assert.match(html, /class="arf-codeblock-wrapper">ssh</)
   assert.match(html, /定位到命令中的虚线框/)
 
