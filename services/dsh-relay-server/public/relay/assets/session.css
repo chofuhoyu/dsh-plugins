@@ -2672,18 +2672,20 @@ html.keyboard-open .queue-text { -webkit-line-clamp: 1; }
 }
 .arf-review-surface .arf-code-block {
   position: relative;
+  isolation: isolate;
   margin-block: var(--arf-codeblock-gap);
   padding-block: var(--arf-codeblock-pad);
   border-radius: 10px;
-  background: var(--arf-codeblock-bg);
   cursor: pointer;
   transition: background 0.14s ease;
 }
 .arf-review-surface .arf-code-block::before {
   position: absolute;
   inset: -1px -6px;
+  z-index: -1;
   border: 2px dashed var(--arf-codeblock-border);
   border-radius: 10px;
+  background: var(--arf-codeblock-bg);
   content: "";
   pointer-events: none;
   transition: border-color 0.14s ease, background 0.14s ease;
@@ -2692,7 +2694,7 @@ html.keyboard-open .queue-text { -webkit-line-clamp: 1; }
 .arf-review-surface .arf-code-block:focus-visible::before,
 .arf-review-surface .arf-code-block--active::before {
   border-color: var(--arf-codeblock-accent);
-  background: color-mix(in srgb, var(--arf-codeblock-accent) 4%, transparent);
+  background: color-mix(in srgb, var(--arf-codeblock-bg) 86%, var(--arf-codeblock-accent) 14%);
 }
 .arf-review-surface .arf-code-block:focus { outline: none; }
 .arf-review-surface .arf-codeblocks { display: flex; flex: 0 0 auto; flex-direction: column; gap: 9px; min-width: 0; }
