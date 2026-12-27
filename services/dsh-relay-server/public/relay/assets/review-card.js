@@ -493,7 +493,7 @@ function renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd, ui,
     const spans = runPieces.map((piece) => {
       const text = line.text.slice(piece.start, piece.end)
       if (piece.cardId !== undefined) {
-        return `<button type="button" class="arf-command-chip" data-action="review-command-card" data-command-card="${piece.cardId}" data-pending-id="${pid}" aria-label="定位到内嵌命令 ${piece.cardId}">${escapeHtml(text)}</button>`
+        return `<button type="button" class="arf-command-chip" data-arf-command-chip="${piece.cardId}" data-action="review-command-card" data-command-card="${piece.cardId}" data-pending-id="${pid}" aria-label="定位到内嵌命令 ${piece.cardId}">${escapeHtml(text)}</button>`
       }
       if (explainOperators && piece.kind === 'operator' && operatorHintText(text) !== undefined) {
         const hint = operatorHintText(text)

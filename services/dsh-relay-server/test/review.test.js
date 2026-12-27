@@ -201,6 +201,7 @@ test('shows quoted command strings as separate cards by default', () => {
   assert.ok(cardToggle >= 0 && explainToggle > cardToggle, 'command card toggle precedes separator explanations')
   assert.match(html, /aria-checked="true" title="把字符串里的命令单独显示为卡片"/)
   assert.match(html, /class="arf-command-chip"[^>]*>命令1</)
+  assert.match(html, /data-arf-command-chip="1"/)
   assert.match(html, /data-arf-command-card="1"/)
   assert.match(html, /data-action="review-command-toggle"/)
   assert.match(html, /内嵌命令 1/)
