@@ -36,6 +36,7 @@ dsh-plugins/
 ├── plugins/
 │   ├── dsh-always-auto/        插件源码
 │   ├── dsh-auto-review-feedback/
+│   ├── dsh-keep-awake/         macOS 合盖防休眠开关
 │   ├── dsh-notify/             通知中心（含 Bark 与本地通知渠道组件）
 │   ├── dsh-relay/              DSH 中继连接插件
 │   └── dsh-model-shift/

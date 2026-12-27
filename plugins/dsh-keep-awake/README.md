@@ -1,0 +1,77 @@
+# dsh-keep-awake
+
+让 Mac 在合盖后也保持唤醒运行，DSH 不会被系统休眠打断。
+
+## 安装
+
+在 DeepSeek Harness 的「插件」页打开 Discover（索引源见 [dsh-plugins](https://github.com/chofuhoyu/dsh-plugins)），找到「防休眠」安装。也可以从本仓库安装：
+
+```sh
+dsh plugin --profile web add 'git+https://github.com/chofuhoyu/dsh-plugins.git#main&path:/plugins/dsh-keep-awake'
+```
+
+安装后刷新页面。插件只在 macOS 上显示开关；其他系统上不提供可操作的界面。
+
+## 开关在哪里
+
+同一个开关同时出现在三个位置，状态一致：
+
+- 会话标题栏的工具区，常驻在会话页；
+- 首页新会话行，和工作区、模式、新建工作树并排；
+- 右侧「会话面板」中的「防休眠」分栏。
+
+打开开关后，DSH 会请求 macOS 管理员授权，然后关闭系统休眠。即使合盖，Mac 也会保持唤醒，DSH 可以继续运行；网络连接仍需由系统正常维持。
+
+## 系统行为
+
+macOS 上普通的防休眠断言（`caffeinate`、IOKit power assertion）只能阻止闲置休眠，无法阻止合盖休眠；唯一可靠的软件方式是 root 权限的 `pmset -a disablesleep 1`。
+
+插件的实现分为两步：
+
+1. 通过系统自带的 AppleScript 授权弹窗请求一次管理员权限，把 `disablesleep` 设为 1。插件不接触、不保存管理员密码。
+2. 以独立 session 启动一个只执行固定 `pmset` 命令的 root helper。helper 监视租约、停止标记和 DSH 进程；关闭开关、退出 DSH 或进程失联时会恢复 `disablesleep 0`。插件卸载时也会发出停止标记。
+
+开关每次读取的是 macOS 的当前真实状态（`pmset -g`），因此其他工具改动休眠设置时界面也会跟着变化。开启后如果当前设置不是由这个 DSH 进程保持的，面板会明确说明，并在关闭时重新请求管理员授权。
+
+## 注意事项
+
+- 这是系统级设置，会暂停整台 Mac 的自动休眠，所有 DSH 会话和其他程序都受影响。
+- 开启后 Mac 不会自动进入系统休眠，合盖时也不会，请勿放进包里。使用电池时同样生效。
+- 合盖防休眠只保证系统不休眠，无法保证 Wi-Fi 不掉线，也无法在 DSH 自身退出后继续运行 DSH。
+- 在开启期间重启、断电，或系统强制结束插件和 helper 时，macOS 可能仍保留 `disablesleep 1`。重新打开 DSH 后插件会显示实际状态；关闭开关即可恢复，必要时运行：
+
+  ```sh
+  sudo pmset -a disablesleep 0
+  ```
+
+- 当前只针对 M 芯片 Mac 和 macOS 27 验证；不承诺旧版 macOS 或其他架构的行为。
+
+## 预览与检查
+
+预览场景：
+
+```sh
+npm run preview -- dsh-keep-awake --scenario keep-awake-toggle
+```
+
+预览运行时会自动进入模拟模式，开关只修改预览内的模拟状态，不会改动这台 Mac 的真实休眠设置。面板底部会显示「预览模式」提示。
+
+离线检查：
+
+```sh
+npm --prefix plugins/dsh-keep-awake test
+```
+
+也可以直接运行 `node --test plugins/dsh-keep-awake/test/*.test.mjs`。检查覆盖 `pmset` 输出解析、root helper 脚本、控制器状态机、页面路由，以及 Client 半的三个可见位置、状态播报插槽的注册和渲染。helper 测试使用临时目录和假的 `pmset`，不需要管理员权限。
+
+## 文件结构
+
+```text
+index.js               Host 入口
+host/power.js          pmset 控制、管理员 helper、租约与状态机
+host/http.js           /api/keep-awake 路由
+client.js              三个位置共用的开关与轮询 store
+locale/                插件标题和说明
+preview/scenarios/     隔离预览场景
+test/                  离线测试
+```
