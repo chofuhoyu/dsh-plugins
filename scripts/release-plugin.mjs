@@ -47,9 +47,6 @@ Options:
                         plugins it is prepended above the version summary
   --part <part>         patch (default), minor, or major applied to every
                         listed plugin; non-patch only when explicitly requested
-  --base <rev>          Check plugin changes since <rev> instead of local main;
-                        <rev> must be an ancestor of main and have each plugin's
-                        current main version
   --date <YYYY-MM-DD>   Date in the changelog heading (default: today)
   --lock-timeout-ms <n> How long to wait for another release script (default: 120000)
   --help                Show this help
@@ -100,7 +97,6 @@ function parseArgs(argv) {
     notesDir: null,
     message: null,
     part: 'patch',
-    base: null,
     date: localDate(),
     lockTimeoutMs: 120000,
     help: false,
@@ -113,7 +109,7 @@ function parseArgs(argv) {
       continue
     }
     if (arg === '--note' || arg === '--notes-file' || arg === '--notes-dir' || arg === '--message'
-      || arg === '--part' || arg === '--base' || arg === '--date' || arg === '--lock-timeout-ms') {
+      || arg === '--part' || arg === '--date' || arg === '--lock-timeout-ms') {
       const value = argv[index + 1]
       if (value === undefined) fail(`${arg} requires a value`)
       index += 1
@@ -134,10 +130,6 @@ function parseArgs(argv) {
           fail('--part must be patch, minor, or major')
         }
         options.part = value
-      } else if (arg === '--base') {
-        if (!value.trim() || value.startsWith('-')) fail('--base must be a non-empty revision')
-        if (options.base !== null) fail('--base may only be passed once')
-        options.base = value.trim()
       } else if (arg === '--date') {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) fail('--date must use YYYY-MM-DD')
         options.date = value
@@ -374,21 +366,6 @@ function main() {
     }
     if (ancestor.status !== 0) throw new Error(`git merge-base --is-ancestor failed: ${ancestor.stderr.trim()}`)
 
-    const baseInput = options.base === null ? 'refs/heads/main' : options.base
-    const baseResult = runGit(['rev-parse', '--verify', '--quiet', `${baseInput}^{commit}`], {
-      cwd: taskPath,
-      allowFailure: true,
-    })
-    if (baseResult.status !== 0) fail(`--base ${options.base} is not a commit in this repository`)
-    const base = baseResult.stdout.trim()
-    const baseLabel = options.base === null ? 'main' : `--base ${options.base}`
-    const baseAncestor = runGit(['merge-base', '--is-ancestor', base, 'refs/heads/main'], {
-      cwd: taskPath,
-      allowFailure: true,
-    })
-    if (baseAncestor.status === 1) fail(`${baseLabel} is not an ancestor of local main`)
-    if (baseAncestor.status !== 0) throw new Error(`git merge-base --is-ancestor failed: ${baseAncestor.stderr.trim()}`)
-
     const releases = []
     const updatedFiles = new Map()
     for (const pluginDir of options.plugins) {
@@ -398,26 +375,18 @@ function main() {
       if (taskPackageText === null) fail(`${pluginRelative}/package.json does not exist in the task worktree`)
       const mainPackageText = readOptionalFile('refs/heads/main', manifestRelative, taskPath)
       if (mainPackageText === null) fail(`${pluginRelative}/package.json does not exist at local main`)
-      const basePackageText = readOptionalFile(base, manifestRelative, taskPath)
-      if (basePackageText === null) {
-        fail(`${pluginRelative}/package.json does not exist at ${baseLabel}; choose a baseline that contains the plugin`)
-      }
       const taskPackage = JSON.parse(taskPackageText)
       const mainPackage = JSON.parse(mainPackageText)
-      const basePackage = JSON.parse(basePackageText)
       if (typeof taskPackage.name !== 'string' || !taskPackage.name) fail(`${pluginRelative}/package.json has no package name`)
       if (taskPackage.version !== mainPackage.version) {
         fail(`the task branch changes ${pluginRelative} version from ${mainPackage.version} to ${taskPackage.version}; feature commits must not change the version. Restore it from main and try again`)
       }
       const oldVersion = mainPackage.version
-      if (basePackage.version !== oldVersion) {
-        fail(`${pluginRelative} version at ${baseLabel} is ${basePackage.version}, but local main has ${oldVersion}; choose a baseline at or after the plugin's last release`)
-      }
 
-      const changedPaths = runGit(['diff', '--name-only', base, 'HEAD', '--', pluginRelative], {
+      const changedPaths = runGit(['diff', '--name-only', 'refs/heads/main', 'HEAD', '--', pluginRelative], {
         cwd: taskPath,
       }).stdout.split(/\r?\n/).filter(Boolean)
-      if (changedPaths.length === 0) fail(`${pluginRelative} has no changes since ${baseLabel}; refusing to bump an unchanged plugin`)
+      if (changedPaths.length === 0) fail(`${pluginRelative} has no changes since main; refusing to bump an unchanged plugin`)
 
       let notesBody = null
       if (multiple) {

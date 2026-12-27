@@ -151,7 +151,7 @@ Windows 的 `.cmd`/`.bat` 入口通过 `cmd.exe` 启动。插件声明了仅适�
 - 不得在代码和版本提交推送到 `origin/main` 之前生成索引。生成失败时不得提交不完整的索引，不得绕过生成器自行补写生成物。
 - 不得手工修改生成器写出的 `index.json` 内容；只提交生成结果和生成器写出的配套产物（如有）。不得提交缓存、`node_modules` 或构建产物。
 - 提交主题不得偏离 `[scope] English imperative sentence`；正文必须说明改了什么、为什么改。不得使用 `git commit -a`、`git add -f` 或跳过 hook。
-- 插件版本号和 release commit 由 `scripts/release-plugin.mjs` 在交付时生成：它从当前本地 `main` 取版本号，在已测任务分支顶端只改发布文件后快进 `main` 并推送；功能分支不得包含版本修改。脚本可一次接收一个或多个插件并在同一个 release commit 中发布：单插件主题为 `[release] Bump <name> to <version>`；多插件共享主题 `[release] Bump <count> plugins`，正文列出每个插件的旧/新版本与说明，每个插件的 `package.json`、存在时的 `package-lock.json` 与 `CHANGELOG.md` 分别更新。多插件调用必须用 `--notes-dir` 为每个插件提供非空的 `<plugin-directory>.md`；`--part` 应用于本次全部插件。若插件改动已进入 `main` 但仍需取号，可用 `--base <rev>` 指定不早于各插件上次发布的基线，且该基线必须包含当前 `main` 中每个插件的版本。版本号默认只升最后一位 `z`，只有用户明确要求才可升 `y` 或 `x`；存在 `CHANGELOG.md` 时不得漏更，不得给未改动的插件发版。中继服务的版本在服务的发布提交中维护，生产镜像仍以提交号标识。
+- 插件版本号和 release commit 由 `scripts/release-plugin.mjs` 在交付时生成：它从当前本地 `main` 取版本号，在已测任务分支顶端只改发布文件后快进 `main` 并推送；功能分支不得包含版本修改。脚本可一次接收一个或多个插件并在同一个 release commit 中发布：单插件主题为 `[release] Bump <name> to <version>`；多插件共享主题 `[release] Bump <count> plugins`，正文列出每个插件的旧/新版本与说明，每个插件的 `package.json`、存在时的 `package-lock.json` 与 `CHANGELOG.md` 分别更新。多插件调用必须用 `--notes-dir` 为每个插件提供非空的 `<plugin-directory>.md`；`--part` 应用于本次全部插件。版本号默认只升最后一位 `z`，只有用户明确要求才可升 `y` 或 `x`；存在 `CHANGELOG.md` 时不得漏更，不得给未改动的插件发版。中继服务的版本在服务的发布提交中维护，生产镜像仍以提交号标识。
 - 本仓库不创建发布 tag；中继服务也不创建。旧中继仓库的历史 tag 留在归档仓库。不得删除旧插件仓库、旧中继仓库和旧 tag，不得把插件或中继拆成独立仓库，不得在插件或服务目录里保留自己的 `.git`。
 - 插件包不得是 private，不得缺少 `name`、非空 `version`、指向本仓库的 `repository`/`directory` 或 `dsh.bundle.patch`。不得引入 npm/pnpm workspace、迁移锁文件，或使用 `workspace:` 运行时依赖。
 - 服务包保持 private，不声明 `dsh.bundle`，不进入市场索引；不得让服务依赖或 import 插件、根目录的运行时代码，也不得把服务文件放进插件发布包。
