@@ -46,6 +46,8 @@ export interface VisualRow {
   readonly end: number
   /** Visual continuation indent in monospace columns; never part of the source text. */
   readonly indent: number
+  /** Command-string block that owns this row when the line was laid out with blocks. */
+  readonly block?: number
 }
 
 /** One physical line plus its soft-wrapped visual rows. */
@@ -750,89 +752,6 @@ export function extractCommandStrings(command: string): ShellCommandString[] {
   return result
 }
 
-/**
- * Replace direct child command strings in a snippet with display labels.
- * @param source - original snippet text.
- * @param baseOffset - snippet start offset inside the full command.
- * @param commandStrings - all command strings extracted from the full command.
- * @param parent - descriptor id whose direct children are collapsed, or null for the outer command.
- * @param label - display label for one collapsed command string.
- * @returns the display text plus marker and replacement mappings.
- */
-export function buildCommandStringView(
-  source: string,
-  baseOffset: number,
-  commandStrings: readonly ShellCommandString[],
-  parent: number | null,
-  label: (commandString: ShellCommandString) => string,
-): ShellCommandStringView {
-  const sourceEnd = baseOffset + source.length
-  const children = commandStrings
-    .filter(child => child.parent === parent && child.start >= baseOffset && child.end <= sourceEnd)
-    .slice()
-    .sort((left, right) => left.start - right.start)
-  const markers: ShellCommandStringMarker[] = []
-  const replacements: ShellCommandStringReplacement[] = []
-  let text = ''
-  let cursor = 0
-  for (const child of children) {
-    const start = child.start - baseOffset
-    const end = child.end - baseOffset
-    if (start < cursor) continue
-    text += source.slice(cursor, start)
-    const displayStart = text.length
-    text += label(child)
-    const displayEnd = text.length
-    markers.push({ id: child.id, start: displayStart, end: displayEnd, originalStart: start, originalEnd: end })
-    replacements.push({ start, end, displayStart, displayEnd })
-    cursor = end
-  }
-  text += source.slice(cursor)
-  return { text, markers, replacements }
-}
-
-function mapViewOffset(offset: number, replacements: readonly ShellCommandStringReplacement[]): number {
-  let mapped = offset
-  for (const replacement of replacements) {
-    if (offset < replacement.end) {
-      if (offset >= replacement.start) return replacement.displayStart
-      break
-    }
-    mapped += (replacement.displayEnd - replacement.displayStart) - (replacement.end - replacement.start)
-  }
-  return mapped
-}
-
-/**
- * Map annotations that belong to one view into its display coordinates.
- * Annotations that touch a collapsed child are left for that child's card.
- * @param annotations - annotations in full-command coordinates.
- * @param viewStart - view start offset inside the full command.
- * @param viewEnd - view end offset inside the full command.
- * @param children - command strings collapsed in this view.
- * @param replacements - replacements for those children.
- * @returns annotation slices local to the view text, preserving source indices.
- */
-export function mapCommandStringAnnotations(
-  annotations: readonly { readonly start: number; readonly end: number }[],
-  viewStart: number,
-  viewEnd: number,
-  children: readonly ShellCommandString[],
-  replacements: readonly ShellCommandStringReplacement[],
-): ShellViewAnnotation[] {
-  const result: ShellViewAnnotation[] = []
-  annotations.forEach((annotation, index) => {
-    const overlapStart = Math.max(annotation.start, viewStart)
-    const overlapEnd = Math.min(annotation.end, viewEnd)
-    if (overlapEnd <= overlapStart) return
-    if (children.some(child => annotation.start < child.end && annotation.end > child.start)) return
-    const start = mapViewOffset(overlapStart - viewStart, replacements)
-    const end = mapViewOffset(overlapEnd - viewStart, replacements)
-    if (end > start) result.push({ start, end, index })
-  })
-  return result
-}
-
 /** Connector tokens that must end a visual row rather than start the next one. */
 export function isConnector(value: string): boolean {
   return CONNECTORS.has(value)
@@ -922,6 +841,7 @@ interface Segment {
   readonly start: number
   readonly end: number
   readonly tokens: readonly ShellToken[]
+  readonly block: number | undefined
 }
 
 /** One quoted string argument that contains a parsed shell command. */
@@ -937,35 +857,11 @@ export interface ShellCommandString {
   readonly wrapper: string | undefined
 }
 
-/** One replacement of a direct child command string in a display text. */
-export interface ShellCommandStringReplacement {
-  readonly start: number
-  readonly end: number
-  readonly displayStart: number
-  readonly displayEnd: number
-}
-
-/** One clickable command-string marker in a display text. */
-export interface ShellCommandStringMarker {
+/** Region of a physical line that belongs to one framed command-string block. */
+export interface ShellBlockRange {
   readonly id: number
   readonly start: number
   readonly end: number
-  readonly originalStart: number
-  readonly originalEnd: number
-}
-
-/** A command view whose direct child command strings were collapsed to markers. */
-export interface ShellCommandStringView {
-  readonly text: string
-  readonly markers: readonly ShellCommandStringMarker[]
-  readonly replacements: readonly ShellCommandStringReplacement[]
-}
-
-/** One annotation mapped into a command view's local coordinates. */
-export interface ShellViewAnnotation {
-  readonly start: number
-  readonly end: number
-  readonly index: number
 }
 
 const CONTINUATION_INDENT = 2
@@ -1079,21 +975,50 @@ function hasContentAfterConnector(tokens: readonly ShellToken[], index: number, 
 }
 
 /** Split a physical line after every shell connector, keeping the connector with its row. */
-function splitSegments(text: string, tokens: readonly ShellToken[]): Segment[] {
+function splitSegments(
+  text: string,
+  tokens: readonly ShellToken[],
+  lineBlocks: readonly ShellBlockRange[] = [],
+): Segment[] {
   const segments: Segment[] = []
   let current: ShellToken[] = []
-  const flush = (): void => {
+  let currentBlock: number | undefined
+  const flush = (block: number | undefined = currentBlock): void => {
     if (current.length === 0) return
     segments.push({
       start: current[0]!.start,
       end: current[current.length - 1]!.end,
       tokens: current,
+      block,
     })
     current = []
   }
+  const startAt = new Map<number, number>()
+  const endAt = new Map<number, number>()
+  for (const block of lineBlocks) {
+    const startIndex = tokens.findIndex(token => token.start === block.start)
+    const endIndex = tokens.findIndex(token => token.end === block.end)
+    if (startIndex >= 0) startAt.set(startIndex, block.id)
+    if (endIndex >= 0) endAt.set(endIndex, block.id)
+  }
   for (let index = 0; index < tokens.length; index += 1) {
+    const startBlock = startAt.get(index)
+    if (startBlock !== undefined) {
+      flush()
+      currentBlock = startBlock
+    }
     const token = tokens[index]!
     current.push(token)
+    const endBlock = endAt.get(index)
+    if (endBlock !== undefined) {
+      while (index + 1 < tokens.length && tokens[index + 1]!.kind === 'whitespace') {
+        index += 1
+        current.push(tokens[index]!)
+      }
+      flush(endBlock)
+      currentBlock = undefined
+      continue
+    }
     if (!isLineBreakConnector(text, token)) continue
     // A trailing inner connector before the closing quote has nothing to start
     // a new inner row; keep the quote and any outer connector on this row.
@@ -1106,7 +1031,7 @@ function splitSegments(text: string, tokens: readonly ShellToken[]): Segment[] {
   }
   flush()
   if (segments.length === 0) {
-    return [{ start: 0, end: text.length, tokens }]
+    return [{ start: 0, end: text.length, tokens, block: undefined }]
   }
   return segments
 }
@@ -1135,10 +1060,14 @@ export function wrapShellLine(
   line: ShellLine,
   maxWidth: number,
   measure: (value: string) => number,
+  blocks: readonly ShellBlockRange[] = [],
 ): VisualRow[] {
   const text = line.text
   if (text === '') return [{ start: 0, end: 0, indent: 0 }]
   if (!(maxWidth > 0)) return [{ start: 0, end: text.length, indent: 0 }]
+  const lineBlocks = blocks
+    .map(block => ({ id: block.id, start: block.start - line.start, end: block.end - line.start }))
+    .filter(block => block.start >= 0 && block.end <= text.length && block.end > block.start)
   const graphemes = graphemeRanges(text)
   let tokens = line.tokens
   let cursor = 0
@@ -1154,7 +1083,14 @@ export function wrapShellLine(
 
   const rows: VisualRow[] = []
 
-  for (const segment of splitSegments(text, tokens)) {
+  const rowOf = (start: number, end: number, indent: number, block: number | undefined): VisualRow => ({
+    start,
+    end,
+    indent,
+    ...(block === undefined ? {} : { block }),
+  })
+
+  for (const segment of splitSegments(text, tokens, lineBlocks)) {
     const segmentText = text.slice(segment.start, segment.end)
     let baseIndent = (firstNonWhitespace(segment.tokens)?.depth ?? 0) * CONTINUATION_INDENT
     let baseWidth = baseIndent === 0 ? 0 : measure(' '.repeat(baseIndent))
@@ -1163,7 +1099,7 @@ export function wrapShellLine(
       baseWidth = 0
     }
     if (measure(segmentText) <= maxWidth - baseWidth + 0.01) {
-      rows.push({ start: segment.start, end: segment.end, indent: baseIndent })
+      rows.push(rowOf(segment.start, segment.end, baseIndent, segment.block))
       continue
     }
     const continuationIndent = baseIndent + CONTINUATION_INDENT
@@ -1182,7 +1118,7 @@ export function wrapShellLine(
     let rowIndent = 0
     let rowCount = 0
     const flushRow = (): void => {
-      if (rowOpen && rowStart >= 0) segmentRows.push({ start: rowStart, end: rowEnd, indent: rowIndent })
+      if (rowOpen && rowStart >= 0) segmentRows.push(rowOf(rowStart, rowEnd, rowIndent, segment.block))
       rowOpen = false
       rowStart = -1
       rowEnd = -1
@@ -1254,9 +1190,10 @@ export function layoutShell(
   command: string,
   maxWidth: number,
   measure: (value: string) => number,
+  blocks: readonly ShellBlockRange[] = [],
 ): ShellLayoutLine[] {
   return tokenizeShell(command).map(line => ({
     ...line,
-    rows: wrapShellLine(line, maxWidth, measure),
+    rows: wrapShellLine(line, maxWidth, measure, blocks),
   }))
 }

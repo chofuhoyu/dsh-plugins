@@ -32,6 +32,8 @@ export interface VisualRow {
     readonly end: number;
     /** Visual continuation indent in monospace columns; never part of the source text. */
     readonly indent: number;
+    /** Command-string block that owns this row when the line was laid out with blocks. */
+    readonly block?: number;
 }
 /** One physical line plus its soft-wrapped visual rows. */
 export interface ShellLayoutLine extends ShellLine {
@@ -50,30 +52,6 @@ export declare function tokenizeShell(command: string): ShellLine[];
  * @returns command-string ranges with their nesting relationships.
  */
 export declare function extractCommandStrings(command: string): ShellCommandString[];
-/**
- * Replace direct child command strings in a snippet with display labels.
- * @param source - original snippet text.
- * @param baseOffset - snippet start offset inside the full command.
- * @param commandStrings - all command strings extracted from the full command.
- * @param parent - descriptor id whose direct children are collapsed, or null for the outer command.
- * @param label - display label for one collapsed command string.
- * @returns the display text plus marker and replacement mappings.
- */
-export declare function buildCommandStringView(source: string, baseOffset: number, commandStrings: readonly ShellCommandString[], parent: number | null, label: (commandString: ShellCommandString) => string): ShellCommandStringView;
-/**
- * Map annotations that belong to one view into its display coordinates.
- * Annotations that touch a collapsed child are left for that child's card.
- * @param annotations - annotations in full-command coordinates.
- * @param viewStart - view start offset inside the full command.
- * @param viewEnd - view end offset inside the full command.
- * @param children - command strings collapsed in this view.
- * @param replacements - replacements for those children.
- * @returns annotation slices local to the view text, preserving source indices.
- */
-export declare function mapCommandStringAnnotations(annotations: readonly {
-    readonly start: number;
-    readonly end: number;
-}[], viewStart: number, viewEnd: number, children: readonly ShellCommandString[], replacements: readonly ShellCommandStringReplacement[]): ShellViewAnnotation[];
 /** Connector tokens that must end a visual row rather than start the next one. */
 export declare function isConnector(value: string): boolean;
 /** One quoted string argument that contains a parsed shell command. */
@@ -88,32 +66,11 @@ export interface ShellCommandString {
     readonly parent: number | null;
     readonly wrapper: string | undefined;
 }
-/** One replacement of a direct child command string in a display text. */
-export interface ShellCommandStringReplacement {
-    readonly start: number;
-    readonly end: number;
-    readonly displayStart: number;
-    readonly displayEnd: number;
-}
-/** One clickable command-string marker in a display text. */
-export interface ShellCommandStringMarker {
+/** Region of a physical line that belongs to one framed command-string block. */
+export interface ShellBlockRange {
     readonly id: number;
     readonly start: number;
     readonly end: number;
-    readonly originalStart: number;
-    readonly originalEnd: number;
-}
-/** A command view whose direct child command strings were collapsed to markers. */
-export interface ShellCommandStringView {
-    readonly text: string;
-    readonly markers: readonly ShellCommandStringMarker[];
-    readonly replacements: readonly ShellCommandStringReplacement[];
-}
-/** One annotation mapped into a command view's local coordinates. */
-export interface ShellViewAnnotation {
-    readonly start: number;
-    readonly end: number;
-    readonly index: number;
 }
 /**
  * Soft-wrap one physical line into visual rows. Connectors always end a row so
@@ -126,7 +83,7 @@ export interface ShellViewAnnotation {
  * @param measure - text width function matching the rendered monospace font.
  * @returns rows covering the original line exactly, without inserted newlines.
  */
-export declare function wrapShellLine(line: ShellLine, maxWidth: number, measure: (value: string) => number): VisualRow[];
+export declare function wrapShellLine(line: ShellLine, maxWidth: number, measure: (value: string) => number, blocks?: readonly ShellBlockRange[]): VisualRow[];
 /**
  * Tokenize and soft-wrap the entire command.
  * @param command - original shell command.
@@ -134,4 +91,4 @@ export declare function wrapShellLine(line: ShellLine, maxWidth: number, measure
  * @param measure - text width function matching the rendered font.
  * @returns physical lines paired with visual rows.
  */
-export declare function layoutShell(command: string, maxWidth: number, measure: (value: string) => number): ShellLayoutLine[];
+export declare function layoutShell(command: string, maxWidth: number, measure: (value: string) => number, blocks?: readonly ShellBlockRange[]): ShellLayoutLine[];

@@ -195,7 +195,7 @@ describe('command inspector card', () => {
     expect(document.querySelector('.arf-code-line--annotated .arf-hit')?.textContent).toBe('echo two1')
   })
 
-  it('shows quoted command strings as separate cards before separator explanations', async () => {
+  it('frames quoted command strings and explains them in the code blocks section', async () => {
     const command = `ssh host 'echo one; echo two'`
     routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
     renderPanel({ useChat: useChatWithCommand(command) })
@@ -206,30 +206,30 @@ describe('command inspector card', () => {
     expect(toggles.map(toggle => toggle.textContent)).toEqual(['Nested commands', 'Explain separators'])
     expect(toggles[0]!.getAttribute('aria-checked')).toBe('true')
 
-    const main = document.querySelector('.arf-code-lines:not(.arf-code-lines--card)')
-    expect(main?.textContent).toContain('ssh host cmd1')
-    expect(main?.textContent).not.toContain('echo one')
-    expect(document.querySelector('[data-arf-command-chip="1"]')?.textContent).toBe('cmd1')
-    const card = document.querySelector<HTMLElement>('[data-arf-command-card="1"]')
-    expect(card?.textContent).toContain('Nested command 1')
-    expect(card?.textContent).toContain('ssh')
-    expect(card?.textContent).toContain('echo one')
-    expect(card?.textContent).toContain('echo two')
-    expect(card?.querySelector('.arf-hit')).not.toBeNull()
-    expect(card?.getAttribute('tabindex')).toBe('-1')
+    const block = document.querySelector<HTMLElement>('[data-arf-code-block="1"]')
+    expect(block).not.toBeNull()
+    expect(block?.textContent).toContain(`'echo one`)
+    expect(block?.textContent).toContain('echo two')
+    expect(block?.querySelector('.arf-hit')).not.toBeNull()
+    expect(document.querySelectorAll('.arf-code-line')).toHaveLength(1)
+    expect(document.querySelector('.arf-ln')?.textContent).toBe('1')
 
-    const collapse = card?.querySelector<HTMLButtonElement>('.arf-command-card-toggle')
-    fireEvent.click(collapse!)
-    expect(card?.querySelector('.arf-command-card-body')).toBeNull()
-    expect(collapse?.getAttribute('aria-expanded')).toBe('false')
-    fireEvent.click(collapse!)
-    expect(card?.querySelector('.arf-command-card-body')).not.toBeNull()
+    const section = document.querySelector<HTMLElement>('.arf-codeblocks')
+    expect(section?.textContent).toContain('Code blocks')
+    const cardButton = section?.querySelector<HTMLButtonElement>('[data-arf-codeblock-card="1"]')
+    expect(cardButton?.textContent).toContain('String command 1')
+    expect(cardButton?.textContent).toContain('ssh')
+    expect(cardButton?.textContent).toContain('Locate the dashed frame in the command')
+    expect(cardButton?.textContent).not.toContain('echo one')
+
+    fireEvent.click(cardButton!)
+    expect(document.querySelector('[data-arf-code-block="1"]')?.classList.contains('arf-code-block--active')).toBe(true)
+    expect(document.querySelector('[data-arf-codeblock-card="1"]')?.getAttribute('aria-pressed')).toBe('true')
 
     fireEvent.click(toggles[0]!)
-    await waitFor(() => { expect(document.querySelector('[data-arf-command-card="1"]')).toBeNull() })
-    const restored = document.querySelector('.arf-code-viewport')?.textContent ?? ''
-    expect(restored).toContain("ssh host 'echo")
-    expect(document.querySelector('[data-arf-command-chip="1"]')).toBeNull()
+    await waitFor(() => { expect(document.querySelector('[data-arf-code-block="1"]')).toBeNull() })
+    expect(document.querySelector('.arf-codeblocks')).toBeNull()
+    expect(document.querySelector('.arf-code-viewport')?.textContent).toContain(`'echo one`)
   })
 
   it('uses hover only as a preview; the pinned state changes on click', async () => {

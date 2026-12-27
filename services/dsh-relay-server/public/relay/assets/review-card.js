@@ -4,12 +4,7 @@
  * mirrors the plugin's review card with the relay's own DOM and request paths.
  */
 
-import {
-  buildCommandStringView,
-  extractCommandStrings,
-  layoutShell,
-  mapCommandStringAnnotations,
-} from './review-shell.js'
+import { extractCommandStrings, layoutShell } from './review-shell.js'
 
 const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 
@@ -27,6 +22,17 @@ const CODE_GUTTER_WIDTH = 44
 const CODE_RIGHT_PADDING = 10
 const CODE_PIN_RESERVE = 28
 const CODE_SAFETY = 8
+const REMOTE_COMMAND_WRAPPERS = new Set(['ssh', 'mosh'])
+const SHELL_COMMAND_WRAPPERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'fish', 'csh', 'tcsh'])
+const CONTAINER_COMMAND_WRAPPERS = new Set(['kubectl', 'docker', 'podman', 'nerdctl', 'crictl', 'oc'])
+
+function codeBlockReason(commandString) {
+  const wrapper = typeof commandString.wrapper === 'string' && commandString.wrapper !== '' ? commandString.wrapper : 'sh'
+  if (REMOTE_COMMAND_WRAPPERS.has(wrapper)) return `这段命令写在字符串参数里，会交给 ${wrapper} 在远端或独立环境中执行，和当前命令隔离。`
+  if (SHELL_COMMAND_WRAPPERS.has(wrapper)) return `这段命令写在字符串参数里，会交给 ${wrapper} 在独立的 shell 进程中解析执行，和当前命令隔离。`
+  if (CONTAINER_COMMAND_WRAPPERS.has(wrapper)) return `这段命令写在字符串参数里，会交给 ${wrapper} 在容器环境中执行，和当前命令隔离。`
+  return `这段命令写在字符串参数里，会交给 ${wrapper} 单独解析执行，和当前命令隔离。`
+}
 
 const FOCUS_ICON = '<svg class="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M20 9V6a2 2 0 0 0-2-2h-3"/><path d="M4 15v3a2 2 0 0 0 2 2h3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><circle cx="12" cy="12" r="2.2"/></svg>'
 
@@ -80,8 +86,8 @@ export function createReviewUi(review) {
     expanded: false,
     focusMode: false,
     rawMode: false,
-    commandCards: true,
-    collapsedCards: [],
+    commandBlocks: true,
+    activeCodeBlock: null,
     explainOperators: false,
     pinned: 0,
     hover: null,
@@ -409,7 +415,7 @@ function lineHasAnnotation(line, annotations) {
   return annotations.some((annotation) => annotation.start < line.end && annotation.end > line.start)
 }
 
-function rowPieces(line, row, annotations, markers) {
+function rowPieces(line, row, annotations) {
   if (row.end <= row.start) return []
   const cuts = new Set([row.start, row.end])
   for (const token of line.tokens) {
@@ -423,15 +429,6 @@ function rowPieces(line, row, annotations, markers) {
   for (const annotation of annotations) {
     const start = annotation.start - line.start
     const end = annotation.end - line.start
-    const overlapStart = Math.max(row.start, start)
-    const overlapEnd = Math.min(row.end, end)
-    if (overlapEnd <= overlapStart) continue
-    cuts.add(overlapStart)
-    cuts.add(overlapEnd)
-  }
-  for (const marker of markers) {
-    const start = marker.start - line.start
-    const end = marker.end - line.start
     const overlapStart = Math.max(row.start, start)
     const overlapEnd = Math.min(row.end, end)
     if (overlapEnd <= overlapStart) continue
@@ -452,25 +449,18 @@ function rowPieces(line, row, annotations, markers) {
       }
     }
     let note
-    for (const annotation of annotations) {
+    for (let annotationIndex = 0; annotationIndex < annotations.length; annotationIndex += 1) {
+      const annotation = annotations[annotationIndex]
       if (annotation.start <= line.start + start && line.start + end <= annotation.end) {
-        note = annotation.index
-        break
-      }
-    }
-    let cardId
-    for (const marker of markers) {
-      if (marker.start - line.start <= start && line.start + end <= marker.end) {
-        cardId = marker.id
-        note = undefined
+        note = annotationIndex
         break
       }
     }
     const previous = pieces[pieces.length - 1]
-    if (previous && previous.end === start && previous.kind === kind && previous.note === note && previous.cardId === cardId) {
+    if (previous && previous.end === start && previous.kind === kind && previous.note === note) {
       pieces[pieces.length - 1] = { ...previous, end }
     } else {
-      pieces.push({ start, end, kind, note, cardId })
+      pieces.push({ start, end, kind, note })
     }
   }
   return pieces
@@ -481,8 +471,8 @@ function renderPins(pins, pinnedIndex, pid) {
   return pins.map((index) => `<button type="button" class="arf-pin" data-action="review-annotation" data-review-pin="${index}" data-pending-id="${pid}" data-index="${index}" aria-label="定位批注 ${index + 1}" aria-pressed="${pinnedIndex === index}">${index + 1}</button>`).join('')
 }
 
-function renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd, ui, pinnedIndex, pid, explainOperators, allAnnotations) {
-  const pieces = rowPieces(line, row, annotations, markers)
+function renderCodeRow(line, row, rowIndex, annotations, pinsByEnd, ui, pinnedIndex, pid, explainOperators) {
+  const pieces = rowPieces(line, row, annotations)
   const nodes = []
   let runNote
   let runPieces = []
@@ -492,9 +482,6 @@ function renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd, ui,
     const pins = pinsByEnd.get(line.start + endOffset)
     const spans = runPieces.map((piece) => {
       const text = line.text.slice(piece.start, piece.end)
-      if (piece.cardId !== undefined) {
-        return `<button type="button" class="arf-command-chip" data-arf-command-chip="${piece.cardId}" data-action="review-command-card" data-command-card="${piece.cardId}" data-pending-id="${pid}" aria-label="定位到内嵌命令 ${piece.cardId}">${escapeHtml(text)}</button>`
-      }
       if (explainOperators && piece.kind === 'operator' && operatorHintText(text) !== undefined) {
         const hint = operatorHintText(text)
         return `<button type="button" class="arf-opbtn" title="${escapeHtml(hint)}" aria-label="解释 ${escapeHtml(text)}">${escapeHtml(text)}</button>`
@@ -507,7 +494,7 @@ function renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd, ui,
       const classes = ['arf-hit']
       if (pinnedIndex === runNote) classes.push('arf-hit--pinned')
       if (ui.hover === runNote) classes.push('arf-hit--hovered')
-      nodes.push(`<mark class="${classes.join(' ')}" data-action="review-annotation" data-review-hit="${runNote}" data-pending-id="${pid}" data-index="${runNote}" style="--arf-order:${runNote}" title="${escapeHtml(allAnnotations[runNote]?.title ?? '')}">${spans}${renderPins(pins, pinnedIndex, pid)}</mark>`)
+      nodes.push(`<mark class="${classes.join(' ')}" data-action="review-annotation" data-review-hit="${runNote}" data-pending-id="${pid}" data-index="${runNote}" style="--arf-order:${runNote}" title="${escapeHtml(annotations[runNote]?.title ?? '')}">${spans}${renderPins(pins, pinnedIndex, pid)}</mark>`)
     }
     runPieces = []
   }
@@ -523,17 +510,41 @@ function renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd, ui,
   return `<div class="arf-code-row"${indent}>${nodes.join('')}</div>`
 }
 
-function renderCodeLine(line, collapsed, annotations, markers, pinsByEnd, ui, pinnedIndex, pid, explainOperators, allAnnotations) {
+function renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinnedIndex, pid, explainOperators, commandStrings) {
   const annotated = lineHasAnnotation(line, annotations)
   const classes = ['arf-code-line']
   if (annotated) classes.push('arf-code-line--annotated')
   if (collapsed) classes.push('arf-code-line--collapsed')
   const rows = line.rows.length > 0 ? line.rows : [{ start: 0, end: 0, indent: 0 }]
+  const groups = []
+  rows.forEach((row, rowIndex) => {
+    const last = groups[groups.length - 1]
+    if (last && last.block === row.block) last.rows.push({ row, rowIndex })
+    else groups.push({ block: row.block, rows: [{ row, rowIndex }] })
+  })
+  const renderedRows = groups.map((group) => {
+    const rowHtml = group.rows.map(({ row, rowIndex }) => renderCodeRow(
+      line,
+      row,
+      rowIndex,
+      annotations,
+      pinsByEnd,
+      ui,
+      pinnedIndex,
+      pid,
+      explainOperators,
+    )).join('')
+    if (group.block === undefined) return rowHtml
+    const commandString = commandStrings.find((candidate) => candidate.id === group.block)
+    const reason = commandString ? codeBlockReason(commandString) : ''
+    const active = Number(ui.activeCodeBlock) === group.block
+    return `<div class="arf-code-block${active ? ' arf-code-block--active' : ''}" data-arf-code-block="${group.block}" role="group" tabindex="0" aria-label="${escapeHtml(reason)}" title="${escapeHtml(reason)}" data-action="review-code-block" data-code-block="${group.block}" data-pending-id="${pid}">${rowHtml}</div>`
+  }).join('')
   return `<div class="${classes.join(' ')}" data-arf-line="${line.index + 1}"${collapsed ? ' aria-hidden="true"' : ''}>
     <div class="arf-code-line-clip">
       <div class="arf-code-line-inner">
         <div class="arf-code-gutter" aria-hidden="true"><span class="arf-ln">${line.index + 1}</span>${rows.slice(1).map(() => '<span class="arf-cont">↳</span>').join('')}</div>
-        <div class="arf-code-rows">${rows.map((row, rowIndex) => renderCodeRow(line, row, rowIndex, annotations, markers, pinsByEnd, ui, pinnedIndex, pid, explainOperators, allAnnotations)).join('')}</div>
+        <div class="arf-code-rows">${renderedRows}</div>
       </div>
     </div>
   </div>`
@@ -577,23 +588,22 @@ function shellMeasure() {
   return cachedMeasure
 }
 
-function shellMaxContent(ui) {
+function renderCodeLines(command, annotations, ui, pid, explainOperators, commandStrings) {
   const width = Number(ui.codeWidth) > 0 ? Number(ui.codeWidth) : FALLBACK_WIDTH
-  return Math.max(96, width - CODE_GUTTER_WIDTH - CODE_RIGHT_PADDING - CODE_PIN_RESERVE - CODE_SAFETY)
-}
-
-function pinsByEndFor(annotations) {
+  const maxContent = Math.max(96, width - CODE_GUTTER_WIDTH - CODE_RIGHT_PADDING - CODE_PIN_RESERVE - CODE_SAFETY)
+  const blocks = ui.commandBlocks === false
+    ? []
+    : commandStrings
+      .filter((commandString) => commandString.parent === null)
+      .map((commandString) => ({ id: commandString.id, start: commandString.start, end: commandString.end }))
+  const layout = layoutShell(command, maxContent, shellMeasure(), blocks)
   const pinsByEnd = new Map()
-  annotations.forEach((annotation) => {
+  annotations.forEach((annotation, index) => {
     const bucket = pinsByEnd.get(annotation.end)
-    if (bucket === undefined) pinsByEnd.set(annotation.end, [annotation.index])
-    else bucket.push(annotation.index)
+    if (bucket === undefined) pinsByEnd.set(annotation.end, [index])
+    else bucket.push(index)
   })
-  return pinsByEnd
-}
-
-function renderLayoutLines(layout, annotations, markers, pinsByEnd, ui, pid, explainOperators, allAnnotations) {
-  const pinned = allAnnotations.length === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), allAnnotations.length - 1)
+  const pinned = annotations.length === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), annotations.length - 1)
   const rendered = []
   let hiddenCount = 0
   for (const line of layout) {
@@ -604,7 +614,7 @@ function renderLayoutLines(layout, annotations, markers, pinsByEnd, ui, pid, exp
       hiddenCount = 0
     }
     if (collapsed) hiddenCount += 1
-    rendered.push(renderCodeLine(line, collapsed, annotations, markers, pinsByEnd, ui, pinned, pid, explainOperators, allAnnotations))
+    rendered.push(renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinned, pid, explainOperators, commandStrings))
   }
   if (ui.focusMode === true && hiddenCount > 0) {
     rendered.push(`<div class="arf-fold-row" aria-hidden="true"><span class="arf-fold-gutter"></span><i></i><span>${hiddenCount} 行已折叠</span><i></i></div>`)
@@ -612,92 +622,34 @@ function renderLayoutLines(layout, annotations, markers, pinsByEnd, ui, pid, exp
   return rendered.join('')
 }
 
-function renderLayoutRows(layout, annotations, markers, pinsByEnd, ui, pid, explainOperators, allAnnotations) {
-  const pinned = allAnnotations.length === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), allAnnotations.length - 1)
-  return layout.map((line) => line.rows.map((row, rowIndex) => renderCodeRow(
-    line,
-    row,
-    rowIndex,
-    annotations,
-    markers,
-    pinsByEnd,
-    ui,
-    pinned,
-    pid,
-    explainOperators,
-    allAnnotations,
-  )).join('')).join('')
-}
-
-function renderCodeLines(command, annotations, ui, pid, explainOperators) {
-  const maxContent = shellMaxContent(ui)
-  const layout = layoutShell(command, maxContent, shellMeasure())
-  const local = annotations.map((annotation, index) => ({ start: annotation.start, end: annotation.end, index }))
-  const pinsByEnd = pinsByEndFor(local)
-  return renderLayoutLines(layout, local, [], pinsByEnd, ui, pid, explainOperators, annotations)
-}
-
-function commandCardLabel(commandString) {
-  return `命令${commandString.id}`
-}
-
-function renderCommandCard(command, commandString, commandStrings, annotations, ui, pid, explainOperators, maxContent) {
-  const collapsed = Array.isArray(ui.collapsedCards) && ui.collapsedCards.map(Number).includes(commandString.id)
-  const children = commandStrings.filter((child) => child.parent === commandString.id)
-  const source = command.slice(commandString.innerStart, commandString.innerEnd)
-  const view = buildCommandStringView(source, commandString.innerStart, commandStrings, commandString.id, commandCardLabel)
-  const layout = layoutShell(view.text, maxContent, shellMeasure())
-  const local = mapCommandStringAnnotations(
-    annotations,
-    commandString.innerStart,
-    commandString.innerEnd,
-    children,
-    view.replacements,
-  )
-  const pinsByEnd = pinsByEndFor(local)
-  const rows = renderLayoutRows(layout, local, view.markers, pinsByEnd, ui, pid, explainOperators, annotations)
-  const childCards = children.map((child) => renderCommandCard(
-    command,
-    child,
-    commandStrings,
-    annotations,
-    ui,
-    pid,
-    explainOperators,
-    maxContent,
-  )).join('')
-  const wrapper = typeof commandString.wrapper === 'string' && commandString.wrapper !== ''
-    ? `<span class="arf-command-card-wrapper">${escapeHtml(commandString.wrapper)}</span>`
-    : ''
-  return `<section class="arf-command-card${collapsed ? ' arf-command-card--collapsed' : ''}" data-arf-command-card="${commandString.id}" tabindex="-1">
-    <div class="arf-command-card-head">
-      <button type="button" class="arf-command-card-toggle" aria-expanded="${!collapsed}" data-action="review-command-toggle" data-command-card="${commandString.id}" data-pending-id="${pid}">
-        <span class="arf-command-card-arrow" aria-hidden="true">${collapsed ? '▸' : '▾'}</span>
-        <span class="arf-command-card-title">内嵌命令 ${commandString.id}</span>${wrapper}
-      </button>
-    </div>
-    ${collapsed ? '' : `<div class="arf-command-card-body"><div class="arf-code-lines arf-code-lines--card">${rows}</div>${children.length > 0 ? `<div class="arf-command-cards arf-command-cards--nested">${childCards}</div>` : ''}</div>`}
+function renderCodeBlocksSection(command, commandStrings, ui, pid) {
+  if (ui.commandBlocks === false) return ''
+  const roots = commandStrings.filter((commandString) => commandString.parent === null)
+  if (roots.length === 0) return ''
+  const cards = roots.map((commandString) => {
+    const active = Number(ui.activeCodeBlock) === commandString.id
+    const wrapper = typeof commandString.wrapper === 'string' && commandString.wrapper !== ''
+      ? `<span class="arf-codeblock-wrapper">${escapeHtml(commandString.wrapper)}</span>`
+      : ''
+    const reason = codeBlockReason(commandString)
+    return `<button type="button" class="arf-codeblock-card${active ? ' arf-codeblock-card--active' : ''}" data-action="review-code-block-locate" data-code-block="${commandString.id}" data-pending-id="${pid}" aria-pressed="${active}">
+      <span class="arf-codeblock-top"><span class="arf-codeblock-title">字符串命令 ${commandString.id}</span>${wrapper}<span class="arf-codeblock-loc">L${lineNumberAtOffset(command, commandString.start)}</span></span>
+      <span class="arf-codeblock-reason">${escapeHtml(reason)}</span>
+      <span class="arf-codeblock-locate">定位到命令中的虚线框</span>
+    </button>`
+  }).join('')
+  return `<section class="arf-codeblocks" aria-label="代码块">
+    <div class="arf-rail-head"><span>代码块</span><span class="arf-rail-count">${roots.length}</span><span class="arf-rail-hint">按位置排序</span></div>
+    <div class="arf-codeblock-list">${cards}</div>
   </section>`
 }
 
-function renderCommandCards(command, commandStrings, annotations, ui, pid, explainOperators, maxContent) {
-  const roots = commandStrings.filter((commandString) => commandString.parent === null)
-  if (roots.length === 0) return ''
-  return `<div class="arf-command-cards">${roots.map((commandString) => renderCommandCard(
-    command,
-    commandString,
-    commandStrings,
-    annotations,
-    ui,
-    pid,
-    explainOperators,
-    maxContent,
-  )).join('')}</div>`
-}
-
-function renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled) {
-  if (!annotationEnabled) return ''
+function renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled, commandStrings) {
   const pid = escapeHtml(String(pending.id))
+  const codeBlocks = ui.rawMode === true ? '' : renderCodeBlocksSection(command, commandStrings, ui, pid)
+  if (!annotationEnabled && codeBlocks === '') return ''
+  let annotations = ''
+  if (annotationEnabled) {
   const loading = view.status === 'loading'
   const count = view.status === 'ok' ? view.annotations.length : 0
   const pinned = count === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), count - 1)
@@ -721,9 +673,13 @@ function renderAnnotationsRail(view, pending, review, ui, command, annotationEna
       </button>`)
     })
   }
-  return `<aside class="arf-rail" aria-label="评审批注">
+  annotations = `
     <div class="arf-rail-head"><span>评审批注</span><span class="arf-rail-count">${loading ? '…' : count}</span><span class="arf-rail-hint">${hint}</span></div>
-    <div class="arf-rail-list">${cards.join('')}</div>
+    <div class="arf-rail-list">${cards.join('')}</div>`
+  }
+  return `<aside class="arf-rail" aria-label="评审批注">
+    ${codeBlocks}
+    ${annotations}
   </aside>`
 }
 
@@ -731,30 +687,15 @@ function renderInspector(pending, review, ui, config, view, annotationEnabled, a
   const pid = escapeHtml(String(pending.id))
   const pinned = annotationCount === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), annotationCount - 1)
   const annotations = view.status === 'ok' ? view.annotations : []
-  const explainOperators = ui.explainOperators === true
-  let code
-  if (ui.rawMode === true) {
-    code = `<pre class="arf-raw-code" aria-label="原始命令">${escapeHtml(command)}</pre>`
-  } else {
-    const commandStrings = ui.commandCards !== false ? extractCommandStrings(command) : []
-    const roots = commandStrings.filter((commandString) => commandString.parent === null)
-    if (roots.length > 0) {
-      const maxContent = shellMaxContent(ui)
-      const commandView = buildCommandStringView(command, 0, commandStrings, null, commandCardLabel)
-      const layout = layoutShell(commandView.text, maxContent, shellMeasure())
-      const local = mapCommandStringAnnotations(annotations, 0, command.length, roots, commandView.replacements)
-      const pinsByEnd = pinsByEndFor(local)
-      const lines = renderLayoutLines(layout, local, commandView.markers, pinsByEnd, ui, pid, explainOperators, annotations)
-      code = `<div class="arf-code-lines">${lines}</div>${renderCommandCards(command, commandStrings, annotations, ui, pid, explainOperators, maxContent)}`
-    } else {
-      code = `<div class="arf-code-lines">${renderCodeLines(command, annotations, ui, pid, explainOperators)}</div>`
-    }
-  }
+  const commandStrings = extractCommandStrings(command)
+  const code = ui.rawMode === true
+    ? `<pre class="arf-raw-code" aria-label="原始命令">${escapeHtml(command)}</pre>`
+    : `<div class="arf-code-lines">${renderCodeLines(command, annotations, ui, pid, ui.explainOperators === true, commandStrings)}</div>`
   return `<section class="arf-inspector${annotationEnabled ? '' : ' arf-inspector--single'}" aria-label="命令检查器" aria-busy="${annotating}" data-review-inspector data-arf-pinned="${pinned}" data-arf-hover="${ui.hover === null || ui.hover === undefined ? '' : String(ui.hover)}">
     <div class="arf-stage">
       <div class="arf-stage-bar">
         <span class="arf-panel-label">原始命令</span>
-        <button type="button" role="switch" class="arf-explain-toggle" aria-checked="${ui.commandCards !== false}" title="把字符串里的命令单独显示为卡片" data-action="review-command-cards" data-pending-id="${pid}"><span class="arf-switch" aria-hidden="true"><i></i></span><span>内嵌命令</span></button>
+        <button type="button" role="switch" class="arf-explain-toggle" aria-checked="${ui.commandBlocks !== false}" title="用虚线框住字符串里的命令，并在右侧显示代码块说明" data-action="review-command-blocks" data-pending-id="${pid}"><span class="arf-switch" aria-hidden="true"><i></i></span><span>内嵌命令</span></button>
         <button type="button" role="switch" class="arf-explain-toggle" aria-checked="${ui.explainOperators === true}" title="解释分隔符" data-action="review-explain" data-pending-id="${pid}"><span class="arf-switch" aria-hidden="true"><i></i></span><span>解释分隔符</span></button>
         <div class="arf-stage-tools">
           <button type="button" class="arf-toolbtn arf-toolbtn--icon" aria-pressed="${ui.focusMode === true}" aria-label="${ui.focusMode === true ? '显示全部' : '聚焦问题'}" title="只显示被批注的原始行" data-action="review-focus" data-pending-id="${pid}" ${annotationCount === 0 ? 'disabled' : ''}>${FOCUS_ICON}</button>
@@ -764,7 +705,7 @@ function renderInspector(pending, review, ui, config, view, annotationEnabled, a
       </div>
       <div class="arf-code-viewport" data-review-code>${code}</div>
     </div>
-    ${renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled)}
+    ${renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled, commandStrings)}
   </section>`
 }
 

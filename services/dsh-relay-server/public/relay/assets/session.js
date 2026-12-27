@@ -5,7 +5,6 @@
 import { computeViewportFrame } from './viewport.js';
 import { deriveStatsSummary, deriveStatsDetail } from './stats.js';
 import { appendPendingBlockers } from './blockers.js';
-import { extractCommandStrings } from './review-shell.js';
 import {
   buildCompactDisplayItems,
   buildLinearDisplayItems,
@@ -1952,44 +1951,31 @@ function toggleReviewExplain(pid) {
   renderBlockerUi();
 }
 
-function toggleReviewCommandCards(pid) {
+function toggleReviewCommandBlocks(pid) {
   const ui = reviewUiFor(pid);
   if (!ui) return;
-  ui.commandCards = ui.commandCards === false;
+  ui.commandBlocks = ui.commandBlocks === false;
   renderBlockerUi();
 }
 
-function toggleReviewCommandCard(pid, cardId) {
+function selectReviewCodeBlock(pid, cardId) {
   const ui = reviewUiFor(pid);
   const id = Number(cardId);
   if (!ui || !Number.isInteger(id)) return;
-  const collapsed = new Set(Array.isArray(ui.collapsedCards) ? ui.collapsedCards.map(Number) : []);
-  if (collapsed.has(id)) collapsed.delete(id);
-  else collapsed.add(id);
-  ui.collapsedCards = [...collapsed];
+  ui.activeCodeBlock = id;
   renderBlockerUi();
 }
 
-function revealReviewCommandCard(pid, cardId) {
-  const pending = findPending(pid);
+function locateReviewCodeBlock(pid, cardId) {
   const ui = reviewUiFor(pid);
   const id = Number(cardId);
-  if (!pending || !ui || !isReviewPending(pending) || !Number.isInteger(id)) return;
-  const command = typeof pending.review.command === 'string' ? pending.review.command : '';
-  const commandStrings = extractCommandStrings(command);
-  const byId = new Map(commandStrings.map((commandString) => [commandString.id, commandString]));
-  const collapsed = new Set(Array.isArray(ui.collapsedCards) ? ui.collapsedCards.map(Number) : []);
-  let current = byId.get(id);
-  while (current !== undefined) {
-    collapsed.delete(current.id);
-    current = current.parent === null ? undefined : byId.get(current.parent);
-  }
-  ui.collapsedCards = [...collapsed];
+  if (!ui || !Number.isInteger(id)) return;
+  ui.activeCodeBlock = id;
   renderBlockerUi();
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
       const card = findReviewCard(pid);
-      const target = card?.querySelector(`[data-arf-command-card="${id}"]`);
+      const target = card?.querySelector(`[data-arf-code-block="${id}"]`);
       const viewport = card?.querySelector('.arf-code-viewport');
       if (!(target instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return;
       const viewportRect = viewport.getBoundingClientRect();
@@ -4516,14 +4502,14 @@ function handleDocumentClick(event) {
     case 'review-explain':
       toggleReviewExplain(actionEl.dataset.pendingId || '');
       break;
-    case 'review-command-cards':
-      toggleReviewCommandCards(actionEl.dataset.pendingId || '');
+    case 'review-command-blocks':
+      toggleReviewCommandBlocks(actionEl.dataset.pendingId || '');
       break;
-    case 'review-command-toggle':
-      toggleReviewCommandCard(actionEl.dataset.pendingId || '', actionEl.dataset.commandCard || '');
+    case 'review-code-block':
+      selectReviewCodeBlock(actionEl.dataset.pendingId || '', actionEl.dataset.codeBlock || '');
       break;
-    case 'review-command-card':
-      revealReviewCommandCard(actionEl.dataset.pendingId || '', actionEl.dataset.commandCard || '');
+    case 'review-code-block-locate':
+      locateReviewCodeBlock(actionEl.dataset.pendingId || '', actionEl.dataset.codeBlock || '');
       break;
     case 'review-copy':
       copyReviewCommand(actionEl.dataset.pendingId || '');

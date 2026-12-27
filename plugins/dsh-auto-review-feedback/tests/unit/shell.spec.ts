@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildCommandStringView,
   extractCommandStrings,
   layoutShell,
-  mapCommandStringAnnotations,
   tokenizeShell,
   wrapShellLine,
 } from '../../src/client/shell.js'
@@ -300,56 +298,23 @@ describe('command string cards', () => {
     }
   })
 
-  it('collapses direct children into markers and maps their annotations', () => {
+  it('groups a quoted command string into block rows without changing its line or text', () => {
     const command = `ssh host 'echo one; echo two' && echo outer`
     const strings = extractCommandStrings(command)
-    const view = buildCommandStringView(command, 0, strings, null, () => '命令1')
-    expect(view.text).toBe('ssh host 命令1 && echo outer')
-    expect(view.markers).toHaveLength(1)
-    expect(view.markers[0]).toMatchObject({ id: 1, start: 9, end: 12 })
-    expect(view.replacements).toHaveLength(1)
-
-    const annotations = [
-      { start: 0, end: 3 },
-      { start: command.indexOf('echo one'), end: command.indexOf('echo two') },
-      { start: command.indexOf('echo outer'), end: command.length },
-    ]
-    const mapped = mapCommandStringAnnotations(annotations, 0, command.length, strings, view.replacements)
-    expect(mapped).toEqual([
-      { start: 0, end: 3, index: 0 },
-      { start: view.text.indexOf('echo outer'), end: view.text.length, index: 2 },
-    ])
-  })
-
-  it('gives nested cards their own view coordinates and annotations', () => {
-    const command = `ssh host 'sudo sh -c "echo one; echo two"'`
-    const strings = extractCommandStrings(command)
-    const outer = strings[0]!
-    const inner = strings[1]!
-    const outerText = command.slice(outer.innerStart, outer.innerEnd)
-    const outerView = buildCommandStringView(outerText, outer.innerStart, strings, outer.id, () => '命令2')
-    expect(outerView.text).toBe('sudo sh -c 命令2')
-    const nested = mapCommandStringAnnotations(
-      [{ start: inner.innerStart + 'echo one'.length, end: inner.innerEnd }],
-      outer.innerStart,
-      outer.innerEnd,
-      strings.filter(entry => entry.parent === outer.id),
-      outerView.replacements,
-    )
-    expect(nested).toEqual([])
-
-    const innerText = command.slice(inner.innerStart, inner.innerEnd)
-    const innerView = buildCommandStringView(innerText, inner.innerStart, strings, inner.id, () => '')
-    expect(innerView.text).toBe(innerText)
-    const innerAnnotations = mapCommandStringAnnotations(
-      [{ start: inner.start, end: inner.end }],
-      inner.innerStart,
-      inner.innerEnd,
-      strings.filter(entry => entry.parent === inner.id),
-      innerView.replacements,
-    )
-    expect(innerAnnotations).toEqual([
-      { start: 0, end: innerText.length, index: 0 },
-    ])
+    const blocks = strings
+      .filter(entry => entry.parent === null)
+      .map(entry => ({ id: entry.id, start: entry.start, end: entry.end }))
+    for (const width of [20, 40, 80]) {
+      const line = layoutShell(command, width, charMeasure, blocks)[0]!
+      expect(line.rows.map(row => rowText(line, row)).join('')).toBe(line.text)
+      const blockRows = line.rows.filter(row => row.block === 1)
+      expect(blockRows.length).toBeGreaterThan(0)
+      expect(blockRows.map(row => rowText(line, row)).join('').trimEnd()).toBe(`'echo one; echo two'`)
+      expect(line.rows.some(row => row.block === undefined && rowText(line, row).includes('ssh host'))).toBe(true)
+      expect(line.rows.some(row => row.block === undefined && rowText(line, row).includes('echo outer'))).toBe(true)
+      for (const row of line.rows) {
+        expect(row.indent + charMeasure(rowText(line, row))).toBeLessThanOrEqual(width)
+      }
+    }
   })
 })
