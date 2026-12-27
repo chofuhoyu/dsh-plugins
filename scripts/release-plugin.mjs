@@ -531,7 +531,7 @@ function main() {
       const created = runGit(['tag', tag.name, releaseCommit], { cwd: taskPath, allowFailure: true })
       if (created.status !== 0) {
         const detail = `${created.stderr || created.stdout || ''}`.trim()
-        fail(`origin/main was pushed at ${releaseCommit}, but creating tag ${tag.name} failed. Do not run the bump again; create and push the missing tag(s) at that commit.${detail ? `\n${detail}` : ''}`)
+        fail(`origin/main was pushed at ${releaseCommit}, but creating tag ${tag.name} failed. Do not run the bump again; create and push the release tag(s) at that commit: ${tags.map(item => item.name).join(', ')}.${detail ? `\n${detail}` : ''}`)
       }
     }
 

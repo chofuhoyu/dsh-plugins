@@ -208,7 +208,8 @@ npm run preview -- --scenario pending-review
 `main` 的版本生成，所以并行 ship 不会给同一个版本号各写一次；一个 release commit 可以同时
 发布多个插件。脚本在任务 worktree 中断言任务分支包含当前 `main`（保留 `git merge main`
 产生的 merge 提交，不 rebase），在已经通过检查的任务分支顶端生成只改动发布文件的提交，
-然后把 `main` 快进到它并从主检出推送。
+然后把 `main` 快进到它并从主检出推送；`main` 推送成功后，脚本再为每个本次发布的插件创建
+并推送 `<package-name>@<version>` tag，tag 指向这个 release commit。
 
 1. 在任务 worktree 里把当前 `main` 合进任务分支，并在任务 worktree 完成本任务的检查。
 2. 调用交付脚本。发布单个插件时，有 `CHANGELOG.md` 的插件用 `--note`（可重复）或
@@ -230,9 +231,11 @@ npm run preview -- --scenario pending-review
    开头。脚本一次更新所有所列插件的 `package.json`、存在时的 `package-lock.json` 和
    `CHANGELOG.md`：单插件提交主题保持 `[release] Bump <name> to <version>`；多插件提交主题
    为 `[release] Bump <count> plugins`，正文列出每个插件的旧/新版本和各自说明，CHANGELOG 中
-   各自插入对应条目。随后只做一次快进并推送 `main`。默认只升 `z`；只有用户明确要求时才传
-   `--part minor` 或 `--part major`。
-3. 脚本成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit，再运行
+   各自插入对应条目。随后只做一次快进并推送 `main`，并为每个列出的插件创建并推送
+   `<package-name>@<version>` tag。默认只升 `z`；只有用户明确要求时才传 `--part minor` 或
+   `--part major`。
+3. 脚本成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit 和本地
+   tag，再运行
    `./scripts/check-repo.sh` 和
    `DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh`。
 4. 把重新生成的 `index.json` 单独提交，例如 `[index] Refresh the market index`，再把任务分支
@@ -242,15 +245,17 @@ npm run preview -- --scenario pending-review
 脚本通过一个很短的跨 worktree 锁串行取号和生成提交，不需要也请勿添加覆盖整段交付的互斥锁。
 检查或推送失败时按 `/ship` 的规则停下处理，不要手工补版本号。
 
-本仓库不创建发布 tag；索引按默认分支的当前版本枚举。生成器读远端默认分支，所以推送版本提交
-之后再生成索引。`index.json` 的 `source.commit` 通常指向这次的版本提交，而不是紧接着的索引
-提交；不要手工修改它。
+插件发布使用 `<package-name>@<version>` tag。生成器同时读取远端默认分支和 tag，所以必须在
+版本提交和本次发布 tag 都推送之后再生成索引。打 tag 后，插件页会列出所有已打 tag 的历史版本
+以及默认分支的当前版本；已打 tag 的版本 `source.commit` 指向 tag 提交，未打 tag 的当前版本
+才指向默认分支 HEAD。`index.json` 的 `source.commit` 仍然指向版本提交而不是紧接着的索引提交；
+不要手工修改它。tag 只记录启用 tag 之后发布的版本，旧版本只有在补打 tag 后才会进入历史版本列表。
 
 同一个会话里发布多个插件时，把它们放进一次脚本调用，生成一个包含这些插件版本变更的 release
 commit，再统一生成一次索引，把 `index.json` 提交并推送。不要对已随先前 release commit 进入
 `main`、但尚未取号的插件再次单独调用脚本；它们相对 `main` 已无改动，脚本会拒绝重复取号。
 
-脚本的回归测试在根目录运行 `npm run test:release`。
+发布脚本和仓库检查脚本的回归测试在根目录运行 `npm run test:release` 和 `npm run test:check`。
 
 ## 发布中继服务
 
@@ -300,15 +305,19 @@ registry 的包，需要让脚本透传该参数。
 DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 ```
 
-之后提交重新生成的 `index.json`（如果生成器在它旁边写了 `icons/`，也一并提交）。本仓库不创建
-发布 tag，生成器会把默认分支 HEAD 当作每个包的当前发布提交：重新生成时，未改动的插件也会把
-`source.commit` 和 `publishTimestamp` 更新到该 HEAD。这是不使用 tag 的预期结果。
+之后提交重新生成的 `index.json`（如果生成器在它旁边写了 `icons/`，也一并提交）。生成器读取
+远端默认分支和 tag：已打 tag 的版本按 tag 提交记录 `source.commit` 和 `publishTimestamp`，
+不会随默认分支 HEAD 前进而漂移；默认分支 HEAD 只用于尚未打 tag 的当前版本。
+
+生成前运行的 `scripts/check-repo.sh` 只忽略仅改 `index.json` 或 `icons/` 的未推送提交和只整合
+已推送 `main` 的 merge 提交；其他未推送提交（源码、版本、文档、脚本等）仍会导致失败。检查
+失败时不要通过重置或丢弃未推送源码来绕过。
 
 只有 `plugins/`、`plugins.txt` 或插件版本变化时才需要重新生成索引；只修改
 `services/dsh-relay-server`、根文档或脚本时不刷新索引，中继服务通过镜像交付。
 
-生成器读的是远端默认分支和 tag，所以重新生成之前要先推送 `main`。`.plugin-market-cache/`
-是本地读取缓存，不会发布。
+生成器读的是远端默认分支和 tag，所以重新生成之前要先推送 `main` 和本次发布的 tag。
+`.plugin-market-cache/` 是本地读取缓存，不会发布。
 
 ## 脚本
 
@@ -316,7 +325,7 @@ DSH_REPO=/path/to/deepseek-harness ./scripts/build-index.sh
 |---|---|
 | `scripts/check-repo.sh` | 生成索引前检查 Git 状态、`plugins.txt`、插件与服务包清单和仓库结构。 |
 | `scripts/build-index.sh` | 用 DSH 参考生成器从 `plugins.txt` 重新生成 `index.json`。 |
-| `scripts/release-plugin.mjs` | 在任务 worktree 中为一个或多个插件取号，生成共同的独立 release commit 并快进、推送 `main`。 |
+| `scripts/release-plugin.mjs` | 在任务 worktree 中为一个或多个插件取号，生成共同的独立 release commit、创建并推送对应的 release tag，并快进、推送 `main`。 |
 | `scripts/release-service.mjs` | 在 server 仓库锁内校验候选源提交、生成服务 pin 的 `[release]` 提交并同步 GitHub/Gitee。 |
 | `scripts/config/merge-config.sh` | 合并 `dsh-cost-meter` 的用户设置和本地 token，输出完整配置。 |
 

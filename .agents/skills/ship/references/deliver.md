@@ -36,7 +36,7 @@
 
 ## 4. 由脚本生成插件版本
 
-仅对本任务改动、且需要发布的 `dsh-plugins` 插件执行。插件版本号**不在功能分支里手工修改**：版本号、版本文件和 `[release]` 提交由 `scripts/release-plugin.mjs` 在交付时生成。脚本可一次接收一个或多个插件，并在同一个 release commit 中发布它们；它通过公共 Git 目录里的短锁串行取号，不需要 ship 级互斥锁。
+仅对本任务改动、且需要发布的 `dsh-plugins` 插件执行。插件版本号**不在功能分支里手工修改**：版本号、版本文件、`[release]` 提交和插件发布 tag 由 `scripts/release-plugin.mjs` 在交付时生成。脚本可一次接收一个或多个插件，并在同一个 release commit 中发布它们；它通过公共 Git 目录里的短锁串行取号，不需要 ship 级互斥锁。
 
 1. 确认任务分支干净，已经包含当前本地 `main`，相关检查已经在任务 worktree 通过。任务分支如果已经手改了某个插件的版本，先把它恢复成 `main` 里的版本并在任务分支提交修正；否则脚本会拒绝发布。
 2. 在任务 worktree 调用脚本。单插件发布：
@@ -52,11 +52,11 @@
    ```
 
    存在 `plugins/<name>/CHANGELOG.md` 时必须给出该插件的发布说明；单插件模式用 `--note` 或 `--notes-file`，没有 CHANGELOG 的插件可用 `--message` 写清本次发布内容。多插件模式必须用 `--notes-dir <dir>`，且 `<dir>/<插件目录名>.md` 对每个所列插件都存在且非空；多插件模式不接受 `--note`/`--notes-file`，`--message` 只作为可选正文开头。`--part` 应用于本次全部插件。默认只把版本号最后一段 `z` 加一；只有用户明确要求时才用 `--part minor` 升 `y`（并把 `z` 归零），`--part major` 同理。
-3. 脚本在一个很短的跨 worktree 锁内完成：确认任务工作树干净、主检出在 `main`、主检出干净且没有未完成的 Git 操作、当前本地 `main` 是任务分支的祖先；从当前本地 `main` 读取每个插件版本；在已测任务提交之上生成一个独立的 release commit（只改本次所列插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md`）。单插件主题固定为 `[release] Bump <name> to <version>`，多插件主题固定为 `[release] Bump <count> plugins`，多插件正文列出每个插件的旧/新版本和说明。随后把本地 `main` 快进到这个 release commit，再从主检出 `git push origin main`。它不改写功能提交，也不 rebase。
-4. 如果脚本报告本地 `main` 不是任务分支祖先或快进失败：说明 `main` 又前进了。回到第 3 节，在任务 worktree 把最新 `main` 合并进任务分支、重跑检查，再调用脚本；脚本没有把失败的 release commit 挂到 `main`。如果脚本报告 release commit 已经在本地 `main`、但 push 失败：**不要再次取号或重复 bump**，先按脚本的提示处理远端分叉并推送这个已有的 release commit。
-5. 成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit，使任务分支包含它；然后再继续索引刷新或后续交付步骤。不要用这一步制造新的 merge 提交。
+3. 脚本在一个很短的跨 worktree 锁内完成：确认任务工作树干净、主检出在 `main`、主检出干净且没有未完成的 Git 操作、当前本地 `main` 是任务分支的祖先；从当前本地 `main` 读取每个插件版本；检查每个 `<package-name>@<version>` tag 在本地和 `origin` 都不存在；在已测任务提交之上生成一个独立的 release commit（只改本次所列插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md`）。单插件主题固定为 `[release] Bump <name> to <version>`，多插件主题固定为 `[release] Bump <count> plugins`，多插件正文列出每个插件的旧/新版本和说明。随后把本地 `main` 快进到这个 release commit，再从主检出 `git push origin main`；`main` 推送成功后，为每个本次发布的插件在 release commit 上创建并推送 tag。tag 只在 `main` 推送成功后创建和推送；多插件 release 为每个插件各建一个 tag。它不改写功能提交，也不 rebase。
+4. 如果脚本报告本地 `main` 不是任务分支祖先或快进失败：说明 `main` 又前进了。回到第 3 节，在任务 worktree 把最新 `main` 合并进任务分支、重跑检查，再调用脚本；脚本没有把失败的 release commit 挂到 `main`。如果脚本报告 release commit 已经在本地 `main`、但 push 失败：**不要再次取号或重复 bump**，先按脚本的提示处理远端分叉并推送这个已有的 release commit；该次没有创建或推送 tag，推送 release commit 后再创建并推送它的 tag。如果 `main` 已推送但 tag 创建或推送失败：**也不要再次取号或重复 bump**，按脚本列出的 tag 名和失败原因把缺少的 tag 补创建或补推到该 release commit，确认本次发布 tag 都在 `origin` 上之前不要生成索引。如果脚本报告 tag 已存在于本地或 `origin`：先查清该 tag 指向，不要删除已推送 tag、改写 tag 或绕过冲突并强行取号，停下报告。
+5. 成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit 和本地 tag，使任务分支包含它；然后再继续索引刷新或后续交付步骤。不要用这一步制造新的 merge 提交。
 6. 一次任务涉及多个插件时，把所有要发布的插件放在同一次脚本调用中，生成一个共同的 release commit；成功后把任务分支快进到 `main`，最后统一刷新一次索引。不要对已随先前 release commit 进入 `main` 但尚未取号的插件再次逐个调用脚本。不要给未改动的插件发版；只改根仓库文档、脚本或 skill 的任务不需要调用脚本，也不需要升插件版本。
-7. 中继服务不适用上述插件取号规则；服务版本在服务自己的发布提交中维护，生产镜像仍以提交号标识。
+7. 中继服务不适用上述插件取号规则；服务版本在服务自己的发布提交中维护，生产镜像仍以提交号标识，服务不创建发布 tag。
 
 ## 5. 在本地 main 快进任务分支，再推送 main
 
@@ -85,13 +85,13 @@
 
 ## 6. 刷新市场索引
 
-只要本次交付改变了 `plugins/`、`plugins.txt` 或插件版本，就必须在代码和版本提交已经从本地 `main` 推送到 `origin/main` 后刷新索引。只修改 `services/dsh-relay-server/`、根文档或脚本时不要刷新索引；中继服务通过镜像发布并部署。索引同样在任务 worktree 的任务分支上提交，再按第 5 节合入本地 `main` 并从主检出推送。
+只要本次交付改变了 `plugins/`、`plugins.txt` 或插件版本，就必须在代码和版本提交已经从本地 `main` 推送到 `origin/main`、并且本次发布的插件 tag 已经推送到 `origin` 后刷新索引。只修改 `services/dsh-relay-server/`、根文档或脚本时不要刷新索引；中继服务通过镜像发布并部署。索引同样在任务 worktree 的任务分支上提交，再按第 5 节合入本地 `main` 并从主检出推送。
 
-1. 在干净的 `dsh-plugins` 任务 worktree 运行 `./scripts/check-repo.sh`。它失败就停下，不要绕过。若检查仅因任务分支没有 upstream 而失败，可在本地 `main` 推送成功后把任务分支的 upstream 指向已推送的 `origin/main`（`git branch --set-upstream-to=origin/main`）再重跑；不要绕过检查。
-2. 用实际的 DeepSeek Harness 源码检出设置 `DSH_REPO`，在任务 worktree 运行 `DSH_REPO=<源码检出> ./scripts/build-index.sh`。生成器读取远端默认分支，所以必须在第 5 节推送成功之后运行。
+1. 在干净的 `dsh-plugins` 任务 worktree 运行 `./scripts/check-repo.sh`。它失败就停下，不要绕过。该检查只忽略仅改 `index.json`/`icons/` 的未推送提交和只整合已推送 `main` 内容的 merge 提交；其他未推送提交（源码、版本、文档、脚本等）仍会让检查失败。因此合并最新 `main` 后可以重新运行检查和生成器；不要为了通过检查而重置或丢弃未推送源码。若检查仅因任务分支没有 upstream 而失败，可在本地 `main` 推送成功后把任务分支的 upstream 指向已推送的 `origin/main`（`git branch --set-upstream-to=origin/main`）再重跑；不要绕过检查。
+2. 用实际的 DeepSeek Harness 源码检出设置 `DSH_REPO`，在任务 worktree 运行 `DSH_REPO=<源码检出> ./scripts/build-index.sh`。生成器读取远端默认分支和 tag，所以必须在第 5 节 `main` 推送和发布 tag 推送都成功之后运行。
 3. 查看生成结果和 diff。只暂存生成器写出的 `index.json`，以及随它生成的 `icons/`（如有）；不要手工编辑索引内容，不要把缓存或未跟踪构建文件加入提交。
-4. 在任务 worktree 把索引单独提交到任务分支，例如主题 `[index] Refresh the market index`，正文说明刷新原因；检查暂存 diff 后再按第 5 节把包含索引提交的任务分支快进本地 `main`，在本地 `main` 上做只读确认并从主检出 `git -C <主检出> push origin main`。如果这一期间 `main` 又包含新的版本或索引提交，先整合并在任务 worktree 重新生成索引再推送，不要推过期的生成物。
-5. 生成失败时不要提交不完整的索引。索引推送被拒绝时不要硬推：在任务 worktree 重新 fetch 并把最新 `main` 合并进任务分支，重新运行检查与生成器，提交更新后的索引后再按第 5 节重试。如果索引没有成功刷新，交付尚未完成。
+4. 在任务 worktree 把索引单独提交到任务分支，例如主题 `[index] Refresh the market index`，正文说明刷新原因；检查暂存 diff 后再按第 5 节把包含索引提交的任务分支快进本地 `main`，在本地 `main` 上做只读确认并从主检出 `git -C <主检出> push origin main`。如果这一期间 `main` 又包含新的版本或索引提交，先整合并在任务 worktree 重新生成索引再推送，不要推过期的生成物。重新生成后若 `index.json` 没有变化，不要创建空提交，直接按第 5 节推送已整合最新 `main` 的任务分支。
+5. 生成失败时不要提交不完整的索引。索引推送被拒绝时不要硬推：在任务 worktree 重新 fetch 并把最新 `main` 合并进任务分支，重新运行检查与生成器，提交更新后的索引后再按第 5 节重试。检查会忽略本次索引刷新留下的未推送 `[index]` 和只整合已推送 `main` 内容的 merge，因此这条恢复路径可用；不要用推送旧索引、绕过检查或 reset 未推送源码来绕过。如果另一路 ship 已经推送了包含本次发布版本的索引，重新生成后可能没有 diff；此时不要创建空提交，直接按第 5 节推送包含最新 `main` 的任务分支。如果索引没有成功刷新，交付尚未完成。
 
 如果索引没有成功刷新，交付尚未完成：报告已经完成的 Git 推送和未完成部分，不得进入清理。
 
@@ -195,6 +195,7 @@ curl -fsS https://dsh.ryohai.fun/healthz
 只有所有适用步骤都成功，交付才算完成：
 
 - 每个相关仓库的任务分支已经包含在本地 `main` 中，且代码和版本提交已从本地 `main` 推送到对应仓库的 `origin/main`；主检出在 `main` 且工作区干净；若其他并行 ship 正在途，允许本地 `main` 暂时领先于 `origin/main`，但本次任务的提交必须已包含在两者中；插件版本提交由第 4 节脚本生成并快进进入 `main`，功能提交未被改写；
+- 本次发布的插件 `<package-name>@<version>` tag 已创建并推送到 `origin`，且指向对应的 release commit；
 - `dsh-plugins` 的索引已刷新，索引提交已随任务分支合入本地 `main` 并推送到 `origin/main`（仅当本次改变了 `plugins/`、`plugins.txt` 或插件版本时需要）；
 - 受影响组件的生产镜像已成功推送（如果有）；
 - 需要部署时，受影响服务的 server pin 已由 `scripts/release-service.mjs` 生成并推送到 GitHub `origin/main`（或纯 server 声明变更已按普通仓库流程推送），同一 commit 已同步到 Gitee 生产镜像并验证 SHA，Flux 已从 Gitee 调和成功，受影响服务的运行镜像与健康检查验证通过；
@@ -202,6 +203,6 @@ curl -fsS https://dsh.ryohai.fun/healthz
 
 完成后，`/ship-noclean` 停下并报告。`/ship` 只有在上述条件全部满足后，才继续按 `.agents/skills/ship/references/cleanup.md` 清理。
 
-汇报至少包含：涉及的仓库与提交、任务分支合入本地 `main` 的结果（主检出路径、合入提交、本地 `main` 与 `origin/main` 是否一致）、推送结果、发布或被改动的插件与服务版本、索引提交（如有）、镜像引用与 digest（如有）、服务 pin 的 dsh-plugins 源提交、server release commit、Gitee 生产镜像的 SHA、Flux 应用的 revision、实际部署的镜像标签与验证结果、清理结果（或 `/ship-noclean` 保留的 worktree 与分支），以及任何未完成或被阻塞的事项。不要声称做过未实际成功的操作。
+汇报至少包含：涉及的仓库与提交、任务分支合入本地 `main` 的结果（主检出路径、合入提交、本地 `main` 与 `origin/main` 是否一致）、推送结果、发布或被改动的插件与服务版本、插件 tag、索引提交（如有）、镜像引用与 digest（如有）、服务 pin 的 dsh-plugins 源提交、server release commit、Gitee 生产镜像的 SHA、Flux 应用的 revision、实际部署的镜像标签与验证结果、清理结果（或 `/ship-noclean` 保留的 worktree 与分支），以及任何未完成或被阻塞的事项。不要声称做过未实际成功的操作。
 
 如果自动审查器或审批拒绝工具调用，停下并报告原因；不要换工具、改编码或拆分命令来绕开同一拒绝。授权表述不清时，请用户在当前任务中重新明确动作、目标与范围。
