@@ -302,6 +302,22 @@ const llmStub = {
     return config
   },
 }
+const worktreeCalls = []
+let worktreeSource = { branch: 'main', commit: 'abc1234', blocker: null }
+const worktreeServiceStub = {
+  async inspectSource(session, signal) {
+    worktreeCalls.push({ kind: 'inspectSource', session, signal })
+    return worktreeSource
+  },
+  async request(session, from, name, signal) {
+    worktreeCalls.push({ kind: 'request', session, from, name, signal })
+  },
+}
+let activeWorktrees = worktreeServiceStub
+const createdSessionObject = { id: 'catalog-created' }
+const sessionsStub = {
+  get(sessionId) { return sessionId === createdSessionObject.id ? createdSessionObject : undefined },
+}
 const workspaceRegistryStub = {
   list: () => catalogWorkspaces,
   get: id => catalogWorkspaces.find(item => item.id === id),
@@ -331,6 +347,8 @@ const ctx = {
     if (name === 'permissionPresets') return permissionPresetsStub
     if (name === 'modelController') return modelControllerStub
     if (name === 'llm') return llmStub
+    if (name === 'worktrees') return activeWorktrees
+    if (name === 'sessions') return sessionsStub
     return undefined
   },
   fiber: undefined,
@@ -447,6 +465,7 @@ assert.deepEqual(catalog.createOptions.models, {
   }],
   failures: [{ id: 'broken-provider', name: 'Broken', message: 'credential missing' }],
 })
+assert.deepEqual(catalog.createOptions.worktree, { available: true })
 
 // Workspace directory compatibility: the target v3 environment lookup wins
 // even when a legacy `path` lingers; only a registry that lacks the v3
@@ -499,6 +518,52 @@ let createCall = controllerCalls.findLast(call => call.kind === 'create')
 assert.deepEqual(createCall.request, { workspaceId: 'ws-empty' })
 assert.equal(permissionCalls.length, 0)
 assert.equal(controllerCalls.filter(call => call.kind === 'selectModel').length, 0)
+assert.equal(worktreeCalls.length, 0)
+
+// A new-session worktree request is recorded through DSH's worktree service,
+// not created by the relay plugin itself.
+const worktreeCatalogSession = await relay.handleServerRequest('session.create', {
+  workspaceId: 'ws-main',
+  worktree: true,
+})
+assert.deepEqual(worktreeCatalogSession, {
+  sessionId: 'catalog-created',
+  title: '',
+  agentPreset: 'default',
+  worktree: true,
+})
+assert.deepEqual(worktreeCalls[0], {
+  kind: 'inspectSource',
+  session: createdSessionObject,
+  signal: worktreeCalls[0].signal,
+})
+assert.ok(worktreeCalls[0].signal instanceof AbortSignal)
+assert.deepEqual(worktreeCalls[1], {
+  kind: 'request',
+  session: createdSessionObject,
+  from: null,
+  name: null,
+  signal: worktreeCalls[1].signal,
+})
+assert.ok(worktreeCalls[1].signal instanceof AbortSignal)
+worktreeCalls.length = 0
+worktreeSource = { branch: null, commit: null, blocker: 'read-only' }
+await assert.rejects(
+  () => relay.handleServerRequest('session.create', { workspaceId: 'ws-main', worktree: true }),
+  /会话已创建，但新建工作树失败：当前会话的权限为只读/,
+)
+assert.deepEqual(worktreeCalls.map(call => call.kind), ['inspectSource'])
+worktreeCalls.length = 0
+worktreeSource = { branch: 'main', commit: 'abc1234', blocker: null }
+const activeWorktreesBeforeMissing = activeWorktrees
+activeWorktrees = undefined
+const createsBeforeMissingWorktree = controllerCalls.filter(call => call.kind === 'create').length
+await assert.rejects(
+  () => relay.handleServerRequest('session.create', { workspaceId: 'ws-main', worktree: true }),
+  /DSH 当前不支持新建工作树/,
+)
+assert.equal(controllerCalls.filter(call => call.kind === 'create').length, createsBeforeMissingWorktree)
+activeWorktrees = activeWorktreesBeforeMissing
 
 // New relay clients can choose a permission preset and model while creating;
 // both are validated before any session is made and then applied through DSH.

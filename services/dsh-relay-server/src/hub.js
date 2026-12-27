@@ -139,6 +139,9 @@ function normalizeCreateOptions(value) {
     }
     result.models = { ...(defaultSelection ? { default: defaultSelection } : {}), groups, failures }
   }
+  if (value.worktree === true || (value.worktree && typeof value.worktree === 'object' && value.worktree.available === true)) {
+    result.worktree = { available: true }
+  }
   return Object.keys(result).length > 0 ? result : {}
 }
 
@@ -375,10 +378,12 @@ export class RelayHub {
     const createOptions = options && typeof options === 'object' && !Array.isArray(options) ? options : {}
     const permissionPreset = textField(createOptions.permissionPreset, 80).trim()
     const model = normalizeRemoteModelSelection(createOptions.model)
+    const worktree = createOptions.worktree === true
     const request = {
       workspaceId,
       ...(permissionPreset ? { permissionPreset } : {}),
       ...(model ? { model } : {}),
+      ...(worktree ? { worktree: true } : {}),
     }
     let created
     try {
@@ -395,6 +400,7 @@ export class RelayHub {
         workspaceId,
         ...(permissionPreset ? { permissionPreset } : {}),
         ...(model ? { model } : {}),
+        ...(worktree ? { worktree: true } : {}),
       },
     })
     const link = await this.remoteSessionLink(instanceId, sessionId, created?.title ?? '')

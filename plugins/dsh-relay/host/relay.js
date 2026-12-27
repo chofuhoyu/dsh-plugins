@@ -1655,6 +1655,10 @@ export class RelayBridge {
         this.ctx.logger.warn(`relay: could not read model catalog: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
+    const worktrees = this.ctx.get('worktrees')
+    if (worktrees && typeof worktrees.inspectSource === 'function' && typeof worktrees.request === 'function') {
+      result.worktree = { available: true }
+    }
     return result
   }
 
@@ -1668,6 +1672,14 @@ export class RelayBridge {
     const registry = this.ctx.get('workspaceRegistry')
     if (registry && typeof registry.get === 'function' && !registry.get(workspaceId)) {
       throw Object.assign(new Error('工作区不存在'), { code: 'not_found' })
+    }
+    const worktreeRequested = params.worktree === true
+    const worktrees = worktreeRequested ? this.ctx.get('worktrees') : undefined
+    if (worktreeRequested && (!worktrees || typeof worktrees.inspectSource !== 'function' || typeof worktrees.request !== 'function')) {
+      throw Object.assign(new Error('DSH 当前不支持新建工作树'), { code: 'unavailable' })
+    }
+    if (worktreeRequested && typeof this.ctx.get('sessions')?.get !== 'function') {
+      throw Object.assign(new Error('DSH 当前不支持为会话新建工作树'), { code: 'unavailable' })
     }
     const permissionPreset = trimmedText(params.permissionPreset, 80)
     let permissions
@@ -1712,12 +1724,28 @@ export class RelayBridge {
         throw Object.assign(new Error(`会话已创建，但模型设置失败：${error instanceof Error ? error.message : String(error)}`), { code: 'apply_failed' })
       }
     }
+    if (worktreeRequested) {
+      const session = this.ctx.get('sessions')?.get(sessionId)
+      if (!session) {
+        throw Object.assign(new Error('会话已创建，但无法读取会话对象来新建工作树'), { code: 'apply_failed' })
+      }
+      try {
+        const source = await worktrees.inspectSource(session, AbortSignal.timeout(30_000))
+        if (source === undefined) throw new Error('当前工作区不是 Git 检出')
+        if (source.blocker === 'read-only') throw new Error('当前会话的权限为只读')
+        if (source.blocker === 'outside-writable-root') throw new Error('当前工作区或其 Git 目录不在可写范围内')
+        await worktrees.request(session, null, null, AbortSignal.timeout(30_000))
+      } catch (error) {
+        throw Object.assign(new Error(`会话已创建，但新建工作树失败：${errorMessage(error)}`), { code: 'apply_failed' })
+      }
+    }
     return {
       sessionId,
       title: this.liveTitle(sessionId),
       ...(typeof created?.agentPreset === 'string' && created.agentPreset !== '' ? { agentPreset: created.agentPreset } : {}),
       ...(permissionPreset ? { permissionPreset } : {}),
       ...(model ? { model } : {}),
+      ...(worktreeRequested ? { worktree: true } : {}),
     }
   }
 

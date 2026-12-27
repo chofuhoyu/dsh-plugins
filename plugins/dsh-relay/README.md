@@ -50,6 +50,8 @@ https://dsh.ryohai.fun/s/<26 位 Crockford Base32 令牌>
 
 会话目录里的工作区路径来自 DSH 工作区 v3 的默认环境（`workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)`）；只有旧版 registry 缺少该能力时才回退读取旧的 `workspace.path`。会话目录同时附带插件所在用户的 `homeDirectory`，中继据此把家目录下的工作区路径显示为 `~`。新建会话仍按 `workspaceId` 交给 DSH，由目标版本把会话挂到对应工作区的主目录。
 
+实例加载了 DSH 工作树服务时，`createOptions` 会附带 `worktree: { available: true }`。中继创建页据此显示「新建工作树」选项；勾选后插件通过 DSH 工作树服务对新会话调用 `worktrees.inspectSource` 与 `worktrees.request`，由工作树插件在首次发送消息时从工作区当前分支创建并进入新的 Git 工作树，插件本身不执行 Git 或工作树逻辑。工作区不是 Git 检出、会话权限为只读，或工作区及其 Git 目录不在可写范围时，插件在创建会话后返回 `apply_failed` 并说明原因。
+
 会话视图同时带上当前审查模式和实例可用的权限预设；网页通过 `session.permission` 请求切换时，插件调用 DSH 的 `permissionPresets.setPreset`，只切换这个会话，随后把新的视图推给中继。自动审查选项只在实例加载了自动审查集成时出现。
 
 远程的审批、提问与消息操作与 DSH 本地并行，先到先得：插件以 `{ prepend: true }` 注册监听器，先于本地界面观察请求。网页先回答时向 DSH 原生待回答界面传递一个隔离的取消信号，只撤回卡片，不中止已经开始的工具或轮次；本地先回答或 DSH 撤回请求时则撤回中继页面上的请求，请求只结算一次。若请求对象不可写，插件跳过信号隔离并保持原有信号，远程回答仍正常生效，本地卡片可由本地回答关闭。

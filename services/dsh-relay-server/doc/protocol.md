@@ -90,7 +90,7 @@
 | 方法 | 参数 | 结果 |
 | --- | --- | --- |
 | `catalog.list` | 无 | `{workspaces, otherSessions, createOptions?}`，见下 |
-| `session.create` | `workspaceId`, `permissionPreset?`, `model?` | `{sessionId, title?, agentPreset?, permissionPreset?, model?}`。调用 DSH `sessionController.create` 在指定工作区创建全新会话，不携带当前上下文；可选地应用审查模式与模型 |
+| `session.create` | `workspaceId`, `permissionPreset?`, `model?`, `worktree?` | `{sessionId, title?, agentPreset?, permissionPreset?, model?, worktree?}`。调用 DSH `sessionController.create` 在指定工作区创建全新会话，不携带当前上下文；可选地应用审查模式与模型，并在实例允许时请求 DSH 工作树插件为新会话新建 Git 工作树 |
 | `session.attach` | `sessionId` | `{view}`。首次调用建立 DSH 事件跟随流 |
 | `session.history` | `sessionId`, `beforeSeq?`, `limit?` | `{messages, hasMore, oldestSeq}` |
 | `session.answer` | `sessionId`, `pendingId`, `payload` | 审批 payload：`{outcome:'allowed-once'\|'rejected'}`；提问 payload：`{answers:[{id,selected,custom?}]}`。过期请求返回 `stale` |
@@ -153,18 +153,19 @@
         }
       ],
       "failures": []
-    }
+    },
+    "worktree": { "available": true }
   }
 }
 ```
 
 插件过滤已归档会话、`origin` 为 `subagent` 或 `side` 的会话；工作区即使没有会话也会返回，以便在空工作区新建会话。插件同时返回插件所在 DSH 用户的 `homeDirectory`，中继据此把其下的工作区路径显示为 `~`；旧插件省略该字段时按原路径显示。中继按每个工作区最新活跃会话的 `updatedAt` 从新到旧排列工作区，没有活跃会话的工作区排在最后并保留原有先后顺序。`otherSessions` 是不属于任何工作区的可见会话。标题优先取 `title` 投影，缺失时退回 DSH 的实时标题或空字符串。
 
-`createOptions.permission` 来自 DSH 的 `permissionPresets.catalog()`：`options` 是当前可切换的权限预设，过滤掉仅用于显示派生状态的 `custom`；`auto` 只在 DSH 实例加载了自动审查集成时出现，`defaultPreset` 是新会话的默认预设。`createOptions.models` 来自 `modelController.catalog()`：按提供方分组的可路由模型、模型支持的推理强度与默认选择，以及暂时失败的提供方摘要；字段在插件端和中继端都按长度与数量上限归一化。插件不支持或服务暂时不可用时该字段可以为空对象或省略，中继返回的目录会把旧插件的缺失 `createOptions` 归一化为 `null`。
+`createOptions.permission` 来自 DSH 的 `permissionPresets.catalog()`：`options` 是当前可切换的权限预设，过滤掉仅用于显示派生状态的 `custom`；`auto` 只在 DSH 实例加载了自动审查集成时出现，`defaultPreset` 是新会话的默认预设。`createOptions.models` 来自 `modelController.catalog()`：按提供方分组的可路由模型、模型支持的推理强度与默认选择，以及暂时失败的提供方摘要；字段在插件端和中继端都按长度与数量上限归一化。`createOptions.worktree` 只在 DSH 实例加载了工作树服务时出现，值为 `{ available: true }`；创建页据此显示「新建工作树」选项，未提供该字段的实例不显示。插件不支持或服务暂时不可用时这些字段可以为空对象或省略，中继返回的目录会把旧插件的缺失 `createOptions` 归一化为 `null`。
 
-`session.create` 的 `permissionPreset` 是 `createOptions.permission.options[].value` 之一，`model` 是 `{provider, model, reasoningEffort?}`。省略 `permissionPreset` 时由 DSH 在创建会话时填入自己的新会话默认权限（包括「始终自动审查」插件设置的默认值）；省略 `model` 时保留 DSH 的模型排班与默认模型。中继创建页默认不发送这两个字段，只有显式选择时才发送。插件在创建任何会话之前先确认预设存在于当前权限目录、`reasoningEffort`（若提供）属于所选模型，并用 DSH 的 `llm.resolveCallConfig` 预校验模型；随后调用 `sessionController.create({workspaceId})`，再对新会话调用 `permissionPresets.setPreset({sessionId, preset})` 与 `sessionController.selectModel({sessionId, provider, model, reasoningEffort?})`。`selectModel` 沿用 DSH 原生语义：设置该会话的后续请求使用所选模型，并在后台把它保存为之后新会话的默认模型；`setPreset` 只切换该会话。任一选择无效时不会创建会话（`bad_request`）；创建后应用失败返回 `apply_failed`（HTTP 409）并在消息中说明会话已创建但设置失败。
+`session.create` 的 `permissionPreset` 是 `createOptions.permission.options[].value` 之一，`model` 是 `{provider, model, reasoningEffort?}`，`worktree` 为 `true` 时请求在实例支持工作树的情况下为新会话新建工作树。省略 `permissionPreset` 时由 DSH 在创建会话时填入自己的新会话默认权限（包括「始终自动审查」插件设置的默认值）；省略 `model` 时保留 DSH 的模型排班与默认模型；省略 `worktree` 时在新会话工作区创建会话。中继创建页默认不发送 `permissionPreset` 与 `model`，只有显式选择时才发送。插件在创建任何会话之前先确认预设存在于当前权限目录、`reasoningEffort`（若提供）属于所选模型，并用 DSH 的 `llm.resolveCallConfig` 预校验模型；随后调用 `sessionController.create({workspaceId})`，再对新会话调用 `permissionPresets.setPreset({sessionId, preset})` 与 `sessionController.selectModel({sessionId, provider, model, reasoningEffort?})`。`selectModel` 沿用 DSH 原生语义：设置该会话的后续请求使用所选模型，并在后台把它保存为之后新会话的默认模型；`setPreset` 只切换该会话。`worktree` 交给 DSH 的工作树服务：插件先对新会话调用 `worktrees.inspectSource` 确认工作区是 Git 检出且当前权限允许创建，再调用 `worktrees.request` 记录请求，由工作树插件在首次发送消息时从工作区当前分支创建并进入新工作树；插件本身不实现 Git 或工作树逻辑。任一选择无效时不会创建会话（`bad_request`）；工作树请求在实例不支持时于创建会话前返回 `unavailable`，创建后检查或请求失败返回 `apply_failed`（HTTP 409）并在消息中说明会话已创建但新建工作树失败。
 
-0.6.3 之前的 dsh-relay 插件不认识这两个方法，中继会把 `unknown_method` 映射为 `plugin_outdated`（HTTP 409），并在消息里说明实例的当前插件版本与需要升级到 0.6.3。0.6.3/0.6.4 仍支持工作区目录与只带 `workspaceId` 的新建会话，但目录没有 `createOptions`；中继的会话创建页据此提示升级到 0.6.5 才能选择审查模式与模型。
+0.6.3 之前的 dsh-relay 插件不认识这两个方法，中继会把 `unknown_method` 映射为 `plugin_outdated`（HTTP 409），并在消息里说明实例的当前插件版本与需要升级到 0.6.3。0.6.3/0.6.4 仍支持工作区目录与只带 `workspaceId` 的新建会话，但目录没有 `createOptions`；中继的会话创建页据此提示升级到 0.6.5 才能选择审查模式与模型。没有提供 `createOptions.worktree` 的插件或实例不显示新建工作树选项。
 
 ### 插件 → 中继通知
 
@@ -245,7 +246,7 @@ view = {
 
 页面地址：`GET /s/<token>`。访问前必须拥有管理员账号的登录 Cookie（`dsh_relay_session`）：页面未登录会 302 到 `/?next=<原路径>`，`/s/<token>/*` 的 API 返回 `401 unauthorized`，WebSocket 握手同样需要该 Cookie 并返回 `401`。登录后回到原链接。路由会先归一化令牌；归一化后不是 26 字符规范 Crockford Base32 的值显示失效状态（页面 `404`，子路由 `404 invalid_token`，不会崩溃）。令牌不存在、已停用或所属实例已失效时保留 `404` / `410` HTTP 状态并返回同一个应用外壳，由客户端在会话视图内显示失效状态。旧 `/relay/<token>` 页面、API 与 WebSocket 都不再解析到会话（页面回落到统一外壳的 `404`，其余返回 `404`）。
 
-登录状态与应用首页、会话创建页与管理路径（`/instances` 等）共用同一个账号与会话 Cookie，不需要每次打开会话重新登录。Cookie 为 `HttpOnly; Secure; SameSite=Lax; Path=/`，闲置 30 天失效、绝对有效期 90 天，活动会续期。会话首页主区域与常驻侧栏（窄屏为抽屉）复用 `/admin/api/remote/catalog` 接口获取实例、工作区与会话，并把当前实例的全部可见会话跨工作区平铺、按 `updatedAt` 从新到旧排列；首页每一行显示所属工作区、路径、状态、会话 ID 与最近活跃时间，点击后经 `/admin/api/remote/open` 直接进入会话。`/new` 会话创建页复用同一份目录的 `createOptions` 提供工作区搜索、审查模式与模型选择器。会话页输入框左侧复用 view 里的 `permission` 提供当前会话的审查模式选择器，并通过下面的 `permission` WebSocket 消息切换。`/s/<token>` 与 `/`、`/new`、`/instances`、`/keys`、`/links`、`/storage`、`/audit`、`/settings` 共用同一个前端外壳和路由。
+登录状态与应用首页、会话创建页与管理路径（`/instances` 等）共用同一个账号与会话 Cookie，不需要每次打开会话重新登录。Cookie 为 `HttpOnly; Secure; SameSite=Lax; Path=/`，闲置 30 天失效、绝对有效期 90 天，活动会续期。会话首页主区域与常驻侧栏（窄屏为抽屉）复用 `/admin/api/remote/catalog` 接口获取实例、工作区与会话，并把当前实例的全部可见会话跨工作区平铺、按 `updatedAt` 从新到旧排列；首页每一行显示所属工作区、路径、状态、会话 ID 与最近活跃时间，点击后经 `/admin/api/remote/open` 直接进入会话。`/new` 会话创建页复用同一份目录的 `createOptions` 提供工作区搜索、审查模式、模型选择器，以及实例支持时的新建工作树选项。会话页输入框左侧复用 view 里的 `permission` 提供当前会话的审查模式选择器，并通过下面的 `permission` WebSocket 消息切换。`/s/<token>` 与 `/`、`/new`、`/instances`、`/keys`、`/links`、`/storage`、`/audit`、`/settings` 共用同一个前端外壳和路由。
 
 ### 浏览器 WebSocket
 
@@ -319,7 +320,7 @@ view = {
 - 当前状态：`GET /admin/api/me` → `{authenticated, csrf, passkeyCount, username, role}`、`GET /admin/api/overview`
 - 管理员名称：`POST /admin/api/account/rename {username}`（需要 CSRF）→ `{ok, username}`，记录 `admin.renamed` 审计事件
 - 通行密钥管理：`GET /admin/api/passkeys`、`POST /admin/api/passkeys/options`、`POST /admin/api/passkeys {flowId,response,name?}`、`POST /admin/api/passkeys/rename {id,name}`（设置页的「重命名」对话框；只改显示名称并记录 `admin.passkey_renamed` 审计事件）、`POST /admin/api/passkeys/delete {id}`（至少保留一个登录通行密钥）
-- 会话目录：`GET /admin/api/remote/catalog?instanceId=…` → `{instanceId,label,workspaces,otherSessions,createOptions}`；`POST /admin/api/remote/open {instanceId,sessionId,title?}` → `{url,token,…}`；`POST /admin/api/remote/create {instanceId,workspaceId,permissionPreset?,model?:{provider,model,reasoningEffort?}}` → `{sessionId,url,token,…}`。中继会校验模型对象的 `provider`/`model` 完整且 `reasoningEffort` 为字符串（否则 `400 bad_request`），把选择写入 `session.created` 审计详情，并原样转发给目标插件。实例离线时返回 `503 offline`。
+- 会话目录：`GET /admin/api/remote/catalog?instanceId=…` → `{instanceId,label,workspaces,otherSessions,createOptions}`；`POST /admin/api/remote/open {instanceId,sessionId,title?}` → `{url,token,…}`；`POST /admin/api/remote/create {instanceId,workspaceId,permissionPreset?,model?:{provider,model,reasoningEffort?},worktree?}` → `{sessionId,url,token,…}`。中继会校验模型对象的 `provider`/`model` 完整且 `reasoningEffort` 为字符串（否则 `400 bad_request`），把选择与 `worktree: true` 写入 `session.created` 审计详情，并原样转发给目标插件。实例离线时返回 `503 offline`。
 - 会话存储：`GET /admin/api/storage` → `{total, database, instances:[{id,label,status,online,sessionCount,messageCount,bytes,lastUpdatedAt,sessions:[…]}]}`；`POST /admin/api/storage/clear {instanceId?, sessionId?, all?}` → `{ok,removed,bytes}`
 - 实例：`GET /admin/api/instances`、`POST /admin/api/instances/rename`、`POST /admin/api/instances/delete {id}`。删除实例会断开该实例的插件连接和打开的会话页面，并删除实例记录、已使用的连接密钥、名下会话链接和会话缓存。
 - 连接密钥：`GET|POST /admin/api/keys`、`POST /admin/api/keys/delete {id}`（仅未使用的邀请；已使用返回 `409 key_used`）、`POST /admin/api/keys/revoke`（兼容旧客户端）

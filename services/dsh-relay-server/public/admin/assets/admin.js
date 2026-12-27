@@ -135,7 +135,7 @@ const state = {
   directory: { instanceId: '', workspaceId: '', sessionQuery: '', catalog: null, activity: {}, loading: false, error: '', busySessionId: '', loadedOnce: false },
   creation: {
     instanceId: '', workspaceQuery: '', permissionPreset: '', modelKey: '', modelQuery: '',
-    reasoningEffort: '', submitting: false, error: '',
+    reasoningEffort: '', worktree: false, submitting: false, error: '',
   },
   storage: null,
   currentView: 'sessions',
@@ -1864,6 +1864,10 @@ function createPermissionChoices(catalog) {
   };
 }
 
+function createWorktreeAvailable(catalog) {
+  return catalog?.createOptions?.worktree?.available === true;
+}
+
 function modelChoiceKey(provider, model) {
   return `${encodeURIComponent(String(provider))}/${encodeURIComponent(String(model))}`;
 }
@@ -1930,9 +1934,11 @@ function ensureCreationState() {
     creation.modelKey = '';
     creation.modelQuery = '';
     creation.reasoningEffort = '';
+    creation.worktree = false;
     creation.submitting = false;
     creation.error = '';
   }
+  if (!createWorktreeAvailable(catalog)) creation.worktree = false;
   const permission = createPermissionChoices(catalog);
   if (!permission.available || !permission.options.some((item) => item.value === creation.permissionPreset)) {
     creation.permissionPreset = '';
@@ -2088,6 +2094,7 @@ function renderNewSession() {
   const selectedWorkspace = workspaces.find((item) => item.id === dir.workspaceId) || null;
   const permission = createPermissionChoices(catalog);
   const models = createModelChoices(catalog);
+  const worktreeAvailable = createWorktreeAvailable(catalog);
   const legacyPlugin = !isObj(catalog.createOptions);
   const warning = creationPermissionWarning(creation.permissionPreset);
   const followPermission = creation.permissionPreset === '';
@@ -2158,6 +2165,11 @@ function renderNewSession() {
             <div class="create-workspace-list" id="createWorkspaceList" role="radiogroup" aria-label="工作区">
               ${renderCreateWorkspaceList(catalog, creation.workspaceQuery, dir.workspaceId, creation.submitting)}
             </div>
+            ${worktreeAvailable ? `<label class="create-choice create-worktree-choice ${creation.worktree ? 'is-selected' : ''}">
+              <input type="checkbox" name="worktree" ${creation.worktree ? 'checked' : ''} ${creation.submitting ? 'disabled' : ''}>
+              <span class="create-choice-indicator" aria-hidden="true"></span>
+              <span class="create-choice-copy"><strong>新建工作树</strong><span>交给 DSH 工作树插件在所选工作区创建新的 Git 工作树；首次发送消息时完成检出，会话随后在该工作树中工作。</span></span>
+            </label>` : ''}
           </section>
         </div>
         <div class="create-column">
@@ -2305,10 +2317,15 @@ async function submitCreateSession(form) {
       }
     }
   }
+  const worktreeInput = form.querySelector('input[name="worktree"]');
+  const worktree = createWorktreeAvailable(catalog)
+    && worktreeInput instanceof HTMLInputElement
+    && worktreeInput.checked;
   const body = {
     instanceId: dir.instanceId,
     workspaceId,
     ...(permissionPreset ? { permissionPreset } : {}),
+    ...(worktree ? { worktree: true } : {}),
     ...(selectedModel ? {
       model: {
         provider: selectedModel.provider,
@@ -2324,6 +2341,7 @@ async function submitCreateSession(form) {
     const data = await api('/admin/api/remote/create', { method: 'POST', csrf: true, body });
     if (!data?.token) throw new Error('没有取得新会话的链接。');
     state.creation.instanceId = '';
+    state.creation.worktree = false;
     state.creation.submitting = false;
     state.creation.error = '';
     await navigate(`/s/${encodeURIComponent(data.token)}`);
@@ -4807,6 +4825,10 @@ function onDelegatedChange(event) {
     if (target instanceof HTMLInputElement && target.name === 'workspaceId') {
       state.directory.workspaceId = target.value;
       updateCreateWorkspacePanel();
+    } else if (target instanceof HTMLInputElement && target.name === 'worktree') {
+      state.creation.worktree = target.checked;
+      const choice = target.closest('.create-worktree-choice');
+      if (choice) choice.classList.toggle('is-selected', target.checked);
     } else if (target instanceof HTMLInputElement && target.name === 'permissionPreset') {
       state.creation.permissionPreset = target.value;
       updateCreatePermissionUi();

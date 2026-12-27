@@ -1032,6 +1032,7 @@ export function createRelayServer(options) {
         const result = await hub.createRemoteSession(String(body.instanceId ?? ''), String(body.workspaceId ?? ''), {
           permissionPreset: body.permissionPreset,
           model: body.model,
+          worktree: body.worktree,
         })
         return json(res, 200, { ok: true, ...result })
       } catch (error) {

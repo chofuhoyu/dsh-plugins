@@ -129,6 +129,7 @@ const uiCatalog = {
       ],
       failures: [],
     },
+    worktree: { available: true },
   },
 }
 const sessionCreateCalls = []
@@ -598,6 +599,11 @@ try {
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("Boolean(document.querySelector('input[name=\"permissionPreset\"][value=\"auto\"]:disabled'))"), true)
   assert.match(await evaluate("document.querySelector('#createSessionForm').innerText"), /自动审查[\s\S]*未启用自动审查插件/)
+  assert.equal(
+    await evaluate("Boolean(document.querySelector('input[name=\"worktree\"]'))"),
+    false,
+    'an instance without the worktree catalog hides the worktree option',
+  )
   await evaluate("document.querySelector('a.side-sessions-title').click()")
   await until(evaluate, "location.pathname === '/' && document.querySelector('.directory-panel')", 'session home from creation page')
   await evaluate(`document.querySelector('[data-action="select-directory-instance"][data-id="${enrolled.instanceId}"]').click()`)
@@ -623,6 +629,8 @@ try {
   )
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"workspace-write\"]').checked"), false)
+  assert.equal(await evaluate("Boolean(document.querySelector('input[name=\"worktree\"]'))"), true)
+  assert.equal(await evaluate("document.querySelector('input[name=\"worktree\"]').checked"), false)
   assert.equal(await evaluate("document.querySelector('input[name=\"modelKey\"][value=\"\"]').checked"), true)
   assert.equal(await evaluate("document.querySelector('.create-model-grid .create-model-choice').getAttribute('title')"), '通用模型')
   assert.equal(await evaluate("document.querySelector('.create-model-follow .create-model-choice').getAttribute('title')"), '不覆盖 DSH 的模型排班或默认模型；由实例决定新会话使用哪个模型。')
@@ -656,12 +664,15 @@ try {
   })()`)
   await evaluate("document.querySelector('input[name=\"permissionPreset\"][value=\"auto\"]').closest('label').click()")
   await until(evaluate, "document.querySelector('input[name=\"permissionPreset\"][value=\"auto\"]').checked && !document.querySelector('#createPermissionWarning').hidden", 'auto review selected with warning')
+  await evaluate("document.querySelector('input[name=\"worktree\"]').closest('label').click()")
+  await until(evaluate, "document.querySelector('input[name=\"worktree\"]').checked && document.querySelector('input[name=\"worktree\"]').closest('label').classList.contains('is-selected')", 'worktree option selected')
   assert.match(await evaluate("document.querySelector('#createPermissionWarning').innerText"), /误放行|Token/)
   await evaluate("document.querySelector('#createSessionForm button[type=submit]').click()")
   await until(evaluate, "location.pathname.startsWith('/s/')", 'new session route', 15_000)
   assert.equal(app.store.getLinkByPair(enrolled.instanceId, 'ui-created') !== undefined, true)
   assert.deepEqual(sessionCreateCalls.at(-1), {
     workspaceId: 'ws-second',
+    worktree: true,
     permissionPreset: 'auto',
     model: { provider: 'custom-provider', model: 'custom-model', reasoningEffort: 'max' },
   })

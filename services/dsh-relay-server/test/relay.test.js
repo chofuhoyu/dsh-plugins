@@ -471,6 +471,7 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
                 }],
                 failures: [],
               },
+              worktree: { available: true },
             },
           }; break
           case 'session.create': if (pluginTooOld) throw Object.assign(new Error('未知方法：session.create'), { code: 'unknown_method' }); sessionCreateParams.push(message.params); result = { sessionId: 'session-created', title: '新建会话' }; break
@@ -670,6 +671,7 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
     }],
     failures: [],
   })
+  assert.deepEqual(remoteCatalog.createOptions.worktree, { available: true })
   const opened = await adminPost('/admin/api/remote/open', { instanceId: enrolled.instanceId, sessionId: 'session-demo', title: '测试会话' })
   assert.equal(opened.url, link.url)
   assert.equal(opened.token, token)
@@ -703,6 +705,17 @@ test('relay supports setup, instance auth, links, browser actions, uploads, rese
       permissionPreset: 'auto',
       model: { provider: 'deepseek-account', model: 'deepseek-chat', reasoningEffort: 'high' },
     },
+  )
+  const createdWithWorktree = await adminPost('/admin/api/remote/create', {
+    instanceId: enrolled.instanceId,
+    workspaceId: 'ws-main',
+    worktree: true,
+  })
+  assert.equal(createdWithWorktree.sessionId, 'session-created')
+  assert.deepEqual(sessionCreateParams.at(-1), { workspaceId: 'ws-main', worktree: true })
+  assert.deepEqual(
+    app.store.listAudit({ type: 'session.created', limit: 20 }).find(event => event.detail?.worktree === true)?.detail,
+    { workspaceId: 'ws-main', worktree: true },
   )
   const createCountBeforeInvalid = sessionCreateParams.length
   response = await jsonPost('/admin/api/remote/create', {
