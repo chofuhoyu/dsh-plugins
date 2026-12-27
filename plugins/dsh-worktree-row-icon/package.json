@@ -1,6 +1,6 @@
 {
   "name": "dsh-worktree-row-icon",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Shows a git-branch icon after a Session's time label while its working directory lies inside a Git worktree recorded in its log. Requires the Forge bundle's worktree service to record the worktrees.",
   "main": "index.js",
