@@ -213,6 +213,7 @@ test('frames quoted command strings and explains them in the code blocks rail', 
   assert.match(html, /aria-checked="true" title="用虚线框住字符串里的命令，并在右侧显示代码块说明"/)
   assert.match(html, /data-arf-code-block="1"/)
   assert.match(html, /class="arf-code-block"/)
+  assert.match(html, /arf-row-gap/)
   assert.match(html, /<span class="arf-ln">1<\/span>/)
   assert.match(html, /arf-hit/)
   assert.match(html, /class="arf-codeblocks"/)

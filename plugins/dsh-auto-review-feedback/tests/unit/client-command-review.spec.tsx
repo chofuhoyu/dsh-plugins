@@ -213,6 +213,7 @@ describe('command inspector card', () => {
     expect(block?.querySelector('.arf-hit')).not.toBeNull()
     expect(document.querySelectorAll('.arf-code-line')).toHaveLength(1)
     expect(document.querySelector('.arf-ln')?.textContent).toBe('1')
+    expect(document.querySelectorAll('.arf-code-gutter .arf-row-gap').length).toBeGreaterThanOrEqual(2)
 
     const section = document.querySelector<HTMLElement>('.arf-codeblocks')
     expect(section?.textContent).toContain('Code blocks')

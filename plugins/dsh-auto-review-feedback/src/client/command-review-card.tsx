@@ -1,6 +1,5 @@
 /** Interactive shell command inspector for Auto review denials. */
 import {
-  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -1031,19 +1030,38 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
       if (last !== undefined && last.block === row.block) last.rows.push({ row, index })
       else groups.push({ block: row.block, rows: [{ row, index }] })
     })
-    const renderedRows = groups.map((group, groupIndex) => {
+    const gutterItems: ReactNode[] = []
+    const renderedRows: ReactNode[] = []
+    let gutterRows = 0
+    const pushGutterRow = (index: number): void => {
+      if (gutterRows === 0) {
+        gutterItems.push(<span key={`gutter-${index}`} className="arf-ln">{line.index + 1}</span>)
+      } else {
+        gutterItems.push(<span key={`gutter-${index}`} className="arf-cont">↳</span>)
+      }
+      gutterRows += 1
+    }
+    const pushGutterGap = (key: string): void => {
+      gutterItems.push(<span key={key} className="arf-row-gap" aria-hidden="true" />)
+    }
+    groups.forEach((group, groupIndex) => {
       if (group.block === undefined) {
-        return (
-          <Fragment key={`rows-${groupIndex}`}>
-            {group.rows.map(({ row, index }) => renderCodeRow(line, row, index))}
-          </Fragment>
-        )
+        for (const { row, index } of group.rows) {
+          pushGutterRow(index)
+          renderedRows.push(renderCodeRow(line, row, index))
+        }
+        return
       }
       const id = group.block
       const commandString = rootCommandStrings.find(candidate => candidate.id === id)
       const reason = commandString === undefined ? undefined : codeBlockReason(commandString)
       const active = activeBlock === id
-      return (
+      pushGutterGap(`gap-before-${groupIndex}`)
+      const blockRows = group.rows.map(({ row, index }) => {
+        pushGutterRow(index)
+        return renderCodeRow(line, row, index)
+      })
+      renderedRows.push(
         <div
           key={`block-${id}-${groupIndex}`}
           className={`arf-code-block${active ? ' arf-code-block--active' : ''}`}
@@ -1059,9 +1077,10 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
           }}
           onFocus={() => { setActiveBlock(id) }}
         >
-          {group.rows.map(({ row, index }) => renderCodeRow(line, row, index))}
-        </div>
+          {blockRows}
+        </div>,
       )
+      pushGutterGap(`gap-after-${groupIndex}`)
     })
     return (
       <div
@@ -1073,8 +1092,7 @@ export function CommandReviewCard(props: CommandReviewCardProps): ReactNode {
         <div className="arf-code-line-clip">
           <div className="arf-code-line-inner">
             <div className="arf-code-gutter" aria-hidden="true">
-              <span className="arf-ln">{line.index + 1}</span>
-              {rows.slice(1).map((_, index) => <span key={index} className="arf-cont">↳</span>)}
+              {gutterItems}
             </div>
             <div className="arf-code-rows">
               {renderedRows}

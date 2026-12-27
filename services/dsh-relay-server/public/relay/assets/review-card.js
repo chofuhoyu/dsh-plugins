@@ -522,29 +522,62 @@ function renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinnedIndex
     if (last && last.block === row.block) last.rows.push({ row, rowIndex })
     else groups.push({ block: row.block, rows: [{ row, rowIndex }] })
   })
-  const renderedRows = groups.map((group) => {
-    const rowHtml = group.rows.map(({ row, rowIndex }) => renderCodeRow(
-      line,
-      row,
-      rowIndex,
-      annotations,
-      pinsByEnd,
-      ui,
-      pinnedIndex,
-      pid,
-      explainOperators,
-    )).join('')
-    if (group.block === undefined) return rowHtml
+  const gutterItems = []
+  const renderedRows = []
+  let gutterRows = 0
+  const pushGutterRow = () => {
+    gutterItems.push(gutterRows === 0
+      ? `<span class="arf-ln">${line.index + 1}</span>`
+      : '<span class="arf-cont">↳</span>')
+    gutterRows += 1
+  }
+  const pushGutterGap = () => {
+    gutterItems.push('<span class="arf-row-gap" aria-hidden="true"></span>')
+  }
+  for (const group of groups) {
+    if (group.block === undefined) {
+      for (const { row, rowIndex } of group.rows) {
+        pushGutterRow()
+        renderedRows.push(renderCodeRow(
+          line,
+          row,
+          rowIndex,
+          annotations,
+          pinsByEnd,
+          ui,
+          pinnedIndex,
+          pid,
+          explainOperators,
+        ))
+      }
+      continue
+    }
+    pushGutterGap()
+    const rowHtml = group.rows.map(({ row, rowIndex }) => {
+      pushGutterRow()
+      return renderCodeRow(
+        line,
+        row,
+        rowIndex,
+        annotations,
+        pinsByEnd,
+        ui,
+        pinnedIndex,
+        pid,
+        explainOperators,
+      )
+    }).join('')
     const commandString = commandStrings.find((candidate) => candidate.id === group.block)
     const reason = commandString ? codeBlockReason(commandString) : ''
     const active = Number(ui.activeCodeBlock) === group.block
-    return `<div class="arf-code-block${active ? ' arf-code-block--active' : ''}" data-arf-code-block="${group.block}" role="group" tabindex="0" aria-label="${escapeHtml(reason)}" title="${escapeHtml(reason)}" data-action="review-code-block" data-code-block="${group.block}" data-pending-id="${pid}">${rowHtml}</div>`
-  }).join('')
+    renderedRows.push(`<div class="arf-code-block${active ? ' arf-code-block--active' : ''}" data-arf-code-block="${group.block}" role="group" tabindex="0" aria-label="${escapeHtml(reason)}" title="${escapeHtml(reason)}" data-action="review-code-block" data-code-block="${group.block}" data-pending-id="${pid}">${rowHtml}</div>`)
+    pushGutterGap()
+  }
   return `<div class="${classes.join(' ')}" data-arf-line="${line.index + 1}"${collapsed ? ' aria-hidden="true"' : ''}>
     <div class="arf-code-line-clip">
       <div class="arf-code-line-inner">
-        <div class="arf-code-gutter" aria-hidden="true"><span class="arf-ln">${line.index + 1}</span>${rows.slice(1).map(() => '<span class="arf-cont">↳</span>').join('')}</div>
-        <div class="arf-code-rows">${renderedRows}</div>
+        <div class="arf-code-gutter" aria-hidden="true">${gutterItems.join('')}</div>
+        <div class="arf-code-rows">${renderedRows.join('')}</div>
       </div>
     </div>
   </div>`
