@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
- * Publish one plugin version as a release commit at the tip of a task branch.
+ * Publish one or more plugin versions as a single release commit at the tip of
+ * a task branch.
  *
  * The script is run from a clean task worktree during /ship or /ship-noclean.
  * It never changes the version in feature commits: it reads the version from
  * the current local `main`, appends a separate `[release]` commit above the
  * already-tested task branch tip, fast-forwards local `main` to that commit,
- * and pushes `main` from the main checkout.
+ * and pushes `main` from the main checkout. Multiple plugins share one commit,
+ * one fast-forward, and one push.
  *
  * A short-lived lock in the Git common directory serializes version selection
  * between scripts. Other Git operations remain optimistic: if `main` moved and
@@ -21,6 +23,7 @@ import {
   openSync,
   readFileSync,
   rmSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
@@ -28,24 +31,34 @@ import { hostname, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 
-const USAGE = `Usage: node scripts/release-plugin.mjs <plugin-directory> [options]
+const USAGE = `Usage: node scripts/release-plugin.mjs <plugin-directory> [<plugin-directory> ...] [options]
 
 Run from a clean task worktree during a ship delivery. The task branch must
 contain the current local main. Feature commits must not change the plugin's
-version; this script reads the version from main and adds the release commit.
+version; this script reads versions from main and adds one release commit for
+all listed plugins.
 
 Options:
-  --note <text>         Release note; repeat for multiple changelog bullets
-  --notes-file <file>   Raw Markdown section body for CHANGELOG.md
-  --message <text>      Commit body; defaults to the notes
-  --part <part>         patch (default), minor, or major; non-patch only when
-                        the user explicitly requested that version change
+  --note <text>         Single-plugin release note; repeat for multiple bullets
+  --notes-file <file>   Single-plugin raw Markdown section body for CHANGELOG.md
+  --notes-dir <dir>     Multi-plugin notes directory containing a non-empty
+                        <plugin-directory>.md file for every listed plugin
+  --message <text>      Commit body; defaults to the notes. With multiple
+                        plugins it is prepended above the version summary
+  --part <part>         patch (default), minor, or major applied to every
+                        listed plugin; non-patch only when explicitly requested
   --date <YYYY-MM-DD>   Date in the changelog heading (default: today)
   --lock-timeout-ms <n> How long to wait for another release script (default: 120000)
   --help                Show this help
 
-A plugin with CHANGELOG.md requires --note or --notes-file. At least one of
---note, --notes-file, or --message is required for the commit body.
+One plugin uses the subject [release] Bump <name> to <version>. Multiple plugins
+share [release] Bump <count> plugins, with every name, old/new version, and note
+in the body and each plugin's changelog updated separately.
+
+Single-plugin mode accepts --note, --notes-file, or --message as before. Any
+plugin with CHANGELOG.md requires release notes. Multi-plugin mode requires
+--notes-dir and rejects --note/--notes-file; every plugin's notes file is
+required even when it has no CHANGELOG.md.
 `
 
 function fail(message) {
@@ -81,6 +94,7 @@ function parseArgs(argv) {
     plugins: [],
     notes: [],
     notesFile: null,
+    notesDir: null,
     message: null,
     part: 'patch',
     date: localDate(),
@@ -94,8 +108,8 @@ function parseArgs(argv) {
       options.help = true
       continue
     }
-    if (arg === '--note' || arg === '--notes-file' || arg === '--message' || arg === '--part'
-      || arg === '--date' || arg === '--lock-timeout-ms') {
+    if (arg === '--note' || arg === '--notes-file' || arg === '--notes-dir' || arg === '--message'
+      || arg === '--part' || arg === '--date' || arg === '--lock-timeout-ms') {
       const value = argv[index + 1]
       if (value === undefined) fail(`${arg} requires a value`)
       index += 1
@@ -105,6 +119,9 @@ function parseArgs(argv) {
       } else if (arg === '--notes-file') {
         if (options.notesFile !== null) fail('--notes-file may only be passed once')
         options.notesFile = resolve(process.cwd(), value)
+      } else if (arg === '--notes-dir') {
+        if (options.notesDir !== null) fail('--notes-dir may only be passed once')
+        options.notesDir = resolve(process.cwd(), value)
       } else if (arg === '--message') {
         if (!value.trim()) fail('--message must not be empty')
         options.message = value.trim()
@@ -127,8 +144,8 @@ function parseArgs(argv) {
     options.plugins.push(arg)
   }
 
-  if (!options.help && options.plugins.length !== 1) {
-    fail('pass exactly one plugin directory name (for example, dsh-notify)')
+  if (!options.help && options.plugins.length === 0) {
+    fail('pass at least one plugin directory name (for example, dsh-notify)')
   }
   return options
 }
@@ -302,11 +319,31 @@ function main() {
   if (!taskBranch) fail('run this script from a checked-out task branch, not a detached HEAD')
   if (taskBranch === 'main') fail('run this script from the task worktree, not from the main checkout')
 
-  const pluginDir = options.plugins[0]
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pluginDir)) fail(`invalid plugin directory "${pluginDir}"`)
-  const pluginRelative = `plugins/${pluginDir}`
-  const taskManifestPath = join(taskPath, pluginRelative, 'package.json')
-  if (!existsSync(taskManifestPath)) fail(`${pluginRelative}/package.json does not exist in the task worktree`)
+  const seenPlugins = new Set()
+  for (const pluginDir of options.plugins) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(pluginDir)) fail(`invalid plugin directory "${pluginDir}"`)
+    if (seenPlugins.has(pluginDir)) fail(`plugin directory "${pluginDir}" was passed more than once`)
+    seenPlugins.add(pluginDir)
+    const taskManifestPath = join(taskPath, 'plugins', pluginDir, 'package.json')
+    if (!existsSync(taskManifestPath)) {
+      fail(`plugins/${pluginDir}/package.json does not exist in the task worktree`)
+    }
+  }
+
+  const multiple = options.plugins.length > 1
+  if (multiple) {
+    if (options.notes.length > 0 || options.notesFile !== null) {
+      fail('--note and --notes-file are only for a single plugin; use --notes-dir for multiple plugins')
+    }
+    if (options.notesDir === null) {
+      fail('multiple plugins require --notes-dir with one <plugin-directory>.md notes file per plugin')
+    }
+    if (!existsSync(options.notesDir) || !statSync(options.notesDir).isDirectory()) {
+      fail(`notes directory does not exist: ${options.notesDir}`)
+    }
+  } else if (options.notesDir !== null) {
+    fail('--notes-dir is only for releasing multiple plugins in one commit')
+  }
 
   const mainPath = findMainCheckout(taskPath)
   if (mainPath === taskPath) fail('the task worktree is the main checkout; use a task worktree')
@@ -329,60 +366,97 @@ function main() {
     }
     if (ancestor.status !== 0) throw new Error(`git merge-base --is-ancestor failed: ${ancestor.stderr.trim()}`)
 
-    const changedPaths = runGit(['diff', '--name-only', 'refs/heads/main', 'HEAD', '--', pluginRelative], {
-      cwd: taskPath,
-    }).stdout.split(/\r?\n/).filter(Boolean)
-    if (changedPaths.length === 0) fail(`${pluginRelative} has no changes since main; refusing to bump an unchanged plugin`)
-
-    const taskPackageText = runGit(['show', `HEAD:${pluginRelative}/package.json`], { cwd: taskPath }).stdout
-    const mainPackageText = runGit(['show', `refs/heads/main:${pluginRelative}/package.json`], { cwd: taskPath }).stdout
-    const taskPackage = JSON.parse(taskPackageText)
-    const mainPackage = JSON.parse(mainPackageText)
-    if (typeof taskPackage.name !== 'string' || !taskPackage.name) fail(`${pluginRelative}/package.json has no package name`)
-    if (taskPackage.version !== mainPackage.version) {
-      fail(`the task branch changes ${pluginRelative} version from ${mainPackage.version} to ${taskPackage.version}; feature commits must not change the version. Restore it from main and try again`)
-    }
-    const oldVersion = mainPackage.version
-    const current = parseVersion(oldVersion, pluginRelative)
-    const nextVersion = bumpVersion(current, options.part)
-
-    let notesBody = null
-    if (options.notesFile !== null) {
-      if (options.notes.length > 0) fail('use either --note or --notes-file, not both')
-      if (!existsSync(options.notesFile)) fail(`notes file does not exist: ${options.notesFile}`)
-      notesBody = normalizeNotes(readFileSync(options.notesFile, 'utf8'))
-      if (!notesBody) fail('the notes file is empty')
-    } else if (options.notes.length > 0) {
-      notesBody = options.notes.map(note => `- ${note.replace(/\r?\n/g, '\n    ')}`).join('\n')
-    }
-
-    const changelogPath = `${pluginRelative}/CHANGELOG.md`
-    const changelogText = readOptionalFile('HEAD', changelogPath, taskPath)
-    if (changelogText !== null && !notesBody) {
-      fail(`${changelogPath} exists; provide release notes with --note or --notes-file`)
-    }
-
-    const commitBody = options.message ?? notesBody
-    if (!commitBody) fail('provide release notes with --note or --notes-file, or a commit body with --message')
-
+    const releases = []
     const updatedFiles = new Map()
-
-    const newPackageText = `${JSON.stringify({ ...taskPackage, version: nextVersion }, null, 2)}\n`
-    updatedFiles.set(`${pluginRelative}/package.json`, newPackageText)
-
-    const lockPath = `${pluginRelative}/package-lock.json`
-    const lockText = readOptionalFile('HEAD', lockPath, taskPath)
-    if (lockText !== null) {
-      const lockData = JSON.parse(lockText)
-      if (lockData.version === oldVersion) lockData.version = nextVersion
-      if (lockData.packages && lockData.packages[''] && lockData.packages[''].version === oldVersion) {
-        lockData.packages[''].version = nextVersion
+    for (const pluginDir of options.plugins) {
+      const pluginRelative = `plugins/${pluginDir}`
+      const manifestRelative = `${pluginRelative}/package.json`
+      const taskPackageText = readOptionalFile('HEAD', manifestRelative, taskPath)
+      if (taskPackageText === null) fail(`${pluginRelative}/package.json does not exist in the task worktree`)
+      const mainPackageText = readOptionalFile('refs/heads/main', manifestRelative, taskPath)
+      if (mainPackageText === null) fail(`${pluginRelative}/package.json does not exist at local main`)
+      const taskPackage = JSON.parse(taskPackageText)
+      const mainPackage = JSON.parse(mainPackageText)
+      if (typeof taskPackage.name !== 'string' || !taskPackage.name) fail(`${pluginRelative}/package.json has no package name`)
+      if (taskPackage.version !== mainPackage.version) {
+        fail(`the task branch changes ${pluginRelative} version from ${mainPackage.version} to ${taskPackage.version}; feature commits must not change the version. Restore it from main and try again`)
       }
-      updatedFiles.set(lockPath, `${JSON.stringify(lockData, null, 2)}\n`)
+      const oldVersion = mainPackage.version
+
+      const changedPaths = runGit(['diff', '--name-only', 'refs/heads/main', 'HEAD', '--', pluginRelative], {
+        cwd: taskPath,
+      }).stdout.split(/\r?\n/).filter(Boolean)
+      if (changedPaths.length === 0) fail(`${pluginRelative} has no changes since main; refusing to bump an unchanged plugin`)
+
+      let notesBody = null
+      if (multiple) {
+        const notesPath = join(options.notesDir, `${pluginDir}.md`)
+        if (!existsSync(notesPath) || !statSync(notesPath).isFile()) {
+          fail(`notes file does not exist for multiple-plugin release: ${notesPath}`)
+        }
+        notesBody = normalizeNotes(readFileSync(notesPath, 'utf8'))
+        if (!notesBody) fail(`the notes file is empty: ${notesPath}`)
+      } else if (options.notesFile !== null) {
+        if (options.notes.length > 0) fail('use either --note or --notes-file, not both')
+        if (!existsSync(options.notesFile)) fail(`notes file does not exist: ${options.notesFile}`)
+        notesBody = normalizeNotes(readFileSync(options.notesFile, 'utf8'))
+        if (!notesBody) fail('the notes file is empty')
+      } else if (options.notes.length > 0) {
+        notesBody = options.notes.map(note => `- ${note.replace(/\r?\n/g, '\n    ')}`).join('\n')
+      }
+
+      const changelogPath = `${pluginRelative}/CHANGELOG.md`
+      const changelogText = readOptionalFile('HEAD', changelogPath, taskPath)
+      if (changelogText !== null && !notesBody) {
+        fail(`${changelogPath} exists; provide release notes with --note or --notes-file`)
+      }
+
+      const current = parseVersion(oldVersion, pluginRelative)
+      const nextVersion = bumpVersion(current, options.part)
+      releases.push({
+        taskPackage,
+        oldVersion,
+        nextVersion,
+        notesBody,
+      })
+
+      const newPackageText = `${JSON.stringify({ ...taskPackage, version: nextVersion }, null, 2)}\n`
+      updatedFiles.set(manifestRelative, newPackageText)
+
+      const lockPath = `${pluginRelative}/package-lock.json`
+      const lockText = readOptionalFile('HEAD', lockPath, taskPath)
+      if (lockText !== null) {
+        const lockData = JSON.parse(lockText)
+        if (lockData.version === oldVersion) lockData.version = nextVersion
+        if (lockData.packages && lockData.packages[''] && lockData.packages[''].version === oldVersion) {
+          lockData.packages[''].version = nextVersion
+        }
+        updatedFiles.set(lockPath, `${JSON.stringify(lockData, null, 2)}\n`)
+      }
+
+      if (changelogText !== null) {
+        updatedFiles.set(changelogPath, insertChangelogSection(changelogText, nextVersion, options.date, notesBody))
+      }
     }
 
-    if (changelogText !== null) {
-      updatedFiles.set(changelogPath, insertChangelogSection(changelogText, nextVersion, options.date, notesBody))
+    let subject
+    let commitBody
+    if (!multiple) {
+      const [release] = releases
+      subject = `[release] Bump ${release.taskPackage.name} to ${release.nextVersion}`
+      commitBody = options.message ?? release.notesBody
+      if (!commitBody) fail('provide release notes with --note or --notes-file, or a commit body with --message')
+    } else {
+      subject = `[release] Bump ${releases.length} plugins`
+      const versionLines = releases.map(release =>
+        `- ${release.taskPackage.name} ${release.oldVersion} -> ${release.nextVersion}`).join('\n')
+      const noteSections = releases.map(release =>
+        `### ${release.taskPackage.name}\n\n${release.notesBody}`)
+      commitBody = [
+        ...(options.message === null ? [] : [options.message]),
+        versionLines,
+        ...noteSections,
+      ].join('\n\n')
     }
 
     tempDirectory = mkdtempSync(join(tmpdir(), 'dsh-release-plugin-'))
@@ -396,7 +470,6 @@ function main() {
       })
     }
     const tree = gitText(['write-tree'], { cwd: taskPath, env: gitIndexEnv })
-    const subject = `[release] Bump ${taskPackage.name} to ${nextVersion}`
     const message = `${subject}\n\n${commitBody}\n`
     const parent = gitText(['rev-parse', 'HEAD'], { cwd: taskPath })
     const releaseCommit = gitText(['commit-tree', tree, '-p', parent, '-F', '-'], {
@@ -421,7 +494,8 @@ function main() {
     }
 
     process.stdout.write([
-      `release-plugin: bumped ${taskPackage.name} ${oldVersion} -> ${nextVersion}`,
+      ...releases.map(release =>
+        `release-plugin: bumped ${release.taskPackage.name} ${release.oldVersion} -> ${release.nextVersion}`),
       `release-plugin: release commit ${releaseCommit}`,
       `release-plugin: pushed origin/main from ${mainPath}`,
       'release-plugin: next: in the task worktree run `git merge --ff-only main` to pick up the release commit',

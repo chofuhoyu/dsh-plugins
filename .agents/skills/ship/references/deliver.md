@@ -36,20 +36,26 @@
 
 ## 4. 由脚本生成插件版本
 
-仅对本任务改动、且需要发布的 `dsh-plugins` 插件执行。插件版本号**不在功能分支里手工修改**：版本号、版本文件和 `[release]` 提交由 `scripts/release-plugin.mjs` 在交付时生成。脚本通过公共 Git 目录里的短锁串行取号，不需要 ship 级互斥锁。
+仅对本任务改动、且需要发布的 `dsh-plugins` 插件执行。插件版本号**不在功能分支里手工修改**：版本号、版本文件和 `[release]` 提交由 `scripts/release-plugin.mjs` 在交付时生成。脚本可一次接收一个或多个插件，并在同一个 release commit 中发布它们；它通过公共 Git 目录里的短锁串行取号，不需要 ship 级互斥锁。
 
 1. 确认任务分支干净，已经包含当前本地 `main`，相关检查已经在任务 worktree 通过。任务分支如果已经手改了某个插件的版本，先把它恢复成 `main` 里的版本并在任务分支提交修正；否则脚本会拒绝发布。
-2. 在任务 worktree 调用脚本：
+2. 在任务 worktree 调用脚本。单插件发布：
 
    ```sh
    node scripts/release-plugin.mjs <插件目录名> --note "<一条变更说明>" [--note "..."]
    ```
 
-   存在 `plugins/<name>/CHANGELOG.md` 时必须给出 `--note` 或 `--notes-file`；没有 CHANGELOG 的插件也要用 `--note`、`--notes-file` 或 `--message` 写清本次发布内容。默认只把版本号最后一段 `z` 加一；只有用户明确要求时才用 `--part minor` 升 `y`（并把 `z` 归零），`--part major` 同理。
-3. 脚本在一个很短的跨 worktree 锁内完成：确认任务工作树干净、主检出在 `main`、主检出干净且没有未完成的 Git 操作、当前本地 `main` 是任务分支的祖先；从当前本地 `main` 读取该插件版本；在已测任务提交之上生成一个独立的 release commit（只改该插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md`，主题固定为 `[release] Bump <name> to <version>`，正文说明版本变化）；把本地 `main` 快进到这个 release commit，再从主检出 `git push origin main`。它不改写功能提交，也不 rebase。
+   多插件一次发布：
+
+   ```sh
+   node scripts/release-plugin.mjs dsh-a dsh-b --part minor --notes-dir <说明目录>
+   ```
+
+   存在 `plugins/<name>/CHANGELOG.md` 时必须给出该插件的发布说明；单插件模式用 `--note` 或 `--notes-file`，没有 CHANGELOG 的插件可用 `--message` 写清本次发布内容。多插件模式必须用 `--notes-dir <dir>`，且 `<dir>/<插件目录名>.md` 对每个所列插件都存在且非空；多插件模式不接受 `--note`/`--notes-file`，`--message` 只作为可选正文开头。`--part` 应用于本次全部插件。默认只把版本号最后一段 `z` 加一；只有用户明确要求时才用 `--part minor` 升 `y`（并把 `z` 归零），`--part major` 同理。
+3. 脚本在一个很短的跨 worktree 锁内完成：确认任务工作树干净、主检出在 `main`、主检出干净且没有未完成的 Git 操作、当前本地 `main` 是任务分支的祖先；从当前本地 `main` 读取每个插件版本；在已测任务提交之上生成一个独立的 release commit（只改本次所列插件的 `package.json`、存在时的 `package-lock.json` 和 `CHANGELOG.md`）。单插件主题固定为 `[release] Bump <name> to <version>`，多插件主题固定为 `[release] Bump <count> plugins`，多插件正文列出每个插件的旧/新版本和说明。随后把本地 `main` 快进到这个 release commit，再从主检出 `git push origin main`。它不改写功能提交，也不 rebase。
 4. 如果脚本报告本地 `main` 不是任务分支祖先或快进失败：说明 `main` 又前进了。回到第 3 节，在任务 worktree 把最新 `main` 合并进任务分支、重跑检查，再调用脚本；脚本没有把失败的 release commit 挂到 `main`。如果脚本报告 release commit 已经在本地 `main`、但 push 失败：**不要再次取号或重复 bump**，先按脚本的提示处理远端分叉并推送这个已有的 release commit。
 5. 成功后，在任务 worktree 执行 `git merge --ff-only main` 取回 release commit，使任务分支包含它；然后再继续索引刷新或后续交付步骤。不要用这一步制造新的 merge 提交。
-6. 一次任务涉及多个插件时，每个插件分别调用脚本；每次成功后先把任务分支快进到 `main`，再发布下一个插件，最后统一刷新一次索引。不要给未改动的插件发版；只改根仓库文档、脚本或 skill 的任务不需要调用脚本，也不需要升插件版本。
+6. 一次任务涉及多个插件时，把所有要发布的插件放在同一次脚本调用中，生成一个共同的 release commit；成功后把任务分支快进到 `main`，最后统一刷新一次索引。不要对已随先前 release commit 进入 `main` 但尚未取号的插件再次逐个调用脚本。不要给未改动的插件发版；只改根仓库文档、脚本或 skill 的任务不需要调用脚本，也不需要升插件版本。
 7. 中继服务不适用上述插件取号规则；服务版本在服务自己的发布提交中维护，生产镜像仍以提交号标识。
 
 ## 5. 在本地 main 快进任务分支，再推送 main
