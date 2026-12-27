@@ -190,6 +190,8 @@ test('the client registers the switches and one root-owned live region', async (
   assert.doesNotMatch(clientSource, /document\.(body|head|querySelector)/)
   assert.doesNotMatch(clientSource, /conversation\.session\.panel\.section/)
   assert.match(clientSource, /\.kaw-control:hover \.kaw-tooltip/)
+  assert.match(clientSource, /\.kaw-chip:focus-visible \+ \.kaw-tooltip/)
+  assert.doesNotMatch(clientSource, /:focus-within/)
   client.cleanup()
 })
 
