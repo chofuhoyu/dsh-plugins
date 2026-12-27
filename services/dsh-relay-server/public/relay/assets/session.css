@@ -2969,6 +2969,7 @@ html.keyboard-open .queue-text { -webkit-line-clamp: 1; }
   background: var(--paper-soft);
 }
 .blocker-dialog.is-review-fullscreen .blocker-close { display: none; }
+.blocker-dialog.is-review-fullscreen .blocker-topbar-inner { max-width: none; }
 .blocker-dialog.is-review-fullscreen .blocker-dialog-body {
   padding: 0;
   overflow: hidden;
