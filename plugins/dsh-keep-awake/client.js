@@ -19,11 +19,12 @@ window.__ModuleLoader__.load({
     const IDLE_POLL_MS = 10_000
     const ACTIVE_POLL_MS = 1_000
     const NETWORK_RETRY_MS = 4_000
+    const NOTICE_MS = 4_000
 
     const zh = {
       'label': '防休眠',
-      'hint': '需要管理员权限 · 系统级设置 · Mac 将保持唤醒',
       'on': '已开启',
+      'off': '已关闭',
       'pendingEnabling': '授权中…',
       'pendingDisabling': '恢复中…',
       'announceOn': '防休眠已开启。合盖后系统保持唤醒，DSH 可以继续运行。',
@@ -55,8 +56,8 @@ window.__ModuleLoader__.load({
 
     const en = {
       'label': 'Keep awake',
-      'hint': 'Admin approval required · System-wide setting · Keeps this Mac awake',
       'on': 'On',
+      'off': 'Off',
       'pendingEnabling': 'Waiting for admin…',
       'pendingDisabling': 'Restoring…',
       'announceOn': 'Keep awake is on. The Mac stays awake with the lid closed so DSH can keep running.',
@@ -88,7 +89,7 @@ window.__ModuleLoader__.load({
 
     const CSS = `
 .kaw-control { position:relative; display:inline-flex; align-items:center; min-width:0; max-width:220px; }
-.kaw-chip { appearance:none; display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; height:28px; min-width:0; max-width:100%; padding:0 8px 0 9px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-secondary); font-family:inherit; font-size:13px; font-weight:500; line-height:20px; white-space:nowrap; cursor:pointer; }
+.kaw-chip { appearance:none; display:inline-flex; align-items:center; gap:0; box-sizing:border-box; height:28px; min-width:0; max-width:100%; padding:0 8px 0 9px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-secondary); font-family:inherit; font-size:13px; font-weight:500; line-height:20px; white-space:nowrap; cursor:pointer; transition:background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
 .kaw-chip[data-on='true'] { color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 15%, transparent); }
 .kaw-chip[data-tone='error'] { color:var(--dsw-alias-state-error-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); }
 .kaw-chip[aria-disabled='true'] { cursor:default; opacity:.72; }
@@ -99,17 +100,16 @@ window.__ModuleLoader__.load({
   .kaw-chip[data-tone='error']:hover:not([aria-disabled='true']) { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent); }
   .kaw-chip:not([data-on='true']):not([data-tone='error']):hover:not([aria-disabled='true']) { background:var(--dsw-alias-interactive-bg-hover); }
 }
-.kaw-glyph { display:inline-flex; flex:none; align-items:center; justify-content:center; width:16px; height:16px; }
+.kaw-glyph { display:inline-flex; flex:none; align-items:center; justify-content:center; width:16px; height:16px; margin-right:6px; }
 .kaw-chip[data-on='true'] .kaw-glyph { color:var(--dsw-alias-state-warn-primary); }
-.kaw-label { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.kaw-label { display:inline-block; flex:none; min-width:0; max-width:0; margin-right:0; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:max-width 220ms ease, margin-right 220ms ease, opacity 140ms ease; }
+.kaw-chip[data-expanded='true'] .kaw-label { max-width:140px; margin-right:6px; opacity:1; }
 .kaw-track { position:relative; flex:none; box-sizing:border-box; width:24px; height:14px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); transition:background-color 140ms ease; }
 .kaw-track[data-on='true'] { background:var(--dsw-alias-state-warn-primary); }
 .kaw-thumb { position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-primary); transition:transform 140ms ease; }
 .kaw-track[data-on='true'] .kaw-thumb { transform:translateX(10px); }
-.kaw-tooltip { position:absolute; z-index:1100; top:calc(100% + 8px); right:0; display:inline-flex; box-sizing:border-box; width:max-content; max-width:min(50vw, calc(100vw - 24px)); padding:3px 7px; border-radius:var(--dsw-radius-sm); background:var(--dsw-alias-tooltip-bg); color:var(--dsw-alias-tooltip-label); font-size:13px; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none; visibility:hidden; opacity:0; transform:translateY(-2px); transition:opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms; }
-.kaw-control:hover .kaw-tooltip, .kaw-control:focus-within .kaw-tooltip { visibility:visible; opacity:1; transform:none; transition-delay:0s; }
 @media (prefers-reduced-motion: reduce) {
-  .kaw-track, .kaw-thumb, .kaw-tooltip { transition:none; }
+  .kaw-chip, .kaw-track, .kaw-thumb, .kaw-label { transition:none; }
 }
 `
 
@@ -123,11 +123,13 @@ window.__ModuleLoader__.load({
       errorCode: null,
       requesting: false,
       requestDirection: null,
+      notice: null,
     })
 
     let snapshot = INITIAL
     const listeners = new Set()
     let timer = null
+    let noticeTimer = null
     let pollGeneration = 0
     let liveCode = null
     const liveListeners = new Set()
@@ -135,19 +137,57 @@ window.__ModuleLoader__.load({
     let lastPhase = 'loading'
     let visibilityWatched = false
 
+    function clearNoticeTimer() {
+      if (noticeTimer !== null) clearTimeout(noticeTimer)
+      noticeTimer = null
+    }
+
+    function armNoticeTimer() {
+      clearNoticeTimer()
+      noticeTimer = setTimeout(() => {
+        noticeTimer = null
+        if (snapshot.notice === null) return
+        publish({ notice: null })
+      }, NOTICE_MS)
+    }
+
+    function noticeForPhase(phase) {
+      if (typeof phase === 'string' && phase.startsWith('error:')) return phase
+      if (phase === 'unknown') return 'unknown'
+      return null
+    }
+
+    function noticeForTransition(previous, previousPhase, phase) {
+      const enabling = previousPhase === 'enabling' || (previous.requesting && previous.requestDirection === 'enabling')
+      const disabling = previousPhase === 'disabling' || (previous.requesting && previous.requestDirection === 'disabling')
+      if (phase === 'on' && enabling) return 'on'
+      if (phase === 'off' && disabling) return 'off'
+      return noticeForPhase(phase)
+    }
+
     function publish(patch) {
+      const previous = snapshot
       const next = { ...snapshot, ...patch }
       const phase = phaseOf(next)
-      snapshot = next
+      let live = null
       if (!livePrimed) {
         if (!next.loading) {
           livePrimed = true
           lastPhase = phase
+          const initial = noticeForPhase(phase)
+          next.notice = initial
+          if (initial !== null) armNoticeTimer()
         }
       } else if (phase !== lastPhase) {
         lastPhase = phase
-        if (phase !== 'loading' && phase !== 'unsupported') setLiveCode(phase)
+        if (phase !== 'loading' && phase !== 'unsupported') live = phase
+        const notice = noticeForTransition(previous, phaseOf(previous), phase)
+        next.notice = notice
+        if (notice !== null) armNoticeTimer()
+        else clearNoticeTimer()
       }
+      snapshot = next
+      if (live !== null) setLiveCode(live)
       for (const listener of [...listeners]) listener()
     }
 
@@ -377,28 +417,32 @@ window.__ModuleLoader__.load({
       h('path', { d: 'M12 2.7v2.2M12 19.1v2.2M2.7 12h2.2M19.1 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4 17 7M7 17l-1.6 1.6' }))
     }
 
-    function chipLabel(status, t) {
-      const pending = pendingOf(status)
-      if (pending === 'enabling') return `${t('label')} · ${t('pendingEnabling')}`
-      if (pending === 'disabling') return `${t('label')} · ${t('pendingDisabling')}`
-      const code = visibleError(status)
-      if (code !== null) return `${t('label')} · ${t(`short.${errorKind(code)}`)}`
-      if (status.enabled === null) return `${t('label')} · ${t('short.read')}`
-      if (status.enabled) return `${t('label')} · ${t('on')}`
-      return t('label')
+    function noticeText(code, t) {
+      if (code === null) return ''
+      if (code === 'on') return t('on')
+      if (code === 'off') return t('off')
+      if (code === 'unknown') return t('short.read')
+      if (code.startsWith('error:')) return t(`short.${errorKind(code.slice(6))}`)
+      return ''
     }
 
     function ToggleChip({ t, variant }) {
       const status = useKeepAwake()
-      const tooltipId = React.useId()
       if (status.loading) return null
       if (!status.supported && visibleError(status) === null) return null
       const pending = pendingOf(status)
-      const errorCode = visibleError(status)
+      const notice = status.notice
       const on = status.enabled === true
       const busy = pending !== null || status.requesting
       const unknown = status.enabled === null
       const blocked = busy || unknown
+      const expanded = pending !== null || notice !== null
+      const label = pending === 'enabling'
+        ? t('pendingEnabling')
+        : pending === 'disabling'
+          ? t('pendingDisabling')
+          : noticeText(notice, t)
+      const errorNotice = notice !== null && (notice === 'unknown' || notice.startsWith('error:'))
       return h(React.Fragment, null,
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
         h('span', { className: 'kaw-control' },
@@ -409,22 +453,22 @@ window.__ModuleLoader__.load({
             'data-keep-awake': variant,
             'data-on': on ? 'true' : 'false',
             'data-pending': busy ? 'true' : undefined,
-            'data-tone': errorCode !== null ? 'error' : undefined,
+            'data-expanded': expanded ? 'true' : undefined,
+            'data-tone': errorNotice ? 'error' : undefined,
             'data-unknown': unknown ? 'true' : undefined,
+            'aria-label': t('label'),
             'aria-checked': on,
             'aria-busy': busy ? 'true' : undefined,
             'aria-disabled': blocked ? 'true' : undefined,
-            'aria-describedby': tooltipId,
             onClick: () => {
               if (blocked) return
               void toggle()
             },
           },
           h('span', { className: 'kaw-glyph', 'data-icon': on ? 'sun' : 'moon' }, on ? h(SunIcon) : h(MoonIcon)),
-          h('span', { className: 'kaw-label' }, chipLabel(status, t)),
+          h('span', { className: 'kaw-label', 'aria-hidden': expanded ? undefined : 'true' }, expanded ? label : ''),
           h('span', { className: 'kaw-track', 'data-on': on ? 'true' : 'false', 'aria-hidden': true },
-            h('span', { className: 'kaw-thumb' }))),
-          h('span', { id: tooltipId, role: 'tooltip', className: 'kaw-tooltip' }, t('hint'))))
+            h('span', { className: 'kaw-thumb' })))))
     }
 
     const HIDDEN_STYLE = Object.freeze({

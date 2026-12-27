@@ -155,6 +155,10 @@ function findTooltip(tree) {
   return flatten(tree).find(node => node.props?.role === 'tooltip')
 }
 
+function findLabel(tree) {
+  return flatten(tree).find(node => node.props?.className === 'kaw-label')
+}
+
 function registrationFor(client, slot) {
   return client.registrations.find(entry => entry.options.name === slot)
 }
@@ -189,7 +193,8 @@ test('the client registers the switches and one root-owned live region', async (
   assert.doesNotMatch(clientSource, /@deepseek-ai\/dsh-client-ui-primitives/)
   assert.doesNotMatch(clientSource, /document\.(body|head|querySelector)/)
   assert.doesNotMatch(clientSource, /conversation\.session\.panel\.section/)
-  assert.match(clientSource, /\.kaw-control:hover \.kaw-tooltip/)
+  assert.doesNotMatch(clientSource, /kaw-tooltip/)
+  assert.match(clientSource, /\.kaw-chip\[data-expanded='true'\] \.kaw-label/)
   client.cleanup()
 })
 
@@ -233,14 +238,13 @@ test('a compact switch loads the off state, renders in both compact slots, and t
   assert.equal(findSwitch(loadedHero).props['data-keep-awake'], 'hero')
   assert.equal(switchNode.props['aria-checked'], false)
   assert.equal(switchNode.props['data-keep-awake'], 'header')
-  assert.equal(switchNode.props['aria-label'], undefined)
+  assert.equal(switchNode.props['aria-label'], 'keep-awake.label')
+  assert.equal(switchNode.props['aria-describedby'], undefined)
   assert.equal(switchNode.props.title, undefined)
   assert.equal(findIcon(loaded).props['data-icon'], 'moon')
-  assert.match(textOf(loaded), /keep-awake\.label/)
-  const tooltip = findTooltip(loaded)
-  assert.ok(tooltip, 'the compact switch ships a hover tooltip')
-  assert.equal(tooltip.props.id, switchNode.props['aria-describedby'])
-  assert.match(textOf(tooltip), /keep-awake\.hint/)
+  assert.equal(switchNode.props['data-expanded'], undefined)
+  assert.equal(textOf(findLabel(loaded)), '', 'the idle switch shows no status text')
+  assert.equal(findTooltip(loaded), undefined)
   const announcer = renderNode(announcerSlot.component({ t: client.t }))
   assert.equal(textOf(findStatus(announcer)), '', 'the live region starts empty')
   await switchNode.props.onClick()
@@ -249,11 +253,13 @@ test('a compact switch loads the off state, renders in both compact slots, and t
   const pending = findSwitch(renderNode(headerSlot.component({ t: client.t })))
   assert.equal(pending.props['aria-busy'], 'true')
   assert.equal(pending.props['aria-checked'], false)
+  assert.equal(pending.props['data-expanded'], 'true')
+  assert.match(textOf(findLabel(renderNode(headerSlot.component({ t: client.t })))), /keep-awake\.pendingEnabling/)
   assert.match(textOf(renderNode(announcerSlot.component({ t: client.t }))), /keep-awake\.announceEnabling/)
   client.cleanup()
 })
 
-test('the active switch renders the sun and an explicit on label', async () => {
+test('the active switch renders the sun without a persistent on label', async () => {
   const client = await loadClient({
     initialStatus: {
       supported: true,
@@ -275,10 +281,62 @@ test('the active switch renders the sun and an explicit on label', async () => {
     const switchNode = findSwitch(tree)
     assert.equal(switchNode.props['aria-checked'], true)
     assert.equal(switchNode.props['data-on'], 'true')
-    assert.match(textOf(tree), /keep-awake\.on/)
+    assert.equal(switchNode.props['data-expanded'], undefined)
+    assert.equal(switchNode.props['data-tone'], undefined)
+    assert.doesNotMatch(textOf(tree), /keep-awake\.on/)
+    assert.equal(textOf(findLabel(tree)), '')
     assert.equal(findIcon(tree).props['data-icon'], 'sun')
-    assert.match(textOf(findTooltip(tree)), /keep-awake\.hint/)
   }
+  client.cleanup()
+})
+
+test('a completed enable expands the button with a notice, then collapses it', async () => {
+  let status = {
+    supported: true,
+    enabled: false,
+    managed: false,
+    pending: null,
+    simulated: false,
+    errorCode: null,
+  }
+  const client = await loadClient({
+    initialStatus: status,
+    fetchImpl: async (url) => {
+      if (url.endsWith('/enable')) {
+        status = { ...status, pending: 'enabling' }
+        return response({ ok: true, status })
+      }
+      if (url.endsWith('/status')) {
+        if (status.pending === 'enabling') {
+          status = { ...status, pending: null, enabled: true, managed: true }
+        }
+        return response({ ok: true, status })
+      }
+      throw new Error(`unexpected request: ${url}`)
+    },
+  })
+  const headerSlot = registrationFor(client, 'conversation.session.header.utilities')
+  renderNode(headerSlot.component({ t: client.t }))
+  client.runTimer()
+  await client.flush()
+  const loaded = renderNode(headerSlot.component({ t: client.t }))
+  assert.equal(textOf(findLabel(loaded)), '')
+  await findSwitch(loaded).props.onClick()
+  await client.flush()
+  client.runTimer()
+  await client.flush()
+  const completed = renderNode(headerSlot.component({ t: client.t }))
+  const completedSwitch = findSwitch(completed)
+  assert.equal(completedSwitch.props['data-on'], 'true')
+  assert.equal(completedSwitch.props['data-expanded'], 'true')
+  assert.match(textOf(findLabel(completed)), /keep-awake\.on/)
+  assert.equal(findIcon(completed).props['data-icon'], 'sun')
+  client.runTimer()
+  await client.flush()
+  const collapsed = renderNode(headerSlot.component({ t: client.t }))
+  assert.equal(findSwitch(collapsed).props['data-expanded'], undefined)
+  assert.equal(textOf(findLabel(collapsed)), '')
+  assert.equal(findSwitch(collapsed).props['data-on'], 'true')
   client.cleanup()
 })
 
@@ -320,9 +378,10 @@ test('a network failure during an operation clears pending and leaves the switch
   await client.flush()
   const failed = renderNode(headerSlot.component({ t: client.t }))
   const failedSwitch = findSwitch(failed)
-  assert.match(textOf(failed), /keep-awake\.short\.network/)
+  assert.match(textOf(findLabel(failed)), /keep-awake\.short\.network/)
   assert.equal(failedSwitch.props['aria-busy'], undefined)
   assert.equal(failedSwitch.props['aria-disabled'], undefined)
+  assert.equal(failedSwitch.props['data-expanded'], 'true')
   assert.match(textOf(renderNode(announcerSlot.component({ t: client.t }))), /keep-awake\.error\.network/)
   const postsBefore = client.calls.filter(call => call.method === 'POST').length
   await failedSwitch.props.onClick()
@@ -352,13 +411,20 @@ test('an unknown sleep state is disabled instead of being treated as off', async
   assert.equal(switchNode.props['aria-checked'], false)
   assert.equal(switchNode.props['aria-disabled'], 'true')
   assert.equal(switchNode.props['data-unknown'], 'true')
+  assert.match(textOf(findLabel(tree)), /keep-awake\.short\.read/)
   await switchNode.props.onClick()
   await client.flush()
   assert.equal(client.calls.filter(call => call.method === 'POST').length, 0)
+  client.runTimer()
+  await client.flush()
+  const faded = renderNode(headerSlot.component({ t: client.t }))
+  assert.equal(findSwitch(faded).props['data-expanded'], undefined)
+  assert.equal(findSwitch(faded).props['data-tone'], undefined)
+  assert.equal(findSwitch(faded).props['data-unknown'], 'true')
   client.cleanup()
 })
 
-test('a visible authorization failure reaches the compact switch', async () => {
+test('an authorization failure shows briefly, then disappears and leaves the switch retryable', async () => {
   const client = await loadClient({
     initialStatus: {
       supported: true,
@@ -374,8 +440,18 @@ test('a visible authorization failure reaches the compact switch', async () => {
   client.runTimer()
   await client.flush()
   const header = renderNode(headerSlot.component({ t: client.t }))
-  assert.match(textOf(header), /keep-awake\.short\.denied/)
-  assert.equal(findSwitch(header).props['data-tone'], 'error')
+  const switchNode = findSwitch(header)
+  assert.match(textOf(findLabel(header)), /keep-awake\.short\.denied/)
+  assert.equal(switchNode.props['data-tone'], 'error')
+  assert.equal(switchNode.props['data-expanded'], 'true')
+  client.runTimer()
+  await client.flush()
+  const faded = renderNode(headerSlot.component({ t: client.t }))
+  assert.equal(textOf(findLabel(faded)), '')
+  assert.equal(findSwitch(faded).props['data-tone'], undefined)
+  assert.equal(findSwitch(faded).props['data-expanded'], undefined)
+  assert.equal(findSwitch(faded).props['aria-disabled'], undefined)
+  assert.equal(client.calls.filter(call => call.method === 'POST').length, 0)
   client.cleanup()
 })
 
