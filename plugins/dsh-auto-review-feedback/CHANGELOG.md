@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 — 2026-12-28
+
+- Wrapped quoted command strings passed to wrappers such as ssh, sh -c, eval, container exec, and find -exec in nesting-aware shell formatting.
+- Framed those strings in light-blue dashed boxes with gutter-aligned spacing, a clickable Code blocks explanation rail, and a default-on toggle before separator explanations.
+
 ## 0.7.0 — 2026-12-27
 
 - Migrated to DSH `0.4.0-rc.1`: DSH packages, `@deepseek-ai/cordis` 4.3.0, `@deepseek-ai/schemastery` 3.21.x, and React 19 runtime/types; raised `engines.dsh` and peer ranges to `^0.4.0-rc.1`.
