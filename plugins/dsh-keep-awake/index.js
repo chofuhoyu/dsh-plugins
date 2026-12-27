@@ -1,8 +1,8 @@
 /**
  * DSH Keep Awake: prevent macOS system sleep, including clamshell sleep, while
  * the switch is on. The macOS-only Host half owns the privileged helper; the
- * Client half exposes the same switch in the session header, the new-session
- * row, and the session panel.
+ * Client half exposes the same switch in the session header and the
+ * new-session row.
  */
 
 import { createKeepAwakeRoutes } from './host/http.js'

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Keep awake",
-    "description": "Keep this Mac awake with the lid closed so DSH can keep running. The switch appears in the session header, the new-session row, and the session panel. Enabling asks for administrator approval and restores sleep when DSH exits. Do not put the Mac in a bag while it is on."
+    "description": "Keep this Mac awake with the lid closed so DSH can keep running. The switch appears in the session header and the new-session row. Enabling asks for administrator approval and restores sleep when DSH exits. Do not put the Mac in a bag while it is on."
   }
 }
