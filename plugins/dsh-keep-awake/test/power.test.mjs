@@ -12,6 +12,7 @@ import {
   buildLaunchScript,
   buildSudoCommand,
   biometricsUsable,
+  helperProcessRunning,
   pamUsesTouchId,
   parseSleepDisabled,
 } from '../host/power.js'
@@ -23,6 +24,13 @@ async function waitFor(check, message, timeoutMs = 5_000) {
     await new Promise(resolve => setTimeout(resolve, 25))
   }
   throw new Error(message)
+}
+
+function hasStopMarker(runRoot) {
+  for (const entry of readdirSync(runRoot, { withFileTypes: true })) {
+    if (entry.isDirectory() && existsSync(join(runRoot, entry.name, 'stop'))) return true
+  }
+  return false
 }
 
 async function fakePmset(directory) {
@@ -183,6 +191,7 @@ test('preview mode toggles a simulated state without touching macOS', async () =
   const controller = new KeepAwakeController({
     platform: 'win32',
     preview: true,
+    env: {},
     previewDelayMs: 5,
     previewRestoreDelayMs: 5,
   })
@@ -199,7 +208,29 @@ test('preview mode toggles a simulated state without touching macOS', async () =
   await controller.disable()
   status = await controller.status()
   assert.equal(status.enabled, false)
-  controller.dispose()
+  await controller.dispose()
+})
+
+test('preview leftover starts unmanaged and can be reset', async () => {
+  const controller = new KeepAwakeController({
+    platform: 'win32',
+    env: { DSH_PREVIEW_SCENARIO_ID: 'keep-awake-leftover' },
+    previewDelayMs: 5,
+    previewRestoreDelayMs: 5,
+  })
+  let status = await controller.status()
+  assert.equal(status.simulated, true)
+  assert.equal(status.enabled, true)
+  assert.equal(status.managed, false)
+  await controller.disable()
+  status = await controller.status()
+  assert.equal(status.enabled, false)
+  assert.equal(status.managed, false)
+  await controller.enable()
+  status = await controller.status()
+  assert.equal(status.enabled, true)
+  assert.equal(status.managed, true)
+  await controller.dispose()
 })
 
 test('non-macOS platforms are reported without starting a helper', async () => {
@@ -209,7 +240,7 @@ test('non-macOS platforms are reported without starting a helper', async () => {
   await controller.enable()
   assert.equal((await controller.status()).errorCode, 'unsupported')
   await controller.disable()
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('a canceled administrator prompt leaves the switch off and reports it', async (t) => {
@@ -234,7 +265,7 @@ test('a canceled administrator prompt leaves the switch off and reports it', asy
   assert.equal(status.enabled, false)
   assert.equal(status.managed, false)
   assert.equal(status.pending, null)
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('a managed helper disables sleep and restores it on disable', async (t) => {
@@ -248,6 +279,7 @@ test('a managed helper disables sleep and restores it on disable', async (t) => 
     runRoot,
     readSleepDisabled: async () => sleepDisabled,
     runPrivileged: async () => { sleepDisabled = true },
+    helperAlive: async () => true,
     enableTimeoutMs: 500,
     disableTimeoutMs: 500,
   })
@@ -274,7 +306,7 @@ test('a managed helper disables sleep and restores it on disable', async (t) => 
   status = await controller.status()
   assert.equal(status.enabled, false)
   assert.equal(status.managed, false)
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('turning off an externally enabled setting requests a direct restore', async (t) => {
@@ -300,7 +332,7 @@ test('turning off an externally enabled setting requests a direct restore', asyn
   await controller.disable()
   assert.match(scripts[0], /pmset' -a disablesleep 0/)
   assert.equal((await controller.status()).enabled, false)
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('Touch ID authorization is used when sudo supports it', async (t) => {
@@ -314,6 +346,7 @@ test('Touch ID authorization is used when sudo supports it', async (t) => {
     env: {},
     runRoot,
     readSleepDisabled: async () => sleepDisabled,
+    helperAlive: async () => true,
     canUseTouchId: async () => true,
     runWithTouchId: async () => {
       calls.push('touch-id')
@@ -324,13 +357,14 @@ test('Touch ID authorization is used when sudo supports it', async (t) => {
       sleepDisabled = true
     },
     enableTimeoutMs: 500,
+    disposeTimeoutMs: 50,
   })
   await controller.enable()
   const status = await controller.status()
   assert.deepEqual(calls, ['touch-id'])
   assert.equal(status.enabled, true)
   assert.equal(status.managed, true)
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('a failed Touch ID authorization falls back to the administrator prompt', async (t) => {
@@ -358,7 +392,7 @@ test('a failed Touch ID authorization falls back to the administrator prompt', a
   await controller.enable()
   assert.deepEqual(calls, ['touch-id', 'password'])
   assert.equal((await controller.status()).enabled, true)
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('a Touch ID timeout does not fall back to the password prompt', async (t) => {
@@ -387,7 +421,7 @@ test('a Touch ID timeout does not fall back to the password prompt', async (t) =
   assert.deepEqual(calls, [])
   assert.equal(status.enabled, false)
   assert.equal(status.errorCode, 'authorization-timeout')
-  controller.dispose()
+  await controller.dispose()
 })
 
 test('the administrator prompt is used directly when Touch ID is unavailable', async (t) => {
@@ -414,5 +448,140 @@ test('the administrator prompt is used directly when Touch ID is unavailable', a
   await controller.enable()
   assert.deepEqual(calls, ['password'])
   assert.equal((await controller.status()).enabled, true)
-  controller.dispose()
+  await controller.dispose()
+})
+
+test('helper liveness follows the helper script path', { skip: process.platform !== 'darwin' }, async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-live-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const helperPath = join(directory, 'helper.sh')
+  const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)', helperPath], { stdio: 'ignore' })
+  t.after(() => {
+    if (child.exitCode === null) child.kill('SIGTERM')
+  })
+  await waitFor(() => helperProcessRunning(helperPath), 'the helper probe did not find the live process')
+  child.kill('SIGTERM')
+  await new Promise(resolve => child.once('exit', resolve))
+  await waitFor(async () => !(await helperProcessRunning(helperPath)), 'the helper probe still found the exited process')
+})
+
+test('a failed liveness probe keeps a live helper managed', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    runPrivileged: async () => { sleepDisabled = true },
+    helperAlive: async () => { throw new Error('pgrep failed') },
+    enableTimeoutMs: 500,
+    disposeTimeoutMs: 10,
+  })
+  await controller.enable()
+  const status = await controller.status()
+  assert.equal(status.enabled, true)
+  assert.equal(status.managed, true)
+  await controller.dispose()
+})
+
+test('a missing helper becomes a leftover and an explicit reset uses the administrator path', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  let alive = true
+  const scripts = []
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    runPrivileged: async (script) => {
+      scripts.push(script)
+      sleepDisabled = scripts.length === 1
+    },
+    helperAlive: async () => alive,
+    enableTimeoutMs: 500,
+    disableTimeoutMs: 500,
+    disposeTimeoutMs: 50,
+  })
+  await controller.enable()
+  assert.equal((await controller.status()).managed, true)
+  assert.equal(hasStopMarker(runRoot), false)
+
+  alive = false
+  const leftover = await controller.status()
+  assert.equal(leftover.enabled, true)
+  assert.equal(leftover.managed, false)
+  assert.equal(hasStopMarker(runRoot), false, 'detecting a dead helper does not write a stop marker')
+
+  const before = scripts.length
+  await controller.disable()
+  assert.equal(scripts.length, before + 1)
+  assert.match(scripts.at(-1), /pmset' -a disablesleep 0/)
+  assert.equal(sleepDisabled, false)
+  await controller.dispose()
+})
+
+test('disposing a leftover leaves the sleep setting unchanged', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  let alive = true
+  let calls = 0
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    runPrivileged: async () => {
+      calls += 1
+      sleepDisabled = true
+    },
+    helperAlive: async () => alive,
+    enableTimeoutMs: 500,
+    disposeTimeoutMs: 50,
+  })
+  await controller.enable()
+  alive = false
+  assert.equal((await controller.status()).managed, false)
+  await controller.dispose()
+  assert.equal(sleepDisabled, true)
+  assert.equal(calls, 1)
+  assert.equal(hasStopMarker(runRoot), false)
+})
+
+test('dispose waits for a live helper to restore sleep', async (t) => {
+  const runRoot = await mkdtemp(join(tmpdir(), 'dsh-keep-awake-runs-'))
+  t.after(() => rm(runRoot, { recursive: true, force: true }))
+  let sleepDisabled = false
+  const controller = new KeepAwakeController({
+    platform: 'darwin',
+    preview: false,
+    env: {},
+    runRoot,
+    readSleepDisabled: async () => sleepDisabled,
+    runPrivileged: async () => { sleepDisabled = true },
+    helperAlive: async () => true,
+    enableTimeoutMs: 500,
+    disposeTimeoutMs: 500,
+  })
+  await controller.enable()
+  let stopped = false
+  const watcher = setInterval(() => {
+    if (stopped) return
+    if (hasStopMarker(runRoot)) {
+      sleepDisabled = false
+      stopped = true
+    }
+  }, 10)
+  t.after(() => clearInterval(watcher))
+  await controller.dispose()
+  clearInterval(watcher)
+  assert.equal(stopped, true, 'dispose wrote the helper stop marker')
+  assert.equal(sleepDisabled, false)
 })
