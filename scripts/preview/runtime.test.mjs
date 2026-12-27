@@ -110,6 +110,21 @@ test('preview runtime paths do not collide across worktrees, branches, plugins, 
   assert.ok(otherWorktree.startsWith(previewRuntimeRoot(otherRepo, branch) + sep))
 })
 
+test('preview runtime paths distinguish companion plugin sets', (t) => {
+  const repo = fixtureDir(t, 'dsh-preview-companions-')
+  const pluginDir = join(repo, 'plugins', 'dsh-auto-review-feedback')
+  const notifyDir = join(repo, 'plugins', 'dsh-notify')
+  const relayDir = join(repo, 'plugins', 'dsh-relay')
+  const options = { branch: 'companions', pluginDir }
+
+  const single = scenarioRuntimePath(repo, 'unified', options)
+  const withNotify = scenarioRuntimePath(repo, 'unified', { ...options, pluginDirs: [pluginDir, notifyDir] })
+  const withRelay = scenarioRuntimePath(repo, 'unified', { ...options, pluginDirs: [pluginDir, relayDir] })
+
+  assert.equal(new Set([single, withNotify, withRelay]).size, 3)
+  assert.ok(withNotify.startsWith(previewRuntimeRoot(repo, 'companions') + sep))
+})
+
 test('generated preview patch isolates the default workspace and preserves scenario patches', (t) => {
   const root = fixtureDir(t, 'dsh-preview-patch-')
   const runtimeDir = scenarioRuntimePath(root, 'patch-scenario', {

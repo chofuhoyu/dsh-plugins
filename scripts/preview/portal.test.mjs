@@ -106,6 +106,26 @@ test('control page is single column and labels manifest-provided content', async
   assert.equal(controller.calls.length, 0)
 })
 
+test('control page lists companion plugins installed into the same preview instance', async (t) => {
+  const controller = makeController()
+  const meta = controller.meta
+  controller.meta = () => ({
+    ...meta(),
+    companionPlugins: [
+      { name: 'dsh-always-auto', version: '0.3.0', directory: 'dsh-always-auto' },
+      { name: 'dsh-relay', version: '0.2.0', directory: 'dsh-relay' },
+    ],
+  })
+  const base = await startPortal(t, controller)
+
+  const html = await (await fetch(`${base}/__preview`)).text()
+  assert.match(html, /dsh-notify/)
+  assert.match(html, /dsh-always-auto/)
+  assert.match(html, /0\.3\.0/)
+  assert.match(html, /dsh-relay/)
+  assert.match(html, /0\.2\.0/)
+})
+
 test('scenario manifest text is escaped and patch details stay collapsed', async (t) => {
   const scenario = makeScenario('unsafe', {
     title: '<img src=x onerror=alert(1)>',

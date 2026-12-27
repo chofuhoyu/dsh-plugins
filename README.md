@@ -116,6 +116,14 @@ plugins/<name>/preview/scenarios/<id>/
 npm run preview -- dsh-notify --scenario approval-notify
 ```
 
+需要在一个隔离 DSH 中联合验收多个插件时，用 `--with <plugin>` 重复追加同 worktree 的插件；
+runner 会把它们一起安装并构建到同一个隔离 profile，控制页仍复用同一套场景库：
+
+```sh
+npm run preview -- dsh-auto-review-feedback --scenario review-font-size \
+  --with dsh-always-auto --with dsh-model-shift --with dsh-notify --with dsh-relay
+```
+
 命令会打印控制页 URL，例如
 `http://127.0.0.1:<port>/__preview?scenario=approval-notify`。控制页是单列布局：上方是当前预览、
 打开 DSH、重启与关闭操作，下方是当前分支的场景库；不带 `--scenario` 时只启动控制页。场景只有

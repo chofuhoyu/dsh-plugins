@@ -82,12 +82,17 @@ export function previewRuntimeRoot(root, branch = pluginBranch(root)) {
  * plugin and the scenario so equal ids in different plugins, different
  * scenarios, and different worktrees cannot share state.
  */
-export function scenarioRuntimePath(root, scenarioId, { branch = pluginBranch(root), pluginDir = '' } = {}) {
+export function scenarioRuntimePath(root, scenarioId, {
+  branch = pluginBranch(root), pluginDir = '', pluginDirs = [],
+} = {}) {
   if (typeof scenarioId !== 'string' || scenarioId === '') {
     throw new TypeError('scenario id must be a non-empty string')
   }
   const plugin = pluginDir === '' ? '' : resolve(pluginDir)
-  return join(previewRuntimeRoot(root, branch), previewHash(`scenario\0${plugin}\0${scenarioId}`))
+  const pluginScope = pluginDirs.length > 0
+    ? pluginDirs.map(dir => resolve(dir)).join('\0')
+    : plugin
+  return join(previewRuntimeRoot(root, branch), previewHash(`scenario\0${pluginScope}\0${scenarioId}`))
 }
 
 /**
@@ -134,13 +139,15 @@ export function assertPreviewRuntimePath(root, target, { branch = pluginBranch(r
  * sharing the same checkout root. The now-empty per-checkout root is then
  * pruned when no other scenario is using it.
  */
-export function cleanupPreviewRuntime(root, target, { branch = pluginBranch(root), pluginDir = '', scenarioId } = {}) {
+export function cleanupPreviewRuntime(root, target, {
+  branch = pluginBranch(root), pluginDir = '', pluginDirs = [], scenarioId,
+} = {}) {
   if (typeof scenarioId !== 'string' || scenarioId === '') {
     throw new TypeError('scenario id must be a non-empty string')
   }
   const base = resolve(previewRuntimeRoot(root, branch))
   const full = assertPreviewRuntimePath(root, target, { branch })
-  const expected = scenarioRuntimePath(root, scenarioId, { branch, pluginDir })
+  const expected = scenarioRuntimePath(root, scenarioId, { branch, pluginDir, pluginDirs })
   if (full !== expected) {
     throw new Error(`refusing to remove a different preview runtime (${full}); expected ${expected}`)
   }
@@ -306,10 +313,10 @@ async function runBuild(pluginDir, pluginName) {
   }
 }
 
-async function installLinks({ dshBin, dshHome, pluginDir, kitDir }) {
+async function installLinks({ dshBin, dshHome, pluginDirs, kitDir }) {
   const env = { ...process.env, DSH_HOME: dshHome, DSH_TELEMETRY_DISABLED: '1', NO_COLOR: '1' }
   const result = await runProcess(dshBin, [
-    'plugin', '--profile', 'web', 'add', `link:${pluginDir}`, `link:${kitDir}`, '--offline',
+    'plugin', '--profile', 'web', 'add', ...pluginDirs.map(dir => `link:${dir}`), `link:${kitDir}`, '--offline',
   ], { env, timeoutMs: 120_000 })
   if (result.code !== 0) {
     throw new Error(`could not install the preview plugin into the isolated DSH profile:\n${result.stderr || result.stdout}`)
@@ -345,10 +352,18 @@ function waitForStatus(file, timeoutMs) {
  * never shared with the user's DSH, another scenario, or another branch.
  */
 export class DshPreviewRuntime {
-  constructor({ root, pluginDir, pluginName, kitDir, dshBin, scenario, branch, dshVersion, pluginVersion, build = true }) {
+  constructor({
+    root, pluginDir, pluginName, kitDir, dshBin, scenario, branch, dshVersion, pluginVersion,
+    build = true, companionPlugins = [],
+  }) {
     this.root = root
-    this.pluginDir = pluginDir
+    this.pluginDir = resolve(pluginDir)
     this.pluginName = pluginName
+    this.companionPlugins = companionPlugins.map(plugin => ({
+      ...plugin,
+      dir: resolve(plugin.dir),
+    }))
+    this.pluginDirs = [this.pluginDir, ...this.companionPlugins.map(plugin => plugin.dir)]
     this.kitDir = kitDir
     this.dshBin = dshBin
     this.scenario = scenario
@@ -357,7 +372,9 @@ export class DshPreviewRuntime {
     this.pluginVersion = pluginVersion
     this.build = build
     this.child = undefined
-    this.runtimeDir = scenarioRuntimePath(root, scenario.id, { branch, pluginDir })
+    this.runtimeDir = scenarioRuntimePath(root, scenario.id, {
+      branch, pluginDir, pluginDirs: this.pluginDirs,
+    })
     this.dshHome = join(this.runtimeDir, 'dsh-home')
     this.workspaceDir = join(this.runtimeDir, 'deepseek-harness', 'default-workspace')
     this.statusFile = join(this.runtimeDir, 'status.json')
@@ -368,6 +385,7 @@ export class DshPreviewRuntime {
     cleanupPreviewRuntime(this.root, this.runtimeDir, {
       branch: this.branch,
       pluginDir: this.pluginDir,
+      pluginDirs: this.pluginDirs,
       scenarioId: this.scenario.id,
     })
   }
@@ -376,11 +394,14 @@ export class DshPreviewRuntime {
     this.removeRuntimeDirectory()
     mkdirSync(this.dshHome, { recursive: true })
     mkdirSync(this.workspaceDir, { recursive: true })
-    if (this.build) await runBuild(this.pluginDir, this.pluginName)
+    if (this.build) {
+      await runBuild(this.pluginDir, this.pluginName)
+      for (const plugin of this.companionPlugins) await runBuild(plugin.dir, plugin.name)
+    }
     await installLinks({
       dshBin: this.dshBin,
       dshHome: this.dshHome,
-      pluginDir: this.pluginDir,
+      pluginDirs: this.pluginDirs,
       kitDir: this.kitDir,
     })
     await prepareScenario(this.scenario, {

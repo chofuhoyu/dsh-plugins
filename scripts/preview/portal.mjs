@@ -74,6 +74,16 @@ function rootPhase(state) {
 function rootModel({ meta, catalog, active, actionError }) {
   const phase = rootPhase(active)
   const activeScenario = catalog.scenarios.find(item => item.id === active?.scenarioId)
+  const pluginFact = [{
+    name: meta.pluginName,
+    version: meta.pluginVersion,
+    primary: true,
+  }, ...(meta.companionPlugins ?? [])].map(plugin => {
+    const manifestChip = plugin.primary
+      ? ` ${sourceChip('package.json', { manifest: true, title: '当前分支的插件 manifest：plugins/<name>/package.json' })}`
+      : ''
+    return `<strong>${escapeHtml(plugin.name)}</strong> <span class="version">${escapeHtml(plugin.version)}</span>${manifestChip}`
+  }).join('<br>')
   const current = active
     ? {
         phase,
@@ -106,7 +116,7 @@ function rootModel({ meta, catalog, active, actionError }) {
     facts: [
       {
         label: '插件',
-        html: `<strong>${escapeHtml(meta.pluginName)}</strong> <span class="version">${escapeHtml(meta.pluginVersion)}</span> ${sourceChip('package.json', { manifest: true, title: '当前分支的插件 manifest：plugins/<name>/package.json' })}`,
+        html: pluginFact,
       },
       {
         label: '分支',

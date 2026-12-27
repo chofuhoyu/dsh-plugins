@@ -17,6 +17,7 @@ Boot an isolated DSH instance with the plugin from this worktree installed.
 
 Options:
   --scenario <id>   activate one scenario from this worktree
+  --with <plugin>   install and build another plugin from this worktree too (repeatable)
   --no-build        do not run the plugin's build script
   --port <port>     control page port (default: an ephemeral port)
   --help            show this message
@@ -25,7 +26,7 @@ The control page lists scenarios. A scenario is executed only when explicitly
 selected by this command or by its control-page URL.`
 
 function parseArgs(argv) {
-  const options = { plugin: '', scenario: '', port: 0, build: true }
+  const options = { plugin: '', scenario: '', port: 0, build: true, companions: [] }
   const args = [...argv]
   while (args.length > 0) {
     const arg = args.shift()
@@ -41,6 +42,12 @@ function parseArgs(argv) {
       const value = args.shift()
       if (!value) throw new Error('--scenario requires a scenario id')
       options.scenario = value
+      continue
+    }
+    if (arg === '--with') {
+      const value = args.shift()
+      if (!value) throw new Error('--with requires a plugin directory name')
+      options.companions.push(value)
       continue
     }
     if (arg === '--port') {
@@ -77,6 +84,18 @@ async function main() {
   const branch = branchName(ROOT)
   const pluginName = manifest.name ?? options.plugin
   const pkgVersion = pluginVersion(pluginDir)
+  const companionPlugins = options.companions.map((name) => {
+    if (name === options.plugin) throw new Error('--with must not repeat the primary plugin')
+    const dir = resolve(ROOT, 'plugins', name)
+    if (!dir.startsWith(join(ROOT, 'plugins') + sep)) throw new Error('--with must name a directory under plugins/')
+    if (!existsSync(join(dir, 'package.json'))) throw new Error(`--with plugin not found: plugins/${name}`)
+    const companion = pluginManifest(dir)
+    if (!companion.dsh?.bundle?.patch) throw new Error(`${companion.name ?? name} is not a DSH bundle`)
+    return { dir, name: companion.name ?? name, version: pluginVersion(dir), directory: name }
+  })
+  if (new Set(companionPlugins.map(plugin => plugin.dir)).size !== companionPlugins.length) {
+    throw new Error('--with must not repeat a plugin')
+  }
 
   let active = undefined
   let runtime
@@ -88,6 +107,11 @@ async function main() {
       branch,
       dshVersion: version,
       pluginVersion: pkgVersion,
+      companionPlugins: companionPlugins.map(plugin => ({
+        name: plugin.name,
+        version: plugin.version,
+        directory: plugin.directory,
+      })),
       root: ROOT,
       scenarioRoot: scenarioRoot(pluginDir),
     }),
@@ -117,6 +141,7 @@ async function main() {
           dshVersion: version,
           pluginVersion: pkgVersion,
           build: options.build,
+          companionPlugins,
         })
         runtime = started
         const result = await started.start()
