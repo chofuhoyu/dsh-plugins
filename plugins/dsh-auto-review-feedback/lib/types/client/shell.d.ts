@@ -12,6 +12,8 @@ export interface ShellToken {
     readonly start: number;
     readonly end: number;
     readonly kind: ShellTokenKind;
+    /** 0 for the outer command; 1+ for tokens inside a command string argument. */
+    readonly depth: number;
 }
 /** One physical line: hard newlines are never joined or added. */
 export interface ShellLine {

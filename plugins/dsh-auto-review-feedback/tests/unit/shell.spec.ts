@@ -185,3 +185,95 @@ describe('lossless soft wrapping', () => {
     expect(lines.map(line => line.rows.map(row => rowText(line, row)).join(''))).toEqual(['echo one', '', '   ', 'echo two'])
   })
 })
+
+describe('commands passed as quoted strings', () => {
+  it('tokenizes and wraps an ssh remote command after its own connectors', () => {
+    const command = `ssh -o ConnectTimeout=10 tencent 'echo "== docker"; docker ps --format "{{.Names}}"'`
+    const lines = tokenizeShell(command)
+    const tokens = lines[0]!.tokens
+    expect(tokens.map(token => lines[0]!.text.slice(token.start, token.end)).join('')).toBe(lines[0]!.text)
+    expect(tokens.some(token => token.depth === 1 && token.kind === 'command')).toBe(true)
+    expect(tokens.some(token => token.depth === 1 && token.kind === 'option')).toBe(true)
+    expect(tokens.some(token => token.depth === 0 && token.kind === 'command')).toBe(true)
+
+    const rows = wrapShellLine(lines[0]!, 60, charMeasure)
+    expect(rows.map(row => rowText(lines[0]!, row).trimEnd())).toEqual([
+      `ssh -o ConnectTimeout=10 tencent 'echo "== docker";`,
+      `docker ps --format "{{.Names}}"'`,
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 2])
+    expect(rows.map(row => rowText(lines[0]!, row)).join('')).toBe(lines[0]!.text)
+  })
+
+  it('indents nested option rows below the nested command row', () => {
+    const command = "ssh host 'echo start; git commit -a -m \"message here\" --amend'"
+    const line = tokenizeShell(command)[0]!
+    const rows = wrapShellLine(line, 34, charMeasure)
+    expect(rows.map(row => rowText(line, row).trimEnd())).toEqual([
+      `ssh host 'echo start;`,
+      'git commit',
+      '-a',
+      '-m "message here"',
+      "--amend'",
+    ])
+    expect(rows.map(row => row.indent)).toEqual([0, 2, 4, 4, 4])
+    expect(rows.map(row => rowText(line, row)).join('')).toBe(line.text)
+  })
+
+  it.each([
+    "ssh host 'echo one; echo two'",
+    "sh -c 'echo one; echo two'",
+    "bash -lc 'echo one; echo two'",
+    "bash --rcfile /tmp/rc -c 'echo one; echo two'",
+    "sudo sh -c 'echo one; echo two'",
+    "env FOO=1 sh -c 'echo one; echo two'",
+    "eval 'echo one; echo two'",
+    "su - deploy -c 'echo one; echo two'",
+    "runuser -u deploy -- sh -c 'echo one; echo two'",
+    "kubectl exec pod -- sh -c 'echo one; echo two'",
+    "docker exec container sh -c 'echo one; echo two'",
+    "docker run --rm image sh -c 'echo one; echo two'",
+    "find . -exec sh -c 'echo one; echo two' \\;",
+    "xargs -I{} sh -c 'echo one; echo two'",
+    "timeout 10 sh -c 'echo one; echo two'",
+    "watch -n 1 'echo one; echo two'",
+    "pwsh -NoProfile -Command 'echo one; echo two'",
+    'cmd /c "echo one && echo two"',
+    "mosh host -- 'echo one; echo two'",
+    "sshpass -p secret ssh host 'echo one; echo two'",
+  ])('parses the command string in %s', (command) => {
+    const line = tokenizeShell(command)[0]!
+    expect(line.tokens.some(token => token.depth === 1)).toBe(true)
+    const rows = wrapShellLine(line, 60, charMeasure)
+    expect(rows.length).toBeGreaterThan(1)
+    expect(rows.map(row => rowText(line, row)).join('')).toBe(line.text)
+  })
+
+  it('keeps nested commands lossless and within the width at every depth', () => {
+    const command = `ssh host 'sudo sh -c "echo one && echo two; git commit -a -m \\"message\\""' && echo outer`
+    for (const width of [16, 24, 40, 80]) {
+      const lines = layoutShell(command, width, charMeasure)
+      for (const line of lines) {
+        const rows = line.rows.map(row => rowText(line, row))
+        expect(rows.join('')).toBe(line.text)
+        for (const row of line.rows) {
+          expect(row.indent + charMeasure(rowText(line, row))).toBeLessThanOrEqual(width)
+        }
+      }
+      expect(lines[0]!.tokens.some(token => token.depth === 2)).toBe(true)
+    }
+  })
+
+  it('does not treat ordinary quoted arguments as commands', () => {
+    const commands = [
+      'git commit -m "fix: a; b" && echo \'hello; world\'',
+      "echo sh -c 'echo one; echo two'",
+      "git log --grep sh -c 'echo one; echo two'",
+      "ps aux | grep 'sh -c'",
+    ]
+    for (const command of commands) {
+      const line = tokenizeShell(command)[0]!
+      expect(line.tokens.every(token => token.depth === 0)).toBe(true)
+    }
+  })
+})

@@ -171,6 +171,23 @@ test('uses the shell layout wrapping at connectors and option groups', () => {
   assert.equal(rows.map((row) => command.slice(row.start, row.end)).join(''), command)
 })
 
+test('wraps commands passed as quoted strings at their own connectors', () => {
+  const command = `ssh -o ConnectTimeout=10 tencent 'echo "== docker"; docker ps --format "{{.Names}}"'`
+  const measure = (value) => Array.from(value).length
+  const layout = layoutShell(command, 60, measure)
+  const rows = layout[0].rows
+  assert.deepEqual(
+    rows.map((row) => command.slice(row.start, row.end).trimEnd()),
+    [
+      `ssh -o ConnectTimeout=10 tencent 'echo "== docker";`,
+      `docker ps --format "{{.Names}}"'`,
+    ],
+  )
+  assert.deepEqual(rows.map((row) => row.indent), [0, 2])
+  assert.equal(rows.map((row) => command.slice(row.start, row.end)).join(''), command)
+  assert.ok(layout[0].tokens.some((token) => token.depth === 1 && token.kind === 'command'))
+})
+
 test('maps platform Enter chords to approval actions', () => {
   const none = { meta: false, control: false, alt: false, shift: false }
   assert.equal(approvalShortcutAction({ ...none, meta: true }, 'MacIntel'), 'allow')

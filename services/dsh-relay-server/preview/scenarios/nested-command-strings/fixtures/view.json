@@ -1,0 +1,160 @@
+{
+  "sessionId": "session-preview-review",
+  "title": "自动审查：嵌套命令",
+  "revision": 1,
+  "running": false,
+  "streamingText": "",
+  "messages": [
+    {
+      "id": "preview-message-1",
+      "seq": 1,
+      "role": "user",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "检查 tencent 上的容器、k3s 与 Flux 状态。"
+        }
+      ]
+    },
+    {
+      "id": "preview-message-2",
+      "seq": 2,
+      "role": "assistant",
+      "blocks": [
+        {
+          "type": "text",
+          "text": "我先登录 tencent 查看状态。"
+        }
+      ]
+    },
+    {
+      "id": "preview-message-3",
+      "seq": 3,
+      "role": "tool",
+      "callId": "call-review",
+      "name": "bash",
+      "arguments": "{\"command\":\"ssh -o ConnectTimeout=10 tencent 'echo \\\"== docker\\\"; docker ps --format \\\"{{.Names}} {{.Status}}\\\" 2>&1 | head || echo no-docker; echo \\\"== k3s\\\"; systemctl is-active k3s; echo \\\"== flux\\\"; kubectl -n flux-system get kustomization server 2>&1 | head -3'\"}",
+      "pending": true
+    }
+  ],
+  "queue": [],
+  "todos": [
+    {
+      "content": "确认构建目录可以删除",
+      "status": "in_progress"
+    },
+    {
+      "content": "清理完成后重新构建",
+      "status": "pending"
+    }
+  ],
+  "hasMore": false,
+  "oldestSeq": 1,
+  "stats": {
+    "session": {
+      "turns": 1,
+      "steps": 4,
+      "llmMs": 3200,
+      "toolMs": 800,
+      "ttftMs": 420,
+      "ttftSteps": 1,
+      "decodeMs": 1100,
+      "decodeTokens": 280
+    },
+    "usage": {
+      "uncachedInputTokens": 1200,
+      "outputTokens": 280,
+      "cacheReadTokens": 8000,
+      "cacheWriteTokens": 0
+    },
+    "pressure": {
+      "pressureTokens": 24000,
+      "projectedTokens": 25280,
+      "contextWindow": 128000
+    },
+    "breakdown": {
+      "systemTokens": 4800,
+      "toolsTokens": 2600,
+      "messageTokens": 16600
+    }
+  },
+  "pending": [
+    {
+      "id": "approval-preview-review",
+      "kind": "approval",
+      "toolName": "bash",
+      "callId": "call-review",
+      "reason": "Auto review 拒绝了此调用：需要连接生产主机执行远程检查",
+      "createdAt": 0,
+      "review": {
+        "protocol": 1,
+        "kind": "review",
+        "sessionId": "session-preview-review",
+        "callId": "call-review",
+        "toolName": "bash",
+        "reason": {
+          "raw": "Auto review denied tool \"bash\": Runs a remote SSH status check on production",
+          "displayReason": {
+            "en": "Auto review denied this call: Runs a remote SSH status check on production",
+            "zh": "Auto review 拒绝了此调用：需要在生产主机执行远程检查"
+          },
+          "reviewer": "Runs a remote SSH status check on production"
+        },
+        "command": "ssh -o ConnectTimeout=10 tencent 'echo \"== docker\"; docker ps --format \"{{.Names}} {{.Status}}\" 2>&1 | head || echo no-docker; echo \"== k3s\"; systemctl is-active k3s; echo \"== flux\"; kubectl -n flux-system get kustomization server 2>&1 | head -3'",
+        "translation": {
+          "status": "ok",
+          "text": "SSH 到 tencent 执行只读状态检查",
+          "targetLanguage": "zh-CN"
+        },
+        "annotations": {
+          "status": "ok",
+          "annotations": [
+            {
+              "start": 0,
+              "end": 32,
+              "quote": "ssh -o ConnectTimeout=10 tencent",
+              "title": "登录生产主机",
+              "note": "这是到生产主机 tencent 的 SSH 登录，属于对生产环境的访问。"
+            },
+            {
+              "start": 142,
+              "end": 165,
+              "quote": "systemctl is-active k3s",
+              "title": "查询 k3s 服务状态",
+              "note": "该片段在已授权的 SSH 会话中查询主机服务状态。"
+            },
+            {
+              "start": 183,
+              "end": 230,
+              "quote": "kubectl -n flux-system get kustomization server",
+              "title": "查询 Flux 调和状态",
+              "note": "该片段读取 Flux 的 kustomization 状态。"
+            }
+          ],
+          "targetLanguage": "zh-CN"
+        },
+        "config": {
+          "protocol": 1,
+          "enabled": true,
+          "noteEnabled": true,
+          "noteForNonReviewApprovals": false,
+          "noteMaxChars": 2000,
+          "forwardMode": "ask",
+          "defaultForward": true,
+          "maxForwardChars": 8000,
+          "targetLanguage": "ui",
+          "resolvedTargetLanguage": "zh-CN",
+          "showOriginal": true,
+          "translate": true,
+          "translateForForward": true,
+          "annotate": true,
+          "annotationTimeoutMs": 15000,
+          "maxAnnotations": 8,
+          "translationProvider": "llm",
+          "translationTimeoutMs": 10000,
+          "reviewerReasonPattern": "^Auto review denied tool \"(?<tool>[^\"]+)\"(?:: (?<reason>[\\s\\S]+))?$"
+        }
+      }
+    }
+  ]
+}
