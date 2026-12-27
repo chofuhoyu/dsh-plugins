@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Worktree row icon",
-    "description": "Shows a git-branch icon after a Session's time label while the Session's working directory lies inside a Git worktree recorded in its log, whether it started there or created and entered one with the worktree tool. Requires the Forge bundle's worktree service to record the worktrees."
+    "description": "Shows a git-branch icon after a Session's time label once its log records a Git worktree, whether it started there or created or entered one with the worktree tool, and keeps the icon after returning to the project directory. Requires the Forge bundle's worktree service to record the worktrees."
   }
 }

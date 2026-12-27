@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { KEY, apply, inject, worktreeRowProjection as projection } from '../index.js'
+import {
+  KEY, SESSION_FACTS_PATH, apply, inject, sessionsWithWorktrees, statesHaveWorktree,
+  worktreeFactsRoute, worktreeRowProjection as projection,
+} from '../index.js'
 
 const PROJECT = '/repo'
 const WORKTREE = '/repo/.agents/worktrees/task'
@@ -23,6 +26,7 @@ test('registers the row icon projection on the host registry', async () => {
         return Promise.resolve({ dispose: async () => {} })
       },
     },
+    inject() {},
   })
   assert.equal(registered, projection)
 })
@@ -52,7 +56,7 @@ test('reports a Session that entered an existing worktree', () => {
   assert.equal(projection.wire.view(state), true)
 })
 
-test('hides the icon after the Session returns to the project directory', () => {
+test('keeps the icon after the Session returns to the project directory', () => {
   const state = fold([
     event('workspace-root/change', { cwd: WORKTREE }),
     event('plugin:worktree/created', {
@@ -63,11 +67,11 @@ test('hides the icon after the Session returns to the project directory', () => 
     }, true),
     event('workspace-root/change', { cwd: PROJECT }),
   ])
-  assert.equal(projection.wire.view(state), false)
+  assert.equal(projection.wire.view(state), true)
   assert.deepEqual(state.worktrees, [WORKTREE])
 })
 
-test('counts a directory below the worktree but not a sibling with the same prefix', () => {
+test('ignores the current directory when deciding the icon', () => {
   const nested = fold([
     event('workspace-root/change', { cwd: `${WORKTREE}/src` }),
     event('plugin:worktree/entered', { path: WORKTREE, repositoryRoot: PROJECT }, true),
@@ -78,7 +82,12 @@ test('counts a directory below the worktree but not a sibling with the same pref
     event('workspace-root/change', { cwd: `${WORKTREE}-other` }),
     event('plugin:worktree/entered', { path: WORKTREE, repositoryRoot: PROJECT }, true),
   ])
-  assert.equal(projection.wire.view(sibling), false)
+  assert.equal(projection.wire.view(sibling), true)
+})
+
+test('stays false without a worktree record', () => {
+  const state = fold([event('workspace-root/change', { cwd: WORKTREE })])
+  assert.equal(projection.wire.view(state), false)
 })
 
 test('folds the earlier worktree record written by older releases', () => {
@@ -112,4 +121,66 @@ test('validates the persisted state and the wire value', () => {
   })
   assert.throws(() => projection.stateSchema.parse({ cwd: null, worktrees: [42] }))
   assert.throws(() => projection.wire.viewSchema.parse('true'))
+})
+
+test('reads recorded worktrees from cached core and plugin states', () => {
+  assert.equal(statesHaveWorktree({ worktree: { created: [{ worktree: { path: WORKTREE } }], entered: [] } }), true)
+  assert.equal(statesHaveWorktree({ worktree: { created: [], entered: [{ path: WORKTREE }] } }), true)
+  assert.equal(statesHaveWorktree({ worktreeRowIcon: { cwd: PROJECT, worktrees: [WORKTREE] } }), true)
+  assert.equal(statesHaveWorktree({ worktree: { created: [], entered: [] } }), false)
+  assert.equal(statesHaveWorktree({}), false)
+  assert.equal(statesHaveWorktree(undefined), false)
+})
+
+test('lists Sessions with persisted worktree records without opening logs', async () => {
+  const records = [
+    { header: { id: 'has-created' } },
+    { header: { id: 'has-entered' } },
+    { header: { id: 'plain' } },
+  ]
+  const states = {
+    'has-created': { worktree: { created: [{}], entered: [] } },
+    'has-entered': { worktreeRowIcon: { cwd: PROJECT, worktrees: [WORKTREE] } },
+    plain: { worktree: { created: [], entered: [] } },
+  }
+  const signal = new AbortController().signal
+  let receivedSignal
+  const ids = await sessionsWithWorktrees(
+    {
+      async listSessions($signal) {
+        receivedSignal = $signal
+        return records
+      },
+    },
+    {
+      getStatesFromCache(header, keys) {
+        assert.deepEqual(keys, ['worktree', 'worktreeRowIcon'])
+        return { asOfSeq: 0, states: states[header.id], meta: {} }
+      },
+    },
+    signal,
+  )
+  assert.equal(receivedSignal, signal)
+  assert.deepEqual(ids, ['has-created', 'has-entered'])
+})
+
+test('serves the Session ids on the read-only facts route', async () => {
+  const route = worktreeFactsRoute({
+    query: { listSessions: async () => [{ header: { id: 'session-1' } }] },
+    data: {
+      getStatesFromCache: () => ({
+        asOfSeq: 0,
+        states: { worktree: { created: [{}], entered: [] } },
+        meta: {},
+      }),
+    },
+    logger: { warn() {} },
+  })
+  assert.equal(route.path, SESSION_FACTS_PATH)
+  assert.deepEqual(route.methods, ['GET'])
+  assert.equal(route.requestBody, 'buffered')
+  const response = await route.fetch(new Request(`http://127.0.0.1${SESSION_FACTS_PATH}`))
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await response.json(), { sessions: ['session-1'] })
 })

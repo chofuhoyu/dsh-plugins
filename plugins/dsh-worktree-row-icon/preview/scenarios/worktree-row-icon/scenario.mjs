@@ -2,8 +2,9 @@
  * Preview data for the row icon: stored Sessions that show how the icon
  * follows worktrees recorded in their logs. One Session started in a worktree,
  * one created and entered one with the worktree tool, one entered an existing
- * worktree with the tool, and one returned to the project directory. The real
- * worktree projections own the view values; no model or remote service is used.
+ * worktree with the tool, one returned to the project directory after using
+ * one, and one never used one. The real worktree projections own the view
+ * values; no model or remote service is used.
  */
 
 import { mkdirSync } from 'node:fs'
@@ -42,12 +43,21 @@ const SESSIONS = [
   },
   {
     id: 'preview-sample-worktree-left',
-    title: '示例会话：已退出工作树',
+    title: '示例会话：曾进入工作树后退出',
     createdAgoMs: 10 * 60_000,
     mode: 'left',
     worktreeName: 'row-icon-left',
     user: '这个会话已经退出工作树了吗？',
-    assistant: '这个会话已经回到项目目录，因此会话行不应显示工作树图标。',
+    assistant: '这个会话曾进入工作树后回到项目目录，因此会话行仍应显示分支图标。',
+  },
+  {
+    id: 'preview-sample-worktree-never',
+    title: '示例会话：未使用工作树',
+    createdAgoMs: 12 * 60_000,
+    mode: 'never',
+    worktreeName: 'row-icon-never',
+    user: '这个会话没有使用过工作树吗？',
+    assistant: '这个会话没有工作树记录，因此会话行不应显示工作树图标。',
   },
 ]
 
@@ -158,8 +168,10 @@ export default async function apply(preview) {
   const now = Date.now()
   for (const sample of SESSIONS) {
     const createdAt = now - sample.createdAgoMs
-    const worktreePath = join(dirname(projectPath), 'worktrees', sample.worktreeName)
-    mkdirSync(worktreePath, { recursive: true })
+    const worktreePath = sample.mode === 'never'
+      ? null
+      : join(dirname(projectPath), 'worktrees', sample.worktreeName)
+    if (worktreePath !== null) mkdirSync(worktreePath, { recursive: true })
     let data
     try {
       preview.log(`scenario: creating ${sample.id} with header cwd ${projectPath} and worktree ${worktreePath}`)
