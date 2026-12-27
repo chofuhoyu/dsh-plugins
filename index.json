@@ -171,6 +171,19 @@
       },
       "versions": [
         {
+          "version": "0.1.4",
+          "publishTimestamp": 1798397347,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "b9cc5033cab73e3e5bee610b7486f7c19c591b7a",
+            "path": "plugins/dsh-keep-awake"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
+        {
           "version": "0.1.3",
           "publishTimestamp": 1798387560,
           "source": {
