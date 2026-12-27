@@ -102,14 +102,15 @@ window.__ModuleLoader__.load({
 }
 .kaw-glyph { display:inline-flex; flex:none; align-items:center; justify-content:center; width:16px; height:16px; margin-right:6px; }
 .kaw-chip[data-on='true'] .kaw-glyph { color:var(--dsw-alias-state-warn-primary); }
-.kaw-label { display:inline-block; flex:none; min-width:0; max-width:0; margin-right:0; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:max-width 220ms ease, margin-right 220ms ease, opacity 140ms ease; }
-.kaw-chip[data-expanded='true'] .kaw-label { max-width:140px; margin-right:6px; opacity:1; }
+.kaw-label { display:inline-block; flex:none; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.kaw-hint { display:inline-block; flex:none; min-width:0; max-width:0; margin-right:6px; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:max-width 220ms ease, opacity 140ms ease; }
+.kaw-chip[data-expanded='true'] .kaw-hint { max-width:160px; opacity:1; }
 .kaw-track { position:relative; flex:none; box-sizing:border-box; width:24px; height:14px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); transition:background-color 140ms ease; }
 .kaw-track[data-on='true'] { background:var(--dsw-alias-state-warn-primary); }
 .kaw-thumb { position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-primary); transition:transform 140ms ease; }
 .kaw-track[data-on='true'] .kaw-thumb { transform:translateX(10px); }
 @media (prefers-reduced-motion: reduce) {
-  .kaw-chip, .kaw-track, .kaw-thumb, .kaw-label { transition:none; }
+  .kaw-chip, .kaw-track, .kaw-thumb, .kaw-hint { transition:none; }
 }
 `
 
@@ -437,7 +438,7 @@ window.__ModuleLoader__.load({
       const unknown = status.enabled === null
       const blocked = busy || unknown
       const expanded = pending !== null || notice !== null
-      const label = pending === 'enabling'
+      const hint = pending === 'enabling'
         ? t('pendingEnabling')
         : pending === 'disabling'
           ? t('pendingDisabling')
@@ -466,7 +467,8 @@ window.__ModuleLoader__.load({
             },
           },
           h('span', { className: 'kaw-glyph', 'data-icon': on ? 'sun' : 'moon' }, on ? h(SunIcon) : h(MoonIcon)),
-          h('span', { className: 'kaw-label', 'aria-hidden': expanded ? undefined : 'true' }, expanded ? label : ''),
+          h('span', { className: 'kaw-label' }, t('label')),
+          h('span', { className: 'kaw-hint', 'aria-hidden': expanded ? undefined : 'true' }, expanded ? ` · ${hint}` : ''),
           h('span', { className: 'kaw-track', 'data-on': on ? 'true' : 'false', 'aria-hidden': true },
             h('span', { className: 'kaw-thumb' })))))
     }
