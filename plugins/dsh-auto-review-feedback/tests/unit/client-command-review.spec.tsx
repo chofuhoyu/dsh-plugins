@@ -195,6 +195,44 @@ describe('command inspector card', () => {
     expect(document.querySelector('.arf-code-line--annotated .arf-hit')?.textContent).toBe('echo two1')
   })
 
+  it('frames quoted command strings and explains them in the code blocks section', async () => {
+    const command = `ssh host 'echo one; echo two'`
+    routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })
+    renderPanel({ useChat: useChatWithCommand(command) })
+    fireEvent.click(screen.getByRole('button', { name: 'Full-screen inspect' }))
+    await waitFor(() => { expect(document.querySelectorAll('.arf-note-card')).toHaveLength(2) })
+
+    const toggles = [...document.querySelectorAll<HTMLButtonElement>('.arf-stage-bar .arf-explain-toggle')]
+    expect(toggles.map(toggle => toggle.textContent)).toEqual(['Nested commands', 'Explain separators'])
+    expect(toggles[0]!.getAttribute('aria-checked')).toBe('true')
+
+    const block = document.querySelector<HTMLElement>('[data-arf-code-block="1"]')
+    expect(block).not.toBeNull()
+    expect(block?.textContent).toContain(`'echo one`)
+    expect(block?.textContent).toContain('echo two')
+    expect(block?.querySelector('.arf-hit')).not.toBeNull()
+    expect(document.querySelectorAll('.arf-code-line')).toHaveLength(1)
+    expect(document.querySelector('.arf-ln')?.textContent).toBe('1')
+    expect(document.querySelectorAll('.arf-code-gutter .arf-row-gap').length).toBeGreaterThanOrEqual(2)
+
+    const section = document.querySelector<HTMLElement>('.arf-codeblocks')
+    expect(section?.textContent).toContain('Code blocks')
+    const cardButton = section?.querySelector<HTMLButtonElement>('[data-arf-codeblock-card="1"]')
+    expect(cardButton?.textContent).toContain('String command 1')
+    expect(cardButton?.textContent).toContain('ssh')
+    expect(cardButton?.textContent).toContain('Locate the dashed frame in the command')
+    expect(cardButton?.textContent).not.toContain('echo one')
+
+    fireEvent.click(cardButton!)
+    expect(document.querySelector('[data-arf-code-block="1"]')?.classList.contains('arf-code-block--active')).toBe(true)
+    expect(document.querySelector('[data-arf-codeblock-card="1"]')?.getAttribute('aria-pressed')).toBe('true')
+
+    fireEvent.click(toggles[0]!)
+    await waitFor(() => { expect(document.querySelector('[data-arf-code-block="1"]')).toBeNull() })
+    expect(document.querySelector('.arf-codeblocks')).toBeNull()
+    expect(document.querySelector('.arf-code-viewport')?.textContent).toContain(`'echo one`)
+  })
+
   it('uses hover only as a preview; the pinned state changes on click', async () => {
     const command = 'echo one && echo two'
     routeFetch({ annotations: () => annotationsResponse(command, ['echo one', 'echo two']) })

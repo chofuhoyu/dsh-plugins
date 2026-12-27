@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 — 2026-12-28
+
+- Wrapped quoted command strings passed to wrappers such as ssh, sh -c, eval, container exec, and find -exec in nesting-aware shell formatting.
+- Framed those strings in light-blue dashed boxes with gutter-aligned spacing, a clickable Code blocks explanation rail, and a default-on toggle before separator explanations.
+
 ## 0.7.0 — 2026-12-27
 
 - Migrated to DSH `0.4.0-rc.1`: DSH packages, `@deepseek-ai/cordis` 4.3.0, `@deepseek-ai/schemastery` 3.21.x, and React 19 runtime/types; raised `engines.dsh` and peer ranges to `^0.4.0-rc.1`.
@@ -9,6 +14,8 @@
 
 ## Unreleased
 
+- Added a default-on "Nested commands" switch before separator explanations. Quoted command strings keep their original line numbers and inner rows, start on their own row inside the command flow, and are framed with a thicker light-blue dashed interactive border with breathing room above and below; matching gutter gaps keep line numbers and continuation arrows aligned. A new "Code blocks" rail section explains why each string is isolated, shows the wrapper command, and locates the frame without repeating the command text. The code block cards stay light blue while annotation opinions stay yellow, and both rail sections scroll together. Turning the switch off restores the plain inline layout.
+- Detected shell commands passed as quoted string arguments to wrappers such as `ssh`, `sh -c`, `eval`, `su -c`, `watch`, container `exec`, and `find -exec`; their contents now tokenize, highlight, and wrap after inner connectors with nesting-aware indentation while ordinary quoted arguments remain untouched.
 - Migrated to DSH `0.4.0-rc.1`: DSH packages, `@deepseek-ai/cordis` 4.3.0, `@deepseek-ai/schemastery` 3.21.x, and React 19 runtime/types; raised `engines.dsh` and peer ranges to `^0.4.0-rc.1`.
 - Registered the `approval/request` observer with the explicit `{ prepend: true }` Cordis 4.3 option so it stays ahead of existing approval answerers; added real waterfall-order and higher-priority-listener degradation coverage.
 - Rebuilt the client half with tsdown + lightningcss as a DSH 0.4 module artifact carrying lazy `meta().stylesheets` metadata (package-relative `src/client/styles.css`) instead of manually inserting a `<style>` element, leaving React external and the renderer in charge of install, HMR replacement, and unload cleanup.

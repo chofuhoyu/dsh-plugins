@@ -4,7 +4,7 @@
  * mirrors the plugin's review card with the relay's own DOM and request paths.
  */
 
-import { layoutShell } from './review-shell.js'
+import { extractCommandStrings, layoutShell } from './review-shell.js'
 
 const ESC_MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
 
@@ -22,6 +22,17 @@ const CODE_GUTTER_WIDTH = 44
 const CODE_RIGHT_PADDING = 10
 const CODE_PIN_RESERVE = 28
 const CODE_SAFETY = 8
+const REMOTE_COMMAND_WRAPPERS = new Set(['ssh', 'mosh'])
+const SHELL_COMMAND_WRAPPERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'fish', 'csh', 'tcsh'])
+const CONTAINER_COMMAND_WRAPPERS = new Set(['kubectl', 'docker', 'podman', 'nerdctl', 'crictl', 'oc'])
+
+function codeBlockReason(commandString) {
+  const wrapper = typeof commandString.wrapper === 'string' && commandString.wrapper !== '' ? commandString.wrapper : 'sh'
+  if (REMOTE_COMMAND_WRAPPERS.has(wrapper)) return `这段命令写在字符串参数里，会交给 ${wrapper} 在远端或独立环境中执行，和当前命令隔离。`
+  if (SHELL_COMMAND_WRAPPERS.has(wrapper)) return `这段命令写在字符串参数里，会交给 ${wrapper} 在独立的 shell 进程中解析执行，和当前命令隔离。`
+  if (CONTAINER_COMMAND_WRAPPERS.has(wrapper)) return `这段命令写在字符串参数里，会交给 ${wrapper} 在容器环境中执行，和当前命令隔离。`
+  return `这段命令写在字符串参数里，会交给 ${wrapper} 单独解析执行，和当前命令隔离。`
+}
 
 const FOCUS_ICON = '<svg class="arf-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M20 9V6a2 2 0 0 0-2-2h-3"/><path d="M4 15v3a2 2 0 0 0 2 2h3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><circle cx="12" cy="12" r="2.2"/></svg>'
 
@@ -75,6 +86,8 @@ export function createReviewUi(review) {
     expanded: false,
     focusMode: false,
     rawMode: false,
+    commandBlocks: true,
+    activeCodeBlock: null,
     explainOperators: false,
     pinned: 0,
     hover: null,
@@ -497,17 +510,74 @@ function renderCodeRow(line, row, rowIndex, annotations, pinsByEnd, ui, pinnedIn
   return `<div class="arf-code-row"${indent}>${nodes.join('')}</div>`
 }
 
-function renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinnedIndex, pid, explainOperators) {
+function renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinnedIndex, pid, explainOperators, commandStrings) {
   const annotated = lineHasAnnotation(line, annotations)
   const classes = ['arf-code-line']
   if (annotated) classes.push('arf-code-line--annotated')
   if (collapsed) classes.push('arf-code-line--collapsed')
   const rows = line.rows.length > 0 ? line.rows : [{ start: 0, end: 0, indent: 0 }]
+  const groups = []
+  rows.forEach((row, rowIndex) => {
+    const last = groups[groups.length - 1]
+    if (last && last.block === row.block) last.rows.push({ row, rowIndex })
+    else groups.push({ block: row.block, rows: [{ row, rowIndex }] })
+  })
+  const gutterItems = []
+  const renderedRows = []
+  let gutterRows = 0
+  const pushGutterRow = () => {
+    gutterItems.push(gutterRows === 0
+      ? `<span class="arf-ln">${line.index + 1}</span>`
+      : '<span class="arf-cont">↳</span>')
+    gutterRows += 1
+  }
+  const pushGutterGap = () => {
+    gutterItems.push('<span class="arf-row-gap" aria-hidden="true"></span>')
+  }
+  for (const group of groups) {
+    if (group.block === undefined) {
+      for (const { row, rowIndex } of group.rows) {
+        pushGutterRow()
+        renderedRows.push(renderCodeRow(
+          line,
+          row,
+          rowIndex,
+          annotations,
+          pinsByEnd,
+          ui,
+          pinnedIndex,
+          pid,
+          explainOperators,
+        ))
+      }
+      continue
+    }
+    pushGutterGap()
+    const rowHtml = group.rows.map(({ row, rowIndex }) => {
+      pushGutterRow()
+      return renderCodeRow(
+        line,
+        row,
+        rowIndex,
+        annotations,
+        pinsByEnd,
+        ui,
+        pinnedIndex,
+        pid,
+        explainOperators,
+      )
+    }).join('')
+    const commandString = commandStrings.find((candidate) => candidate.id === group.block)
+    const reason = commandString ? codeBlockReason(commandString) : ''
+    const active = Number(ui.activeCodeBlock) === group.block
+    renderedRows.push(`<div class="arf-code-block${active ? ' arf-code-block--active' : ''}" data-arf-code-block="${group.block}" role="group" tabindex="0" aria-label="${escapeHtml(reason)}" title="${escapeHtml(reason)}" data-action="review-code-block" data-code-block="${group.block}" data-pending-id="${pid}">${rowHtml}</div>`)
+    pushGutterGap()
+  }
   return `<div class="${classes.join(' ')}" data-arf-line="${line.index + 1}"${collapsed ? ' aria-hidden="true"' : ''}>
     <div class="arf-code-line-clip">
       <div class="arf-code-line-inner">
-        <div class="arf-code-gutter" aria-hidden="true"><span class="arf-ln">${line.index + 1}</span>${rows.slice(1).map(() => '<span class="arf-cont">↳</span>').join('')}</div>
-        <div class="arf-code-rows">${rows.map((row, rowIndex) => renderCodeRow(line, row, rowIndex, annotations, pinsByEnd, ui, pinnedIndex, pid, explainOperators)).join('')}</div>
+        <div class="arf-code-gutter" aria-hidden="true">${gutterItems.join('')}</div>
+        <div class="arf-code-rows">${renderedRows.join('')}</div>
       </div>
     </div>
   </div>`
@@ -551,10 +621,15 @@ function shellMeasure() {
   return cachedMeasure
 }
 
-function renderCodeLines(command, annotations, ui, pid, explainOperators) {
+function renderCodeLines(command, annotations, ui, pid, explainOperators, commandStrings) {
   const width = Number(ui.codeWidth) > 0 ? Number(ui.codeWidth) : FALLBACK_WIDTH
   const maxContent = Math.max(96, width - CODE_GUTTER_WIDTH - CODE_RIGHT_PADDING - CODE_PIN_RESERVE - CODE_SAFETY)
-  const layout = layoutShell(command, maxContent, shellMeasure())
+  const blocks = ui.commandBlocks === false
+    ? []
+    : commandStrings
+      .filter((commandString) => commandString.parent === null)
+      .map((commandString) => ({ id: commandString.id, start: commandString.start, end: commandString.end }))
+  const layout = layoutShell(command, maxContent, shellMeasure(), blocks)
   const pinsByEnd = new Map()
   annotations.forEach((annotation, index) => {
     const bucket = pinsByEnd.get(annotation.end)
@@ -572,7 +647,7 @@ function renderCodeLines(command, annotations, ui, pid, explainOperators) {
       hiddenCount = 0
     }
     if (collapsed) hiddenCount += 1
-    rendered.push(renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinned, pid, explainOperators))
+    rendered.push(renderCodeLine(line, collapsed, annotations, pinsByEnd, ui, pinned, pid, explainOperators, commandStrings))
   }
   if (ui.focusMode === true && hiddenCount > 0) {
     rendered.push(`<div class="arf-fold-row" aria-hidden="true"><span class="arf-fold-gutter"></span><i></i><span>${hiddenCount} 行已折叠</span><i></i></div>`)
@@ -580,9 +655,34 @@ function renderCodeLines(command, annotations, ui, pid, explainOperators) {
   return rendered.join('')
 }
 
-function renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled) {
-  if (!annotationEnabled) return ''
+function renderCodeBlocksSection(command, commandStrings, ui, pid) {
+  if (ui.commandBlocks === false) return ''
+  const roots = commandStrings.filter((commandString) => commandString.parent === null)
+  if (roots.length === 0) return ''
+  const cards = roots.map((commandString) => {
+    const active = Number(ui.activeCodeBlock) === commandString.id
+    const wrapper = typeof commandString.wrapper === 'string' && commandString.wrapper !== ''
+      ? `<span class="arf-codeblock-wrapper">${escapeHtml(commandString.wrapper)}</span>`
+      : ''
+    const reason = codeBlockReason(commandString)
+    return `<button type="button" class="arf-codeblock-card${active ? ' arf-codeblock-card--active' : ''}" data-arf-codeblock-card="${commandString.id}" data-action="review-code-block-locate" data-code-block="${commandString.id}" data-pending-id="${pid}" aria-pressed="${active}">
+      <span class="arf-codeblock-top"><span class="arf-codeblock-title">字符串命令 ${commandString.id}</span>${wrapper}<span class="arf-codeblock-loc">L${lineNumberAtOffset(command, commandString.start)}</span></span>
+      <span class="arf-codeblock-reason">${escapeHtml(reason)}</span>
+      <span class="arf-codeblock-locate">定位到命令中的虚线框</span>
+    </button>`
+  }).join('')
+  return `<section class="arf-codeblocks" aria-label="代码块">
+    <div class="arf-rail-head"><span>代码块</span><span class="arf-rail-count">${roots.length}</span><span class="arf-rail-hint">按位置排序</span></div>
+    <div class="arf-codeblock-list">${cards}</div>
+  </section>`
+}
+
+function renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled, commandStrings) {
   const pid = escapeHtml(String(pending.id))
+  const codeBlocks = ui.rawMode === true ? '' : renderCodeBlocksSection(command, commandStrings, ui, pid)
+  if (!annotationEnabled && codeBlocks === '') return ''
+  let annotations = ''
+  if (annotationEnabled) {
   const loading = view.status === 'loading'
   const count = view.status === 'ok' ? view.annotations.length : 0
   const pinned = count === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), count - 1)
@@ -606,9 +706,13 @@ function renderAnnotationsRail(view, pending, review, ui, command, annotationEna
       </button>`)
     })
   }
-  return `<aside class="arf-rail" aria-label="评审批注">
+  annotations = `
     <div class="arf-rail-head"><span>评审批注</span><span class="arf-rail-count">${loading ? '…' : count}</span><span class="arf-rail-hint">${hint}</span></div>
-    <div class="arf-rail-list">${cards.join('')}</div>
+    <div class="arf-rail-list">${cards.join('')}</div>`
+  }
+  return `<aside class="arf-rail" aria-label="评审批注">
+    ${codeBlocks}
+    ${annotations}
   </aside>`
 }
 
@@ -616,13 +720,15 @@ function renderInspector(pending, review, ui, config, view, annotationEnabled, a
   const pid = escapeHtml(String(pending.id))
   const pinned = annotationCount === 0 ? 0 : Math.min(Math.max(0, Number(ui.pinned) || 0), annotationCount - 1)
   const annotations = view.status === 'ok' ? view.annotations : []
+  const commandStrings = extractCommandStrings(command)
   const code = ui.rawMode === true
     ? `<pre class="arf-raw-code" aria-label="原始命令">${escapeHtml(command)}</pre>`
-    : `<div class="arf-code-lines">${renderCodeLines(command, annotations, ui, pid, ui.explainOperators === true)}</div>`
+    : `<div class="arf-code-lines">${renderCodeLines(command, annotations, ui, pid, ui.explainOperators === true, commandStrings)}</div>`
   return `<section class="arf-inspector${annotationEnabled ? '' : ' arf-inspector--single'}" aria-label="命令检查器" aria-busy="${annotating}" data-review-inspector data-arf-pinned="${pinned}" data-arf-hover="${ui.hover === null || ui.hover === undefined ? '' : String(ui.hover)}">
     <div class="arf-stage">
       <div class="arf-stage-bar">
         <span class="arf-panel-label">原始命令</span>
+        <button type="button" role="switch" class="arf-explain-toggle" aria-checked="${ui.commandBlocks !== false}" title="用虚线框住字符串里的命令，并在右侧显示代码块说明" data-action="review-command-blocks" data-pending-id="${pid}"><span class="arf-switch" aria-hidden="true"><i></i></span><span>内嵌命令</span></button>
         <button type="button" role="switch" class="arf-explain-toggle" aria-checked="${ui.explainOperators === true}" title="解释分隔符" data-action="review-explain" data-pending-id="${pid}"><span class="arf-switch" aria-hidden="true"><i></i></span><span>解释分隔符</span></button>
         <div class="arf-stage-tools">
           <button type="button" class="arf-toolbtn arf-toolbtn--icon" aria-pressed="${ui.focusMode === true}" aria-label="${ui.focusMode === true ? '显示全部' : '聚焦问题'}" title="只显示被批注的原始行" data-action="review-focus" data-pending-id="${pid}" ${annotationCount === 0 ? 'disabled' : ''}>${FOCUS_ICON}</button>
@@ -632,7 +738,7 @@ function renderInspector(pending, review, ui, config, view, annotationEnabled, a
       </div>
       <div class="arf-code-viewport" data-review-code>${code}</div>
     </div>
-    ${renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled)}
+    ${renderAnnotationsRail(view, pending, review, ui, command, annotationEnabled, commandStrings)}
   </section>`
 }
 

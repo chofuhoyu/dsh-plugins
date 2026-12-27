@@ -1951,6 +1951,43 @@ function toggleReviewExplain(pid) {
   renderBlockerUi();
 }
 
+function toggleReviewCommandBlocks(pid) {
+  const ui = reviewUiFor(pid);
+  if (!ui) return;
+  ui.commandBlocks = ui.commandBlocks === false;
+  renderBlockerUi();
+}
+
+function selectReviewCodeBlock(pid, cardId) {
+  const ui = reviewUiFor(pid);
+  const id = Number(cardId);
+  if (!ui || !Number.isInteger(id)) return;
+  ui.activeCodeBlock = id;
+  renderBlockerUi();
+}
+
+function locateReviewCodeBlock(pid, cardId) {
+  const ui = reviewUiFor(pid);
+  const id = Number(cardId);
+  if (!ui || !Number.isInteger(id)) return;
+  ui.activeCodeBlock = id;
+  renderBlockerUi();
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      const card = findReviewCard(pid);
+      const target = card?.querySelector(`[data-arf-code-block="${id}"]`);
+      const viewport = card?.querySelector('.arf-code-viewport');
+      if (!(target instanceof HTMLElement) || !(viewport instanceof HTMLElement)) return;
+      const viewportRect = viewport.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const top = viewport.scrollTop + (targetRect.top - viewportRect.top) - 12;
+      const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      viewport.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' });
+      target.focus({ preventScroll: true });
+    });
+  });
+}
+
 function copyReviewCommand(pid) {
   const pending = findPending(pid);
   const command = typeof pending?.review?.command === 'string' ? pending.review.command : '';
@@ -4464,6 +4501,15 @@ function handleDocumentClick(event) {
       break;
     case 'review-explain':
       toggleReviewExplain(actionEl.dataset.pendingId || '');
+      break;
+    case 'review-command-blocks':
+      toggleReviewCommandBlocks(actionEl.dataset.pendingId || '');
+      break;
+    case 'review-code-block':
+      selectReviewCodeBlock(actionEl.dataset.pendingId || '', actionEl.dataset.codeBlock || '');
+      break;
+    case 'review-code-block-locate':
+      locateReviewCodeBlock(actionEl.dataset.pendingId || '', actionEl.dataset.codeBlock || '');
       break;
     case 'review-copy':
       copyReviewCommand(actionEl.dataset.pendingId || '');

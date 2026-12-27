@@ -171,6 +171,71 @@ test('uses the shell layout wrapping at connectors and option groups', () => {
   assert.equal(rows.map((row) => command.slice(row.start, row.end)).join(''), command)
 })
 
+test('wraps commands passed as quoted strings at their own connectors', () => {
+  const command = `ssh -o ConnectTimeout=10 tencent 'echo "== docker"; docker ps --format "{{.Names}}"'`
+  const measure = (value) => Array.from(value).length
+  const layout = layoutShell(command, 60, measure)
+  const rows = layout[0].rows
+  assert.deepEqual(
+    rows.map((row) => command.slice(row.start, row.end).trimEnd()),
+    [
+      `ssh -o ConnectTimeout=10 tencent 'echo "== docker";`,
+      `docker ps --format "{{.Names}}"'`,
+    ],
+  )
+  assert.deepEqual(rows.map((row) => row.indent), [0, 2])
+  assert.equal(rows.map((row) => command.slice(row.start, row.end)).join(''), command)
+  assert.ok(layout[0].tokens.some((token) => token.depth === 1 && token.kind === 'command'))
+})
+
+test('frames quoted command strings and explains them in the code blocks rail', () => {
+  const command = `ssh host 'echo one; echo two'`
+  const review = makeReview({ command })
+  const ui = createReviewUi(review)
+  ui.expanded = true
+  ui.reasonExpanded = true
+  ui.annotationsKey = reviewKey(review)
+  ui.annotations = {
+    status: 'ok',
+    targetLanguage: 'zh-CN',
+    annotations: [{
+      start: command.indexOf('echo one'),
+      end: command.indexOf('echo one') + 'echo one'.length,
+      quote: 'echo one',
+      title: '查询',
+      note: '会执行查询',
+    }],
+  }
+  const html = renderReviewCard(makePending(review), { ui, pendingUi: {}, interactive: true })
+  const toggle = html.indexOf('data-action="review-command-blocks"')
+  const explain = html.indexOf('data-action="review-explain"')
+  assert.ok(toggle >= 0 && explain > toggle, 'command block toggle precedes separator explanations')
+  assert.match(html, /aria-checked="true" title="用虚线框住字符串里的命令，并在右侧显示代码块说明"/)
+  assert.match(html, /data-arf-code-block="1"/)
+  assert.match(html, /class="arf-code-block"/)
+  assert.match(html, /arf-row-gap/)
+  assert.match(html, /<span class="arf-ln">1<\/span>/)
+  assert.match(html, /arf-hit/)
+  assert.match(html, /class="arf-codeblocks"/)
+  assert.match(html, /class="arf-codeblock-card"/)
+  assert.match(html, /data-arf-codeblock-card="1"/)
+  assert.match(html, /class="arf-codeblock-wrapper">ssh</)
+  assert.match(html, /定位到命令中的虚线框/)
+
+  const codeBlockStart = html.indexOf('<section class="arf-codeblocks"')
+  const codeBlockRail = html.slice(codeBlockStart, html.indexOf('</section>', codeBlockStart))
+  assert.match(codeBlockRail, /代码块/)
+  assert.match(codeBlockRail, /会交给 ssh 在远端或独立环境中执行/)
+  assert.doesNotMatch(codeBlockRail, /echo one/)
+
+  ui.commandBlocks = false
+  const inline = renderReviewCard(makePending(review), { ui, pendingUi: {}, interactive: true })
+  assert.match(inline, /aria-checked="false" title="用虚线框住字符串里的命令，并在右侧显示代码块说明"/)
+  assert.doesNotMatch(inline, /data-arf-code-block="1"/)
+  assert.doesNotMatch(inline, /arf-codeblocks/)
+  assert.match(inline, /class="arf-tok arf-tok-cmd">echo</)
+})
+
 test('maps platform Enter chords to approval actions', () => {
   const none = { meta: false, control: false, alt: false, shift: false }
   assert.equal(approvalShortcutAction({ ...none, meta: true }, 'MacIntel'), 'allow')
