@@ -4161,7 +4161,7 @@ function renderSettings() {
               <div class="field">
                 <label class="field-label" for="settingsTranscriptView">工作步骤展示</label>
                 <select class="input" id="settingsTranscriptView" name="transcript_view">
-                  <option value="compact" ${transcriptView === 'compact' ? 'selected' : ''}>简洁（过程合并，默认）</option>
+                  <option value="compact" ${transcriptView === 'compact' ? 'selected' : ''}>简洁（过程分段折叠，默认）</option>
                   <option value="standard" ${transcriptView === 'standard' ? 'selected' : ''}>标准（过程逐项单行）</option>
                   <option value="detailed" ${transcriptView === 'detailed' ? 'selected' : ''}>详细（两行工具卡）</option>
                   <option value="verbose" ${transcriptView === 'verbose' ? 'selected' : ''}>完全展开（全部详情）</option>

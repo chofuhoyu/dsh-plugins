@@ -31,6 +31,7 @@ const MAX_ADMIN_PASSKEYS = 20
 const APP_VIEW_PATHS = new Set(['/new', '/instances', '/keys', '/links', '/storage', '/audit', '/settings'])
 const SESSION_PRELOAD_PATHS = [
   '/relay/assets/session.js',
+  '/relay/assets/transcript.js',
   '/relay/assets/local-cache.js',
   '/relay/assets/theme.js',
   '/relay/assets/viewport.js',
