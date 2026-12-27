@@ -19,14 +19,14 @@ window.__ModuleLoader__.load({
     const IDLE_POLL_MS = 10_000
     const ACTIVE_POLL_MS = 1_000
     const NETWORK_RETRY_MS = 4_000
-    const NOTICE_MS = 4_000
+    const NOTICE_MS = 2_000
 
     const zh = {
       'label': '防休眠',
       'on': '已开启',
       'off': '已关闭',
-      'pendingEnabling': '授权中…',
-      'pendingDisabling': '恢复中…',
+      'pendingEnabling': '授权中',
+      'pendingDisabling': '恢复中',
       'announceOn': '防休眠已开启。合盖后系统保持唤醒，DSH 可以继续运行。',
       'announceOff': '防休眠已关闭。系统恢复正常休眠。',
       'announceEnabling': '防休眠：等待管理员授权。',
@@ -58,8 +58,8 @@ window.__ModuleLoader__.load({
       'label': 'Keep awake',
       'on': 'On',
       'off': 'Off',
-      'pendingEnabling': 'Waiting for admin…',
-      'pendingDisabling': 'Restoring…',
+      'pendingEnabling': 'Waiting for admin',
+      'pendingDisabling': 'Restoring',
       'announceOn': 'Keep awake is on. The Mac stays awake with the lid closed so DSH can keep running.',
       'announceOff': 'Keep awake is off. System sleep works normally.',
       'announceEnabling': 'Keep awake: waiting for administrator approval.',
@@ -91,20 +91,20 @@ window.__ModuleLoader__.load({
 .kaw-control { position:relative; display:inline-flex; align-items:center; min-width:0; max-width:220px; }
 .kaw-chip { appearance:none; display:inline-flex; align-items:center; gap:0; box-sizing:border-box; height:28px; min-width:0; max-width:100%; padding:0 8px 0 9px; border:0.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-sm); background:transparent; color:var(--dsw-alias-label-secondary); font-family:inherit; font-size:13px; font-weight:500; line-height:20px; white-space:nowrap; cursor:pointer; transition:background-color 140ms ease, color 140ms ease, border-color 140ms ease; }
 .kaw-chip[data-on='true'] { color:var(--dsw-alias-label-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 55%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 15%, transparent); }
-.kaw-chip[data-tone='error'] { color:var(--dsw-alias-state-error-primary); border-color:color-mix(in srgb, var(--dsw-alias-state-error-primary) 45%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); }
 .kaw-chip[aria-disabled='true'] { cursor:default; opacity:.72; }
 .kaw-chip[data-pending='true'] { cursor:progress; }
 .kaw-chip:focus-visible { outline:var(--dsw-focus-ring-width, 2px) solid var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary)); outline-offset:2px; }
 @media (hover: hover) {
   .kaw-chip[data-on='true']:hover:not([aria-disabled='true']) { background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 21%, transparent); }
-  .kaw-chip[data-tone='error']:hover:not([aria-disabled='true']) { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 12%, transparent); }
-  .kaw-chip:not([data-on='true']):not([data-tone='error']):hover:not([aria-disabled='true']) { background:var(--dsw-alias-interactive-bg-hover); }
+  .kaw-chip:not([data-on='true']):hover:not([aria-disabled='true']) { background:var(--dsw-alias-interactive-bg-hover); }
 }
 .kaw-glyph { display:inline-flex; flex:none; align-items:center; justify-content:center; width:16px; height:16px; margin-right:6px; }
 .kaw-chip[data-on='true'] .kaw-glyph { color:var(--dsw-alias-state-warn-primary); }
-.kaw-label { display:inline-block; flex:none; min-width:0; overflow:hidden; text-overflow:ellipsis; }
-.kaw-hint { display:inline-block; flex:none; min-width:0; max-width:0; margin-right:6px; overflow:hidden; text-overflow:ellipsis; opacity:0; transition:max-width 220ms ease, opacity 140ms ease; }
-.kaw-chip[data-expanded='true'] .kaw-hint { max-width:160px; opacity:1; }
+.kaw-label { display:inline-block; flex:none; min-width:0; margin-right:6px; overflow:hidden; text-overflow:ellipsis; }
+.kaw-hint { display:inline-flex; flex:none; align-items:center; gap:6px; min-width:0; max-width:0; margin-right:0; overflow:hidden; color:var(--dsw-alias-label-tertiary); opacity:0; transform:translateX(-2px); transition:max-width 260ms cubic-bezier(.25,.1,.25,1), margin-right 260ms cubic-bezier(.25,.1,.25,1), opacity 160ms ease, transform 260ms cubic-bezier(.25,.1,.25,1); }
+.kaw-chip[data-expanded='true'] .kaw-hint { max-width:160px; margin-right:6px; opacity:1; transform:none; }
+.kaw-sep { flex:none; }
+.kaw-hint-text { flex:none; white-space:nowrap; }
 .kaw-track { position:relative; flex:none; box-sizing:border-box; width:24px; height:14px; border-radius:999px; corner-shape:round; background:var(--dsw-alias-border-l2); transition:background-color 140ms ease; }
 .kaw-track[data-on='true'] { background:var(--dsw-alias-state-warn-primary); }
 .kaw-thumb { position:absolute; top:2px; left:2px; width:10px; height:10px; border-radius:50%; corner-shape:round; background:var(--dsw-alias-label-primary); transition:transform 140ms ease; }
@@ -125,6 +125,7 @@ window.__ModuleLoader__.load({
       requesting: false,
       requestDirection: null,
       notice: null,
+      noticeActive: false,
     })
 
     let snapshot = INITIAL
@@ -147,8 +148,8 @@ window.__ModuleLoader__.load({
       clearNoticeTimer()
       noticeTimer = setTimeout(() => {
         noticeTimer = null
-        if (snapshot.notice === null) return
-        publish({ notice: null })
+        if (!snapshot.noticeActive) return
+        publish({ noticeActive: false })
       }, NOTICE_MS)
     }
 
@@ -177,15 +178,21 @@ window.__ModuleLoader__.load({
           lastPhase = phase
           const initial = noticeForPhase(phase)
           next.notice = initial
+          next.noticeActive = initial !== null
           if (initial !== null) armNoticeTimer()
         }
       } else if (phase !== lastPhase) {
         lastPhase = phase
         if (phase !== 'loading' && phase !== 'unsupported') live = phase
         const notice = noticeForTransition(previous, phaseOf(previous), phase)
-        next.notice = notice
-        if (notice !== null) armNoticeTimer()
-        else clearNoticeTimer()
+        if (notice !== null) {
+          next.notice = notice
+          next.noticeActive = true
+          armNoticeTimer()
+        } else {
+          next.noticeActive = false
+          clearNoticeTimer()
+        }
       }
       snapshot = next
       if (live !== null) setLiveCode(live)
@@ -433,17 +440,17 @@ window.__ModuleLoader__.load({
       if (!status.supported && visibleError(status) === null) return null
       const pending = pendingOf(status)
       const notice = status.notice
+      const noticeActive = status.noticeActive === true
       const on = status.enabled === true
       const busy = pending !== null || status.requesting
       const unknown = status.enabled === null
       const blocked = busy || unknown
-      const expanded = pending !== null || notice !== null
+      const expanded = pending !== null || noticeActive
       const hint = pending === 'enabling'
         ? t('pendingEnabling')
         : pending === 'disabling'
           ? t('pendingDisabling')
           : noticeText(notice, t)
-      const errorNotice = notice !== null && (notice === 'unknown' || notice.startsWith('error:'))
       return h(React.Fragment, null,
         h('style', { dangerouslySetInnerHTML: { __html: CSS } }),
         h('span', { className: 'kaw-control' },
@@ -455,7 +462,6 @@ window.__ModuleLoader__.load({
             'data-on': on ? 'true' : 'false',
             'data-pending': busy ? 'true' : undefined,
             'data-expanded': expanded ? 'true' : undefined,
-            'data-tone': errorNotice ? 'error' : undefined,
             'data-unknown': unknown ? 'true' : undefined,
             'aria-label': t('label'),
             'aria-checked': on,
@@ -468,7 +474,12 @@ window.__ModuleLoader__.load({
           },
           h('span', { className: 'kaw-glyph', 'data-icon': on ? 'sun' : 'moon' }, on ? h(SunIcon) : h(MoonIcon)),
           h('span', { className: 'kaw-label' }, t('label')),
-          h('span', { className: 'kaw-hint', 'aria-hidden': expanded ? undefined : 'true' }, expanded ? ` · ${hint}` : ''),
+          h('span', { className: 'kaw-hint', 'aria-hidden': expanded ? undefined : 'true' },
+            hint === ''
+              ? null
+              : h(React.Fragment, null,
+                h('span', { className: 'kaw-sep', 'aria-hidden': true }, '·'),
+                h('span', { className: 'kaw-hint-text' }, hint))),
           h('span', { className: 'kaw-track', 'data-on': on ? 'true' : 'false', 'aria-hidden': true },
             h('span', { className: 'kaw-thumb' })))))
     }
