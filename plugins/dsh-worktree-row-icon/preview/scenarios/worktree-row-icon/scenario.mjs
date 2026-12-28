@@ -1,10 +1,9 @@
 /**
- * Preview data for the row icon: stored Sessions that show how the icon
- * follows worktrees recorded in their logs. One Session started in a worktree,
- * one created and entered one with the worktree tool, one entered an existing
- * worktree with the tool, one returned to the project directory after using
- * one, and one never used one. The real worktree projections own the view
- * values; no model or remote service is used.
+ * Preview data for the row icon: stored Sessions whose current working
+ * directory is inside their worktree, inside a worktree the tool created, back
+ * in the project directory after leaving one, or never inside one. The core
+ * worktree and working-directory projections own the summary values; no model
+ * or remote service is used.
  */
 
 import { mkdirSync } from 'node:fs'
@@ -15,40 +14,31 @@ const WORKTREE_BRANCH = 'preview-worktree-row-icon'
 const BASE_COMMIT = '0123456789abcdef0123456789abcdef01234567'
 const SESSIONS = [
   {
-    id: 'preview-sample-worktree-tool-created',
-    title: '示例会话：工具新建并进入工作树',
+    id: 'preview-sample-worktree-active',
+    title: '示例会话：在自己的工作树中',
     createdAgoMs: 30_000,
+    mode: 'started',
+    worktreeName: 'row-icon-active',
+    user: '确认这个会话正在自己的工作树中运行。',
+    assistant: '这个会话的工作目录位于自己的工作树内，因此会话行应显示分支图标。',
+  },
+  {
+    id: 'preview-sample-worktree-tool-created',
+    title: '示例会话：工具新建的工作树中',
+    createdAgoMs: 90_000,
     mode: 'tool-created',
     worktreeName: 'row-icon-tool-created',
     user: '用 enter_worktree 新建并进入一个工作树。',
-    assistant: '这个会话通过工作树工具新建并进入工作树，因此会话行应显示分支图标。',
-  },
-  {
-    id: 'preview-sample-worktree-tool-entered',
-    title: '示例会话：工具进入已有工作树',
-    createdAgoMs: 90_000,
-    mode: 'tool-entered',
-    worktreeName: 'row-icon-tool-entered',
-    user: '用 enter_worktree 进入已有的工作树。',
-    assistant: '这个会话通过工作树工具进入已有工作树，因此会话行应显示分支图标。',
-  },
-  {
-    id: 'preview-sample-worktree-started',
-    title: '示例会话：启动时在工作树中',
-    createdAgoMs: 150_000,
-    mode: 'started',
-    worktreeName: 'row-icon-started',
-    user: '确认这个会话启动时就在工作树中。',
-    assistant: '这个会话在新建时就请求了工作树，因此会话行应显示分支图标。',
+    assistant: '这个会话当前位于模型新建的工作树中，因此会话行应显示分支图标。',
   },
   {
     id: 'preview-sample-worktree-left',
-    title: '示例会话：曾进入工作树后退出',
+    title: '示例会话：已回到项目目录',
     createdAgoMs: 10 * 60_000,
     mode: 'left',
     worktreeName: 'row-icon-left',
     user: '这个会话已经退出工作树了吗？',
-    assistant: '这个会话曾进入工作树后回到项目目录，因此会话行仍应显示分支图标。',
+    assistant: '这个会话的工作目录已经回到项目目录，因此会话行不应显示工作树图标。',
   },
   {
     id: 'preview-sample-worktree-never',
@@ -78,7 +68,7 @@ function buildEvents(sample, createdAt, projectPath, worktreePath) {
     events.push({ type, data, ...extra, seq: seq++, time: time++ })
   }
 
-  if (sample.mode === 'started') {
+  if (sample.mode === 'started' || sample.mode === 'left') {
     add('plugin:worktree/request', { action: 'request', from: 'refs/heads/main' }, { ignorable: true })
   }
 
@@ -91,7 +81,7 @@ function buildEvents(sample, createdAt, projectPath, worktreePath) {
   }, { surfaceOp: 'append' })
   add('session/title', { title: sample.title, messageSeqs: [], source: { kind: 'user' } })
 
-  if (sample.mode === 'started') {
+  if (sample.mode === 'started' || sample.mode === 'left') {
     add('workspace-root/change', { cwd: worktreePath })
     add('plugin:worktree/created', createdRecord(sample, worktreePath, projectPath), { ignorable: true })
   }
@@ -114,16 +104,9 @@ function buildEvents(sample, createdAt, projectPath, worktreePath) {
     ],
   }, { surfaceOp: 'append' })
 
-  if (sample.mode === 'tool-created' || sample.mode === 'left') {
+  if (sample.mode === 'tool-created') {
     add('workspace-root/change', { cwd: worktreePath })
     add('plugin:worktree/created', createdRecord(sample, worktreePath, projectPath), { ignorable: true })
-  } else if (sample.mode === 'tool-entered') {
-    add('workspace-root/change', { cwd: worktreePath })
-    add('plugin:worktree/entered', {
-      path: worktreePath,
-      branch: WORKTREE_BRANCH,
-      repositoryRoot: projectPath,
-    }, { ignorable: true })
   }
 
   if (sample.mode === 'left') add('workspace-root/change', { cwd: projectPath })
@@ -152,7 +135,8 @@ export default async function apply(preview) {
   await preview.waitFor('worktrees', 20_000)
   const projections = await preview.waitFor('sessionProjections', 20_000)
   await waitForProjection(projections, 'sessionWorktree')
-  await waitForProjection(projections, 'worktreeRowIcon')
+  await waitForProjection(projections, 'worktree')
+  await waitForProjection(projections, 'workingDirectory')
   preview.log('scenario: worktree and projection services are ready')
 
   const projectPath = workingDirectory.defaultDirectory

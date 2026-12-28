@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Ícone de árvore de trabalho na linha",
-    "description": "Mostra um ícone de branch Git depois do horário da sessão assim que seu log registra uma árvore de trabalho Git, tenha ela começado ali ou criado ou entrado em uma com a ferramenta de árvores de trabalho, e mantém o ícone depois de voltar ao diretório do projeto. Requer o serviço de árvores de trabalho do pacote Forge para registrar as árvores de trabalho."
+    "description": "Mostra um ícone de branch Git depois do horário da sessão enquanto seu diretório de trabalho atual está dentro de uma árvore de trabalho, e o oculta quando a sessão volta ao diretório do projeto. Lê os resumos de sessão do núcleo sessionWorktree, worktree e workingDirectory; requer o serviço de árvores de trabalho do pacote Forge para registrar as árvores de trabalho."
   }
 }

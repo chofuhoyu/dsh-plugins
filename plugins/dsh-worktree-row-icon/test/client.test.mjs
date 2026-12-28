@@ -9,7 +9,7 @@ const SLOT = 'sidebar.session.row.trailing'
 const NS = 'worktreeRowIcon'
 const KEY = 'list.worktree'
 
-function loadClient({ fetch } = {}) {
+function loadClient() {
   let factory
   let moduleId
   const window = {
@@ -23,10 +23,6 @@ function loadClient({ fetch } = {}) {
   const context = {
     window,
     console,
-    fetch: fetch ?? (() => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ sessions: [] }),
-    })),
   }
   vm.runInContext(readFileSync(CLIENT_FILE, 'utf8'), vm.createContext(context), {
     filename: CLIENT_FILE,
@@ -38,9 +34,6 @@ function loadClient({ fetch } = {}) {
   const React = {
     createElement(type, props, ...children) {
       return { type, props, children }
-    },
-    useSyncExternalStore(_subscribe, getSnapshot) {
-      return getSnapshot()
     },
   }
   const plugin = factory((specifier) => {
@@ -100,25 +93,34 @@ test('registers the trailing icon and all locale dictionaries', () => {
 
   const dicts = dictionaries.get(NS)
   assert.deepEqual(Object.keys(dicts).sort(), ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh'])
-  assert.equal(dicts.zh[KEY], '使用过工作树')
-  assert.equal(dicts.en[KEY], 'Used a worktree')
+  assert.equal(dicts.zh[KEY], '在自己的工作树中')
+  assert.equal(dicts.en[KEY], 'In its own worktree')
 })
 
-test('renders whenever the Session summary reports a worktree', () => {
+test('renders while the Session works inside a worktree', () => {
   const { plugin, IconGitBranchOutlineRegular } = loadClient()
   const { component } = mount(plugin)
   const t = key => `translated:${key}`
-  const useSessionsFor = inside => selector => selector({
-    byId: { 'session-1': { projectionValues: { worktreeRowIcon: inside } } },
+  const useSessionsFor = values => selector => selector({
+    byId: { 'session-1': { projectionValues: values } },
+  })
+  const render = values => component({
+    sessionId: 'session-1',
+    useSessions: useSessionsFor(values),
+    t,
   })
 
-  assert.equal(component({ sessionId: 'session-1', useSessions: useSessionsFor(undefined), t }), null)
-  assert.equal(component({ sessionId: 'session-1', useSessions: useSessionsFor(false), t }), null)
+  assert.equal(render(undefined), null)
+  assert.equal(render({ worktree: [], workingDirectory: '/repo' }), null)
+  assert.equal(render({
+    worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
+    workingDirectory: '/repo',
+  }), null)
+  assert.equal(render({ worktreeRowIcon: true }), null)
 
-  const element = component({
-    sessionId: 'session-1',
-    useSessions: useSessionsFor(true),
-    t,
+  const element = render({
+    worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
+    workingDirectory: '/repo/.agents/worktrees/task/src',
   })
   assert.equal(element.type, 'span')
   assert.equal(element.props.role, 'img')
@@ -132,71 +134,43 @@ test('renders whenever the Session summary reports a worktree', () => {
   assert.deepEqual({ ...element.children[0].props }, { size: 13 })
 })
 
-test('falls back to the core worktree summary when the host projection is absent', () => {
+test('reads the core sessionWorktree summary when the worktree is the Session starting point', () => {
   const { plugin } = loadClient()
   const { component } = mount(plugin)
   const t = key => `translated:${key}`
-  const useSessionsFor = values => selector => selector({
-    byId: { 'session-1': { projectionValues: values } },
-  })
   const render = values => component({
     sessionId: 'session-1',
-    useSessions: useSessionsFor(values),
+    useSessions: selector => selector({
+      byId: { 'session-1': { projectionValues: values } },
+    }),
     t,
   })
 
   assert.notEqual(render({
-    worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
+    sessionWorktree: { path: '/repo/.agents/worktrees/task' },
     workingDirectory: '/repo',
   }), null)
-  assert.notEqual(render({
-    sessionWorktree: { path: '/repo/.agents/worktrees/task' },
-  }), null)
-  assert.equal(render({ worktree: [], workingDirectory: '/repo/.agents/worktrees/task' }), null)
-  assert.equal(render({}), null)
+  assert.equal(render({ sessionWorktree: null, workingDirectory: '/repo/.agents/worktrees/task' }), null)
 })
 
-test('keeps the host projection authoritative when it is present', () => {
+test('matches Windows worktree paths case-insensitively', () => {
   const { plugin } = loadClient()
   const { component } = mount(plugin)
   const t = key => `translated:${key}`
-  const useSessionsFor = values => selector => selector({
-    byId: { 'session-1': { projectionValues: values } },
-  })
-
-  assert.equal(component({
+  const render = values => component({
     sessionId: 'session-1',
-    useSessions: useSessionsFor({
-      worktreeRowIcon: false,
-      worktree: [{ worktree: { path: '/repo/.agents/worktrees/task' }, owned: true }],
-      workingDirectory: '/repo/.agents/worktrees/task',
+    useSessions: selector => selector({
+      byId: { 'session-1': { projectionValues: values } },
     }),
     t,
-  }), null)
-})
-
-test('renders Sessions reported by the host facts route when the summary has no worktree', async () => {
-  const { plugin } = loadClient({
-    fetch: () => Promise.resolve({
-      ok: true,
-      json: () => Promise.resolve({ sessions: ['session-1'] }),
-    }),
-  })
-  const { component } = mount(plugin)
-  await new Promise(resolve => setTimeout(resolve, 0))
-  const t = key => `translated:${key}`
-  const useSessionsFor = values => selector => selector({
-    byId: { 'session-1': { projectionValues: values } },
   })
 
-  assert.notEqual(component({
-    sessionId: 'session-1',
-    useSessions: useSessionsFor({}),
-    t,
+  assert.notEqual(render({
+    worktree: [{ worktree: { path: 'C:\\repo\\.agents\\worktrees\\task' }, owned: true }],
+    workingDirectory: 'c:/repo/.agents/worktrees/task/src',
   }), null)
-  assert.equal(component({
-    sessionId: 'session-1',
-    useSessions: useSessionsFor({ worktreeRowIcon: false }),
-    t,
+  assert.equal(render({
+    worktree: [{ worktree: { path: 'C:\\repo\\.agents\\worktrees\\task' }, owned: true }],
+    workingDirectory: 'C:\\repo\\.agents\\worktrees\\task-other',
   }), null)
 })

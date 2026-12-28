@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Icono de árbol de trabajo en la fila",
-    "description": "Muestra un icono de rama de git después de la hora de la sesión cuando su registro anota un árbol de trabajo de Git, ya sea que haya empezado allí o haya creado o entrado en uno con la herramienta de árboles de trabajo, y mantiene el icono tras volver al directorio del proyecto. Requiere el servicio de árboles de trabajo del paquete Forge para registrar los árboles de trabajo."
+    "description": "Muestra un icono de rama git después de la hora de la sesión mientras su directorio de trabajo actual está dentro de un árbol de trabajo, y lo oculta cuando la sesión vuelve al directorio del proyecto. Lee los resúmenes de sesión del núcleo sessionWorktree, worktree y workingDirectory; requiere el servicio de árboles de trabajo del paquete Forge para registrar los árboles de trabajo."
   }
 }

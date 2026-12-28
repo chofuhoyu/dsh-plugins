@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Icône d’arbre de travail dans la ligne",
-    "description": "Affiche une icône de branche Git après l’heure de la session dès que son journal inscrit un arbre de travail Git, qu’elle y ait démarré ou qu’elle en ait créé ou intégré un avec l’outil d’arbres de travail, et conserve l’icône après être revenue au répertoire du projet. Nécessite le service d’arbres de travail du paquet Forge pour inscrire les arbres de travail."
+    "description": "Affiche une icône de branche Git après l’heure de la session tant que son répertoire de travail actuel se trouve dans un arbre de travail, et la masque quand la session revient au répertoire du projet. Lit les résumés de session du noyau sessionWorktree, worktree et workingDirectory ; nécessite le service d’arbres de travail du paquet Forge pour inscrire les arbres de travail."
   }
 }
