@@ -46,7 +46,7 @@ window.__ModuleLoader__.load({
       nowLabel: '现在',
       overviewTitle: '自动切换',
       overviewDescOn: '到点时会自动切换到匹配的模型，已打开的会话也会同步。',
-      overviewDescPaused: '自动切换已暂停，会话不会在时段边界变化。',
+      overviewDescPaused: '自动切换已全局暂停，所有会话都不会在时段边界被切换。',
       overviewDescOff: '打开自动切换并保存后，DSH 会按下面的规则选择模型。',
       pendingSave: '自动保存中',
       currentRuleLabel: '当前规则',
@@ -227,13 +227,28 @@ window.__ModuleLoader__.load({
       pinnedOverrideTag: '本会话已固定',
       scheduledTargetLabel: '排班当前目标',
       manualOverrideNote: '这是当前会话在当前时段的一次性临时覆盖；下次排班切换或新建会话会恢复自动排班。',
-      pinnedOverrideNote: '本会话已固定；之后在本会话里换模型也会继续固定到新模型，跨时段保留。其他会话仍按排班。',
-      restoreSchedule: '立即恢复排班',
-      restoreScheduleSuccess: '已恢复自动排班',
+      pinnedOverrideNote: '已固定到本会话：到点不切换，其他会话照常。在本会话里换模型也会继续固定。',
+      restoreSchedule: '恢复跟随排班',
+      restoreScheduleSuccess: '已恢复跟随自动排班',
       popupNext: '下次切换：{at}',
       popupFullRules: '修改时段或模型：设置 → 模型排班',
-      useSession: '仅本会话使用',
-      sessionPinNote: '固定当前会话正在使用的模型；到点不会自动切换，其他会话不受影响。',
+      scopeGlobal: '全局',
+      scopeSession: '仅本会话',
+      currentSessionTitle: '当前会话',
+      sessionModelLabel: '本会话模型',
+      sessionModeFollow: '跟随排班',
+      sessionModePinned: '本会话已固定',
+      sessionModeManual: '临时手动选择',
+      sessionModeUnavailable: '无活动会话',
+      autoSwitchLabel: '自动切换',
+      popScheduleOnNote: '到点自动切换所有会话；关闭开关只暂停自动切换，不会改变已选模型。',
+      popSchedulePausedNote: '已全局暂停：所有会话都不会在时段边界自动切换。',
+      popScheduleOffNote: '自动切换已关闭，可在设置 → 模型排班中启用。',
+      sessionPinNote: '当前跟随自动排班。固定后只锁定本会话正在使用的模型，到点不切换；其他会话照常。',
+      sessionFollowPausedNote: '全局自动切换已暂停，当前会话暂不自动切换。仍可单独固定本会话。',
+      sessionFollowOffNote: '全局自动切换已关闭。仍可单独固定本会话的模型。',
+      pinAction: '固定当前模型',
+      unpinSuccess: '已取消本会话固定',
       sessionPinSuccess: '已在本会话固定当前模型',
       sessionPinUnavailable: '当前会话没有正在使用的模型，无法固定。',
       popupOffNote: '自动切换已关闭，可在「设置 → 模型排班」中启用。',
@@ -278,7 +293,7 @@ window.__ModuleLoader__.load({
       nowLabel: 'Now',
       overviewTitle: 'Automation',
       overviewDescOn: 'Switches to the matching model at each boundary, including sessions that are already open.',
-      overviewDescPaused: 'Automation is paused. Sessions stay on their current models at boundaries.',
+      overviewDescPaused: 'Automation is paused globally. No session switches models at boundaries.',
       overviewDescOff: 'Turn on automation and save to let DSH choose models from the rules below.',
       pendingSave: 'Autosaving',
       currentRuleLabel: 'Current rule',
@@ -459,13 +474,28 @@ window.__ModuleLoader__.load({
       pinnedOverrideTag: 'Pinned to this session',
       scheduledTargetLabel: 'Current scheduled target',
       manualOverrideNote: 'This is a one-off override for this session in the current window; the next switch or a new session returns to the schedule.',
-      pinnedOverrideNote: 'This session is pinned. If you change models here later, the new model stays pinned across windows. Other sessions still follow the schedule.',
-      restoreSchedule: 'Return to schedule now',
-      restoreScheduleSuccess: 'Returned to the automatic schedule',
+      pinnedOverrideNote: 'Pinned to this session: it will not auto-switch at boundaries, and other sessions still follow the schedule. If you change models here later, the new model stays pinned.',
+      restoreSchedule: 'Follow schedule again',
+      restoreScheduleSuccess: 'Now following the automatic schedule',
       popupNext: 'Next switch: {at}',
       popupFullRules: 'Edit windows or models: Settings → Model shift',
-      useSession: 'Use for this session only',
-      sessionPinNote: 'Pins the model this session is currently using. It will not auto-switch at boundaries, and other sessions are unaffected.',
+      scopeGlobal: 'Global',
+      scopeSession: 'This session only',
+      currentSessionTitle: 'This session',
+      sessionModelLabel: 'Session model',
+      sessionModeFollow: 'Following schedule',
+      sessionModePinned: 'Pinned to this session',
+      sessionModeManual: 'Temporary manual',
+      sessionModeUnavailable: 'No active session',
+      autoSwitchLabel: 'Automatic switching',
+      popScheduleOnNote: 'Switches every session at each boundary. Turning this off only pauses automation; it does not change the model already selected.',
+      popSchedulePausedNote: 'Paused globally: no session will auto-switch at schedule boundaries.',
+      popScheduleOffNote: 'Automatic switching is off. Enable it in Settings → Model shift.',
+      sessionPinNote: 'This session follows the schedule. Pinning fixes the model it is currently using: it will not auto-switch at boundaries, while other sessions keep following.',
+      sessionFollowPausedNote: 'Automatic switching is paused globally, so this session will not auto-switch. You can still pin this session on its own.',
+      sessionFollowOffNote: 'Automatic switching is off globally. You can still pin this session’s model on its own.',
+      pinAction: 'Pin current model',
+      unpinSuccess: 'Unpinned this session',
       sessionPinSuccess: 'Pinned the model currently in use to this session',
       sessionPinUnavailable: 'This session has no model in use to pin.',
       popupOffNote: 'Automation is off. Enable it in Settings → Model shift.',
@@ -1062,22 +1092,29 @@ window.__ModuleLoader__.load({
 .ms-badge-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ms-badge-caret { flex:none; display:inline-flex; color:var(--dsw-alias-label-secondary); transition:transform 140ms ease; }
 .ms-badge[aria-expanded="true"] .ms-badge-caret { transform:rotate(180deg); }
-.ms-pop { box-sizing:border-box; position:fixed; z-index:1200; width:356px; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow-y:auto; overscroll-behavior:contain; padding:14px; display:flex; flex-direction:column; gap:10px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl); background:var(--dsw-alias-bg-layer-2); box-shadow:var(--dsw-elevation-prominent); font-size:12px; animation:ms-pop-in 140ms ease-out; }
+.ms-pop { box-sizing:border-box; position:fixed; z-index:1200; width:368px; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow-y:auto; overscroll-behavior:contain; padding:14px; display:flex; flex-direction:column; gap:10px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-xl); background:var(--dsw-alias-bg-layer-2); box-shadow:var(--dsw-elevation-prominent); font-size:12px; animation:ms-pop-in 140ms ease-out; }
 @keyframes ms-pop-in { from { opacity:0; transform:translateY(4px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
 .ms-pop-head { display:flex; align-items:flex-start; gap:10px; }
 .ms-pop-heading { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
 .ms-pop-title { margin:0; font-size:14px; line-height:22px; font-weight:500; color:var(--dsw-alias-label-primary); }
 .ms-pop-state { display:flex; align-items:center; gap:6px; font-size:11px; line-height:16px; color:var(--dsw-alias-label-secondary); }
 .ms-pop-head-actions { flex:none; display:flex; align-items:center; gap:2px; margin:-2px -2px 0 0; }
-.ms-pop-current { display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:var(--dsw-radius-lg); background:color-mix(in srgb, var(--dsw-alias-label-primary) 4%, transparent); }
 .ms-pop-current-name { margin:0; font-size:13px; line-height:20px; font-weight:500; color:var(--dsw-alias-label-primary); overflow-wrap:anywhere; }
 .ms-pop-current-target { margin:0; color:var(--dsw-alias-label-secondary); overflow-wrap:anywhere; }
 .ms-pop-current-next { margin-top:3px; font-size:11px; line-height:16px; color:var(--dsw-alias-label-secondary); }
-.ms-pop-override { display:flex; flex-direction:column; gap:3px; padding:10px 12px; border:.5px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 36%, transparent); border-radius:var(--dsw-radius-lg); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 9%, transparent); }
-.ms-pop-override-head { display:flex; align-items:center; gap:6px; margin-bottom:3px; }
-.ms-pop-override-head .ms-btn { margin-left:auto; }
-.ms-pop-override-icon { display:inline-flex; color:var(--ms-warn-ink); }
-.ms-pop-override .ms-pop-note { margin-top:4px; color:var(--dsw-alias-label-primary); }
+.ms-pop-card { display:flex; flex-direction:column; gap:8px; padding:11px 12px; border:.5px solid var(--dsw-alias-border-l2); border-radius:var(--dsw-radius-lg); background:color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent); }
+.ms-pop-card-session { background:transparent; }
+.ms-pop-card-session[data-mode="pinned"], .ms-pop-card-session[data-mode="manual"] { border-color:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 36%, transparent); background:color-mix(in srgb, var(--dsw-alias-state-warn-primary) 7%, transparent); }
+.ms-pop-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:22px; }
+.ms-pop-card-title { display:flex; align-items:center; gap:6px; min-width:0; }
+.ms-pop-card-title-text { font-size:12px; line-height:18px; font-weight:600; color:var(--dsw-alias-label-primary); }
+.ms-scope-chip { display:inline-flex; align-items:center; flex:none; height:18px; padding:0 6px; border-radius:999px; background:color-mix(in srgb, var(--dsw-alias-label-primary) 7%, transparent); color:var(--dsw-alias-label-secondary); font-size:10px; line-height:18px; font-weight:500; white-space:nowrap; }
+.ms-scope-chip[data-scope="session"] { background:color-mix(in srgb, var(--dsw-alias-brand-primary) 12%, transparent); color:var(--dsw-alias-brand-primary); }
+.ms-pop-card-head > .ms-switch, .ms-pop-card-head > .ms-tag { flex:none; }
+.ms-pop-rule, .ms-pop-session-model { display:flex; flex-direction:column; gap:1px; }
+.ms-pop-rule { padding-top:8px; border-top:.5px solid var(--dsw-alias-border-l2); }
+.ms-pop-rule .ms-focus-label, .ms-pop-session-model .ms-focus-label { margin-bottom:1px; }
+.ms-pop-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:2px; }
 .ms-pop-note { margin:0; font-size:11px; line-height:17px; color:var(--dsw-alias-label-secondary); }
 .ms-pop-note-active { color:var(--ms-warn-ink); }
 .ms-pop-controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -1086,9 +1123,6 @@ window.__ModuleLoader__.load({
 .ms-pop-toggle { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
 .ms-pop-toggle-text { min-width:0; display:flex; flex-direction:column; gap:3px; }
 .ms-pop-toggle .ms-switch { flex:none; margin-top:1px; }
-.ms-pop-pin { display:flex; align-items:center; gap:10px; }
-.ms-pop-pin .ms-btn { flex:none; }
-.ms-pop-pin .ms-pop-note { flex:1; min-width:0; }
 .ms-pop-section-title { margin:0; font-size:12px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-primary); }
 .ms-pop-form { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
 .ms-pop-form .ms-select { height:32px; font-size:12px; border-radius:var(--dsw-radius-sm); }
@@ -2192,11 +2226,11 @@ window.__ModuleLoader__.load({
         : current ? selectionKeyOf(current) : ''
       const active = Boolean(status && status.enabled && !status.paused && scheduledKey)
       let override = null
-      if (active && actualKey) {
+      if (actualKey) {
         const pinnedConfirmed = Boolean(sessionInfo && sessionInfo.mode === 'pinned'
           && selectionKeyOf(sessionInfo.current) === actualKey)
         if (pinnedConfirmed) override = 'pinned'
-        else if (actualKey !== scheduledKey) override = 'manual'
+        else if (active && actualKey !== scheduledKey) override = 'manual'
       }
       const actualName = actualSelection
         ? modelLabelOf(catalog, actualSelection) || `${actualSelection.provider} / ${actualSelection.model}`
@@ -2208,7 +2242,7 @@ window.__ModuleLoader__.load({
         const viewportWidth = window.innerWidth || 1024
         const viewportHeight = window.innerHeight || 768
         const rect = btnRef.current.getBoundingClientRect()
-        const width = Math.min(356, Math.max(240, viewportWidth - margin * 2))
+        const width = Math.min(368, Math.max(240, viewportWidth - margin * 2))
         const left = Math.max(margin, Math.min(rect.left, viewportWidth - width - margin))
         const spaceAbove = Math.max(0, rect.top - margin * 2)
         const spaceBelow = Math.max(0, viewportHeight - rect.bottom - margin * 2)
@@ -2300,19 +2334,30 @@ window.__ModuleLoader__.load({
         setFailure(null)
         setMessage(null)
         try {
-          const target = sessionInfo && sessionInfo.target
-            ? sessionInfo.target
-            : current ? { provider: current.provider, model: current.model } : null
           if (!sessionId) throw new Error(t('missingSession'))
-          if (!target) throw new Error(t('noActiveRule'))
-          const data = await call('POST', 'select', {
-            sessionId,
-            provider: target.provider,
-            model: target.model,
-          }, t)
+          let data
+          let notice
+          if (status.enabled && !status.paused) {
+            const target = sessionInfo && sessionInfo.target
+              ? sessionInfo.target
+              : current ? { provider: current.provider, model: current.model } : null
+            if (!target) throw new Error(t('noActiveRule'))
+            data = await call('POST', 'select', {
+              sessionId,
+              provider: target.provider,
+              model: target.model,
+            }, t)
+            notice = t('restoreScheduleSuccess')
+          } else {
+            // While automation is paused or off, leaving the pin must not move
+            // the session to the scheduled target. Just forget the pin so the
+            // session follows the schedule again once automation resumes.
+            data = await call('POST', 'unpin', { sessionId }, t)
+            notice = t('unpinSuccess')
+          }
           if (data && data.schedule) setStatus(data)
           else await refresh()
-          setMessage(t('restoreScheduleSuccess'))
+          setMessage(notice)
         } catch (error_) {
           setFailure(error_.message || String(error_))
         } finally {
@@ -2391,7 +2436,18 @@ window.__ModuleLoader__.load({
       ].filter(Boolean) : [error || t('loadingShort')]
 
       const official = status ? DeepSeekMeta(status, t) : null
-      const showingCurrent = Boolean(current && status && status.enabled && !status.paused)
+      const scheduleRunning = Boolean(status && status.enabled && !status.paused)
+      const scheduleNote = !status || !status.enabled
+        ? t('popScheduleOffNote')
+        : status.paused ? t('popSchedulePausedNote') : t('popScheduleOnNote')
+      const sessionModeLabel = !actualSelection
+        ? t('sessionModeUnavailable')
+        : override === 'manual' ? t('sessionModeManual') : override === 'pinned' ? t('sessionModePinned') : t('sessionModeFollow')
+      const sessionNote = override === 'pinned' ? t('pinnedOverrideNote')
+        : override === 'manual' ? t('manualOverrideNote')
+          : !status || !status.enabled ? t('sessionFollowOffNote')
+            : status.paused ? t('sessionFollowPausedNote')
+              : t('sessionPinNote')
       const planFallback = status && status.planFallback ? status.planFallback : null
       const fallbackEnabled = Boolean(status && status.schedule && status.schedule.officialFallback === true)
       const fallbackMissing = Boolean(planFallback && planFallback.available === false)
@@ -2404,39 +2460,55 @@ window.__ModuleLoader__.load({
         : h(React.Fragment, null,
             status.lastError ? h('div', { className: 'ms-pop-error', role: 'alert' },
               h(Icon, { name: 'alert', size: 14 }), h('span', null, status.lastError)) : null,
-            override ? h('div', { className: 'ms-pop-override', 'data-mode': override },
-              h('div', { className: 'ms-pop-override-head' },
-                h('span', { className: 'ms-pop-override-icon', 'aria-hidden': 'true' }, h(Icon, { name: 'alert', size: 15 })),
-                h('span', { className: 'ms-tag ms-tag-warn' }, override === 'manual' ? t('manualOverrideTag') : t('pinnedOverrideTag')),
-                h('button', {
-                  type: 'button',
-                  className: 'ms-btn ms-btn-secondary ms-btn-xs',
-                  disabled: Boolean(busy) || !scheduledKey,
-                  onClick: restoreSchedule,
-                },
-                  h('span', { className: 'ms-btn-icon' }, h(Icon, { name: 'refresh', size: 13 })),
-                  busy === 'restore' ? t('working') : t('restoreSchedule'))),
-              h('p', { className: 'ms-pop-current-name' }, actualName),
-              h('p', { className: 'ms-pop-current-target ms-mono' }, `${actualSelection.provider} / ${actualSelection.model}`),
-              h('p', { className: 'ms-pop-note' }, override === 'manual' ? t('manualOverrideNote') : t('pinnedOverrideNote'))) : null,
-            h('div', { className: 'ms-pop-current' },
-              h('span', { className: 'ms-focus-label' }, showingCurrent ? (override ? t('scheduledTargetLabel') : t('currentRuleLabel')) : t('overviewTitle')),
-              showingCurrent
-                ? h(React.Fragment, null,
+            h('div', { className: 'ms-pop-card ms-pop-card-schedule', 'data-running': scheduleRunning ? '1' : '0' },
+              h('div', { className: 'ms-pop-card-head' },
+                h('div', { className: 'ms-pop-card-title' },
+                  h('span', { className: 'ms-pop-card-title-text' }, t('overviewTitle')),
+                  h('span', { className: 'ms-scope-chip', 'data-scope': 'global' }, t('scopeGlobal'))),
+                status.enabled ? h(Switch, {
+                  checked: !status.paused,
+                  disabled: Boolean(busy),
+                  label: t('autoSwitchLabel'),
+                  title: status.paused ? t('resumeAuto') : t('pauseAuto'),
+                  onChange: togglePause,
+                }) : null),
+              h('p', { className: 'ms-pop-note' }, scheduleNote),
+              current
+                ? h('div', { className: 'ms-pop-rule' },
+                    h('span', { className: 'ms-focus-label' }, t('currentRuleLabel')),
                     h('p', { className: 'ms-pop-current-name' }, localizedRuleLabel(current, t)),
-                    h('p', { className: 'ms-pop-current-target ms-mono' }, `${current.provider} / ${current.model}`))
-                : h('p', { className: 'ms-pop-current-name' }, !status.enabled ? t('overviewDescOff') : !status.paused ? t('noCurrentRuleHint') : t('overviewDescPaused')),
-              showingCurrent && status.nextSwitchAt
-                ? h('span', { className: 'ms-pop-current-next' }, t('popupNext', { at: timeText(status.nextSwitchAt, status.timeZone) })) : null),
-            status.enabled ? h('div', { className: 'ms-pop-controls' },
-              h('button', {
-                type: 'button',
-                className: `ms-btn ms-btn-lg ${status.paused ? 'ms-btn-resume' : 'ms-btn-pause'}`,
-                disabled: Boolean(busy),
-                onClick: togglePause,
-              },
-                h('span', { className: 'ms-btn-icon' }, h(Icon, { name: status.paused ? 'play' : 'pause', size: 16 })),
-                busy === 'pause' ? t('working') : status.paused ? t('resumeAuto') : t('pauseAuto'))) : null,
+                    h('p', { className: 'ms-pop-current-target ms-mono' }, `${current.provider} / ${current.model}`),
+                    status.nextSwitchAt
+                      ? h('span', { className: 'ms-pop-current-next' }, t('popupNext', { at: timeText(status.nextSwitchAt, status.timeZone) }))
+                      : null)
+                : h('p', { className: 'ms-pop-note' }, t('noCurrentRuleHint'))),
+            h('div', { className: 'ms-pop-card ms-pop-card-session', 'data-mode': override || 'follow' },
+              h('div', { className: 'ms-pop-card-head' },
+                h('div', { className: 'ms-pop-card-title' },
+                  h('span', { className: 'ms-pop-card-title-text' }, t('currentSessionTitle')),
+                  h('span', { className: 'ms-scope-chip', 'data-scope': 'session' }, t('scopeSession'))),
+                h('span', { className: `ms-tag ${override ? 'ms-tag-warn' : 'ms-tag-neutral'}` }, sessionModeLabel)),
+              actualSelection
+                ? h(React.Fragment, null,
+                    h('div', { className: 'ms-pop-session-model' },
+                      h('span', { className: 'ms-focus-label' }, t('sessionModelLabel')),
+                      h('p', { className: 'ms-pop-current-name' }, actualName),
+                      h('p', { className: 'ms-pop-current-target ms-mono' }, `${actualSelection.provider} / ${actualSelection.model}`)),
+                    h('p', { className: 'ms-pop-note' }, sessionNote),
+                    h('div', { className: 'ms-pop-actions' },
+                      override !== 'pinned' ? h('button', {
+                        type: 'button',
+                        className: `ms-btn ${override ? 'ms-btn-secondary' : 'ms-btn-primary'} ms-btn-sm`,
+                        disabled: Boolean(busy),
+                        onClick: pinCurrent,
+                      }, busy === 'session' ? t('working') : t('pinAction')) : null,
+                      override ? h('button', {
+                        type: 'button',
+                        className: 'ms-btn ms-btn-secondary ms-btn-sm',
+                        disabled: Boolean(busy) || (scheduleRunning && !scheduledKey),
+                        onClick: restoreSchedule,
+                      }, busy === 'restore' ? t('working') : t('restoreSchedule')) : null))
+                : h('p', { className: 'ms-pop-note' }, t('sessionPinUnavailable'))),
             h('div', { className: 'ms-pop-divider' }),
             h('div', { className: 'ms-pop-toggle' },
               h('div', { className: 'ms-pop-toggle-text' },
@@ -2451,15 +2523,6 @@ window.__ModuleLoader__.load({
                 label: t('officialFallback'),
                 onChange: setOfficialFallback,
               })),
-            h('div', { className: 'ms-pop-divider' }),
-            h('div', { className: 'ms-pop-pin' },
-              h('button', {
-                type: 'button',
-                className: 'ms-btn ms-btn-secondary ms-btn-xs',
-                disabled: Boolean(busy) || !actualSelection,
-                onClick: pinCurrent,
-              }, busy === 'session' ? t('working') : t('useSession')),
-              h('p', { className: 'ms-pop-note' }, actualSelection ? t('sessionPinNote') : t('sessionPinUnavailable'))),
             message ? h('div', { className: 'ms-pop-message', role: 'status' }, h(Icon, { name: 'check', size: 14 }), message) : null,
             failure ? h('div', { className: 'ms-pop-error', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', null, failure)) : null,
             h('div', { className: 'ms-pop-footer' }, t('popupFullRules')))

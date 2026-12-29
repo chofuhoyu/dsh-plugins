@@ -493,10 +493,10 @@ export function apply(ctx) {
       && rule && planFallback.ruleId === rule.id && planFallback.targetKey === primaryKey
       && currentKey === primaryKey && targetKey !== primaryKey)
     let mode = null
-    if (active && currentKey) {
+    if (currentKey) {
       const pinned = explicitPins.get(sessionId)
       if (pinned === currentKey) mode = 'pinned'
-      else if (targetKey && currentKey !== targetKey && !keepingPlanTarget) mode = 'manual'
+      else if (active && targetKey && currentKey !== targetKey && !keepingPlanTarget) mode = 'manual'
     }
     const manual = manualSelections.get(sessionId)
     return {
@@ -960,6 +960,20 @@ export function apply(ctx) {
           target: ruleKey(selection),
         })
         console.log(`${LOG} 固定当前会话 ${sessionId.slice(-8)} -> ${ruleKey(selection)}`)
+        sendJson(res, 200, await snapshot(sessionId))
+        return
+      }
+      if (method === 'POST' && route === 'unpin') {
+        const sessionId = typeof body?.sessionId === 'string' ? body.sessionId : ''
+        if (!sessionId) {
+          sendJson(res, 400, { ok: false, error: '缺少 sessionId' })
+          return
+        }
+        explicitPins.delete(sessionId)
+        manualSelections.delete(sessionId)
+        // Leaving a pin never selects a model by itself. With automation
+        // paused or off this leaves the session where it is; the next resume
+        // or boundary applies the schedule again.
         sendJson(res, 200, await snapshot(sessionId))
         return
       }

@@ -174,3 +174,18 @@ test('the quick panel exposes the plan fallback switch and stays inside the view
   assert.match(source, /pos\.top !== undefined \? \{ top:/)
   assert.doesNotMatch(source, /sessionPinFollowNote/)
 })
+
+test('quick panel keeps session state and actions together, separate from global pause', () => {
+  const source = fs.readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+  const scheduleStart = source.indexOf("className: 'ms-pop-card ms-pop-card-schedule'")
+  const sessionStart = source.indexOf("className: 'ms-pop-card ms-pop-card-session'")
+  const fallbackStart = source.indexOf("className: 'ms-pop-toggle'")
+  assert.ok(scheduleStart > 0 && sessionStart > scheduleStart && fallbackStart > sessionStart)
+  assert.match(source, /data-scope': 'global'/)
+  assert.match(source, /data-scope': 'session'/)
+  const pinInSession = source.indexOf('onClick: pinCurrent', sessionStart)
+  const restoreInSession = source.indexOf('onClick: restoreSchedule', sessionStart)
+  assert.ok(pinInSession > sessionStart && pinInSession < fallbackStart, 'pin action must stay inside the session card')
+  assert.ok(restoreInSession > sessionStart && restoreInSession < fallbackStart, 'restore action must stay inside the session card')
+  assert.match(source, /call\('POST', 'unpin', \{ sessionId \}/)
+})

@@ -888,9 +888,9 @@ test('a quick-panel pin captures the model actually in use and follows later cha
     status = await sessionStatus()
     assert.equal(status.mode, 'pinned')
 
-    // Pause keeps the pin but hides it behind the paused state.
+    // Pause keeps the pin visible; the session stays where it is.
     await harness.pause(true)
-    assert.equal((await sessionStatus()).mode, null)
+    assert.equal((await sessionStatus()).mode, 'pinned')
     await harness.pause(false)
     assert.equal((await sessionStatus()).mode, 'pinned')
     assert.deepEqual(agent.selected.at(-1), { provider: 'deepseek-official', model: 'deepseek-pro' })
@@ -945,6 +945,35 @@ test('quick-panel pin validates the session before recording it', async () => {
     assert.equal(missing.status, 400)
     const unknown = await harness.request('POST', '/plugins/dsh-model-shift/__ms/pin', { sessionId: 'nope' })
     assert.equal(unknown.status, 404)
+  } finally {
+    await harness.cleanup()
+  }
+})
+
+test('unpinning while paused clears the session pin without switching models', async () => {
+  const agent = makeAgent('main', { provider: 'deepseek-account', model: 'deepseek-flash' })
+  const harness = createHarness({
+    agents: [agent],
+    providers: providersWithAccount,
+    defaultSelection: { provider: 'deepseek-account', model: 'deepseek-flash' },
+  })
+  const sessionStatus = async () => (await harness.request('GET', '/plugins/dsh-model-shift/__ms/status?sessionId=main')).json.session
+  try {
+    await harness.configure(alwaysSchedule('deepseek-account', 'deepseek-flash'))
+    const pinned = await harness.request('POST', '/plugins/dsh-model-shift/__ms/pin', { sessionId: 'main' })
+    assert.equal(pinned.status, 200)
+    assert.equal(pinned.json.session.mode, 'pinned')
+    await harness.pause(true)
+    assert.equal((await sessionStatus()).mode, 'pinned')
+    const selections = agent.selected.length
+    const unpinned = await harness.request('POST', '/plugins/dsh-model-shift/__ms/unpin', { sessionId: 'main' })
+    assert.equal(unpinned.status, 200)
+    assert.equal(unpinned.json.paused, true)
+    assert.equal(unpinned.json.session.mode, null)
+    assert.deepEqual(unpinned.json.session.current, { provider: 'deepseek-account', model: 'deepseek-flash' })
+    assert.equal(agent.selected.length, selections, 'unpinning while paused must not select a model')
+    const missing = await harness.request('POST', '/plugins/dsh-model-shift/__ms/unpin', {})
+    assert.equal(missing.status, 400)
   } finally {
     await harness.cleanup()
   }
