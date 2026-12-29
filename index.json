@@ -282,6 +282,19 @@
       },
       "versions": [
         {
+          "version": "0.3.1",
+          "publishTimestamp": 1798555651,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/chofuhoyu/dsh-plugins",
+            "commit": "e2bb88211a70ef2930cc9d0bb7782fa699904395",
+            "path": "plugins/dsh-model-shift"
+          },
+          "engines": {
+            "dsh": "^0.4.0-rc.1"
+          }
+        },
+        {
           "version": "0.3.0",
           "publishTimestamp": 1798364991,
           "source": {
@@ -640,7 +653,7 @@
           "ark"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 1971
+          "npm_weekly_downloads": 1853
         }
       },
       "versions": [
@@ -713,11 +726,67 @@
     {
       "name": "dsh-cost-meter",
       "title": {
-        "en": "dsh-cost-meter",
+        "en": "Cost meter (dsh-cost-meter)",
+        "ar": "مقياس التكلفة (dsh-cost-meter)",
+        "bn": "খরচের হিসাব (dsh-cost-meter)",
+        "cs": "Měřič nákladů (dsh-cost-meter)",
+        "de": "Kostenmessung (dsh-cost-meter)",
+        "el": "Μέτρηση κόστους (dsh-cost-meter)",
+        "es": "Medidor de costes (dsh-cost-meter)",
+        "fa": "هزینه‌سنج (dsh-cost-meter)",
+        "fr": "Suivi des coûts (dsh-cost-meter)",
+        "he": "מד עלויות (dsh-cost-meter)",
+        "hi": "खर्च का हिसाब (dsh-cost-meter)",
+        "hu": "Költségmérő (dsh-cost-meter)",
+        "id": "Pengukur Biaya (dsh-cost-meter)",
+        "it": "Monitoraggio dei costi (dsh-cost-meter)",
+        "ja": "料金メーター (dsh-cost-meter)",
+        "ko": "비용 측정 (dsh-cost-meter)",
+        "ms": "Meter kos (dsh-cost-meter)",
+        "nl": "Kostenmeter (dsh-cost-meter)",
+        "pl": "Licznik kosztów (dsh-cost-meter)",
+        "pt": "Medidor de custos (dsh-cost-meter)",
+        "ro": "Monitor de costuri (dsh-cost-meter)",
+        "ru": "Учёт расходов (dsh-cost-meter)",
+        "sv": "Kostnadsmätare (dsh-cost-meter)",
+        "th": "เครื่องวัดค่าใช้จ่าย (dsh-cost-meter)",
+        "tr": "Maliyet ölçer (dsh-cost-meter)",
+        "uk": "Облік витрат (dsh-cost-meter)",
+        "ur": "لاگت کا میٹر (dsh-cost-meter)",
+        "vi": "Theo dõi chi phí (dsh-cost-meter)",
+        "zh-tw": "費用計量 (dsh-cost-meter)",
         "zh": "费用计量 (dsh-cost-meter)"
       },
       "description": {
-        "en": "DeepSeek Harness 会话费用统计插件:本会话成本、当日费用、历史记录与官方价格同步,支持多厂商多模型价格计费(内置 1,000 多条渠道与模型价格记录，支持自动匹配)、主流 Coding Plan 订阅额度查询与显示(含 TokenPlus、OpenKodo、Ollama Cloud、WorkBuddy 官方积分、OpenDesign 工作区查询、含小米 MiMo Token Plan 控制台 Cookie 查询、SCNet Token Plan 官网用量查询和本地 Credits 估算与火山方舟 Coding Plan 与 Agent Plan 独立额度、千问 Token Plan 阿里云 AccessKey 查询)、自定义 Provider 余额查询(可配任意 HTTP 端点)与余额进度条、峰谷计价时段显示与切换前弹窗/系统通知提醒(位置/提前量/类型可配),界面中英双语。Session cost tracking plugin for DeepSeek Harness: per-conversation cost, daily totals, history and official price sync, with multi-vendor model pricing (over 1,000 provider and model entries with auto-matching), Coding Plan quota queries & display for multiple providers (including TokenPlus, OpenKodo, Ollama Cloud, WorkBuddy official credits, OpenDesign workspace queries, Xiaomi MiMo Token Plan via console cookie, SCNet Token Plan console usage and local credit estimates and separate Volcano Ark Coding Plan and Agent Plan quotas, plus Qwen Token Plan via Alibaba Cloud AccessKey), plan/API dual-track billing with per-1% & full-window Token Plan usage estimates, custom provider balance lookup (configurable HTTP endpoint) and balance progress bar, plus peak/off-peak pricing display with pre-switch popup & system-notification alerts (position / lead time / type configurable), in a bilingual (Chinese/English) UI.",
+        "en": "Track tokens and costs per session, check provider balances and get alerts before peak and off-peak prices change.",
+        "ar": "مقياس التكلفة: إحصاءات الرموز والتكلفة لكل جلسة، مع أرصدة المزوّدين وتنبيهات أسعار الذروة وخارجها",
+        "bn": "খরচের হিসাব: সেশনভিত্তিক টোকেন ও খরচের পরিসংখ্যান, প্রোভাইডারদের ব্যালেন্স এবং পিক ও অফ-পিক দরের সতর্কতা",
+        "cs": "Sleduje spotřebu tokenů a náklady podle relace, zobrazuje zůstatky u poskytovatelů a upozorňuje na změny sazeb ve špičce a mimo ni.",
+        "de": "Erfasst Tokenverbrauch und Kosten pro Sitzung, zeigt das Guthaben der Anbieter und erinnert an Wechsel zwischen Haupt- und Nebenzeitpreisen",
+        "el": "Μέτρηση κόστους: στατιστικά token και κόστους ανά συνεδρία, υπόλοιπα παρόχων και ειδοποιήσεις τιμολόγησης εντός και εκτός αιχμής",
+        "es": "Medidor de costes: calcula los tokens y el coste por sesión, muestra los saldos de los proveedores y avisa de los cambios entre tarifas punta y valle.",
+        "fa": "هزینه‌سنج، آمار توکن و هزینهٔ هر نشست، نمایش موجودی ارائه‌دهندگان و هشدار تعرفه‌های اوج مصرف و کم‌باری",
+        "fr": "Suivi des coûts et des tokens par session, avec soldes des fournisseurs et alertes de changement de tarif entre heures pleines et heures creuses",
+        "he": "מד עלויות המציג צריכת טוקנים ועלות לכל שיחה, יתרות אצל ספקים שונים והתראות על תעריפי שיא ושפל",
+        "hi": "खर्च का हिसाब: हर सत्र के टोकन और खर्च के आँकड़े, अलग-अलग प्रदाताओं के बैलेंस और पीक व ऑफ़-पीक दरों के रिमाइंडर",
+        "hu": "Költségmérő a tokenhasználat és a költségek munkamenetenkénti követéséhez, szolgáltatói egyenlegekkel és díjváltási figyelmeztetésekkel",
+        "id": "Pengukur Biaya menghitung token dan biaya per sesi, menampilkan saldo tiap penyedia, dan mengingatkan saat tarif jam sibuk dan sepi berganti",
+        "it": "Monitoraggio dei costi e dei token per sessione, con saldi dei provider e avvisi sulle tariffe per fascia oraria",
+        "ja": "料金メーターはセッションごとにトークン数と料金を集計します。各プロバイダーの残高表示と時間帯別料金の切り替え通知にも対応しています",
+        "ko": "세션별 토큰 사용량과 비용을 집계하고 제공업체별 잔액 및 시간대별 요금 전환 알림을 제공합니다",
+        "ms": "Meter kos: Jejaki token dan kos mengikut sesi, semak baki setiap penyedia dan terima peringatan kadar puncak dan luar puncak.",
+        "nl": "Houd tokens en kosten per sessie bij, bekijk het saldo per aanbieder en ontvang meldingen over piek- en daltarieven.",
+        "pl": "Licznik kosztów pokazuje zużycie tokenów i koszty każdej sesji, salda u dostawców oraz przypomnienia o zmianach taryf w szczycie i poza nim.",
+        "pt": "Monitore tokens e custos por sessão, consulte o saldo de cada provedor e receba avisos sobre tarifas de pico e fora de pico.",
+        "ro": "Monitor de costuri: urmărește tokenurile și costurile pe sesiune, afișează soldurile furnizorilor și avertizează la schimbarea tarifelor orare",
+        "ru": "Учёт расходов: токены и стоимость по сессиям, балансы провайдеров и напоминания о пиковых и льготных тарифах",
+        "sv": "Kostnadsmätare som visar tokenförbrukning och kostnad per session, saldon hos olika leverantörer och påminnelser om hög- och lågtrafikpriser",
+        "th": "เครื่องวัดค่าใช้จ่าย สรุปโทเคนและค่าใช้จ่ายแยกตามเซสชัน พร้อมยอดคงเหลือของผู้ให้บริการแต่ละรายและการแจ้งเตือนราคาในและนอกช่วงพีก",
+        "tr": "Maliyet ölçer, oturum başına token kullanımını ve maliyeti izler, sağlayıcı bakiyelerini gösterir ve yoğun/düşük tarife geçişlerinde uyarır.",
+        "uk": "Облік витрат за сеансами з підрахунком токенів, балансами постачальників і нагадуваннями про пікові й позапікові тарифи",
+        "ur": "لاگت کا میٹر ہر سیشن کے ٹوکن اور لاگت کا حساب رکھتا ہے، مختلف فراہم کنندگان کا بیلنس دکھاتا ہے اور طلب کے لحاظ سے نرخ بدلنے کی یاد دہانی کراتا ہے۔",
+        "vi": "Thống kê token và chi phí theo phiên, hiển thị số dư của từng nhà cung cấp và nhắc khi giá chuyển giữa giờ cao điểm và thấp điểm",
+        "zh-tw": "費用計量：依對話統計 token 與成本，提供各供應商餘額及尖離峰計價提醒",
         "zh": "费用计量：按会话统计 token 与成本，含各厂商余额与峰谷计价提醒"
       },
       "homepage": "https://github.com/Han-1413141/dsh-cost-meter#readme",
@@ -736,16 +805,44 @@
           "billing",
           "budget",
           "i18n",
-          "bilingual",
+          "multilingual",
           "zh",
           "en",
           "language"
         ],
         "sortKeys": {
-          "npm_weekly_downloads": 56929
+          "npm_weekly_downloads": 78999
         }
       },
       "versions": [
+        {
+          "version": "1.9.140",
+          "publishTimestamp": 1798469863,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.9.139",
+          "publishTimestamp": 1798460266,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.9.137",
+          "publishTimestamp": 1798449674,
+          "source": {
+            "type": "npm"
+          }
+        },
+        {
+          "version": "1.9.136",
+          "publishTimestamp": 1798440395,
+          "source": {
+            "type": "npm"
+          }
+        },
         {
           "version": "1.9.135",
           "publishTimestamp": 1798433956,
