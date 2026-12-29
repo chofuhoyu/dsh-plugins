@@ -188,4 +188,5 @@ test('quick panel keeps session state and actions together, separate from global
   assert.ok(pinInSession > sessionStart && pinInSession < fallbackStart, 'pin action must stay inside the session card')
   assert.ok(restoreInSession > sessionStart && restoreInSession < fallbackStart, 'restore action must stay inside the session card')
   assert.match(source, /call\('POST', 'unpin', \{ sessionId \}/)
+  assert.doesNotMatch(source, /ms-pop-footer|ms-pop-message|popupFullRules/)
 })

@@ -70,8 +70,6 @@ window.__ModuleLoader__.load({
       officialFallbackShort: '套餐账号不可用时，新建会话改用官方 DeepSeek。',
       officialFallbackUnavailable: '未检测到 dsh-cost-meter 的套餐数据，无法判断账号可用性。',
       officialFallbackActive: '当前套餐账号不可用，新建会话将使用 {target}。',
-      officialFallbackOn: '已开启套餐账号不可用时的官方 DeepSeek 回退',
-      officialFallbackOff: '已关闭套餐账号不可用时的官方 DeepSeek 回退',
       timeZone: '时区',
       tickSeconds: '巡检间隔',
       tickHint: '时段边界最多延迟这么久生效。',
@@ -229,9 +227,7 @@ window.__ModuleLoader__.load({
       manualOverrideNote: '这是当前会话在当前时段的一次性临时覆盖；下次排班切换或新建会话会恢复自动排班。',
       pinnedOverrideNote: '已固定到本会话：到点不切换，其他会话照常。在本会话里换模型也会继续固定。',
       restoreSchedule: '恢复跟随排班',
-      restoreScheduleSuccess: '已恢复跟随自动排班',
       popupNext: '下次切换：{at}',
-      popupFullRules: '修改时段或模型：设置 → 模型排班',
       scopeGlobal: '全局',
       scopeSession: '仅本会话',
       currentSessionTitle: '当前会话',
@@ -248,13 +244,10 @@ window.__ModuleLoader__.load({
       sessionFollowPausedNote: '全局自动切换已暂停，当前会话暂不自动切换。仍可单独固定本会话。',
       sessionFollowOffNote: '全局自动切换已关闭。仍可单独固定本会话的模型。',
       pinAction: '固定当前模型',
-      unpinSuccess: '已取消本会话固定',
-      sessionPinSuccess: '已在本会话固定当前模型',
       sessionPinUnavailable: '当前会话没有正在使用的模型，无法固定。',
       popupOffNote: '自动切换已关闭，可在「设置 → 模型排班」中启用。',
       pauseSuccess: '已暂停自动切换',
       resumeSuccess: '已恢复自动切换',
-      refreshed: '状态已刷新',
       refreshFailed: '刷新失败',
       working: '处理中…',
     }
@@ -317,8 +310,6 @@ window.__ModuleLoader__.load({
       officialFallbackShort: 'When the plan account is unavailable, new sessions use official DeepSeek.',
       officialFallbackUnavailable: 'No plan data from dsh-cost-meter; account availability cannot be checked.',
       officialFallbackActive: 'The current plan account is unavailable; new sessions will use {target}.',
-      officialFallbackOn: 'Enabled: new sessions fall back to official DeepSeek when the plan account is unavailable',
-      officialFallbackOff: 'Disabled: new sessions keep the scheduled target when the plan account is unavailable',
       timeZone: 'Time zone',
       tickSeconds: 'Check interval',
       tickHint: 'A boundary can be applied up to this many seconds late.',
@@ -476,9 +467,7 @@ window.__ModuleLoader__.load({
       manualOverrideNote: 'This is a one-off override for this session in the current window; the next switch or a new session returns to the schedule.',
       pinnedOverrideNote: 'Pinned to this session: it will not auto-switch at boundaries, and other sessions still follow the schedule. If you change models here later, the new model stays pinned.',
       restoreSchedule: 'Follow schedule again',
-      restoreScheduleSuccess: 'Now following the automatic schedule',
       popupNext: 'Next switch: {at}',
-      popupFullRules: 'Edit windows or models: Settings → Model shift',
       scopeGlobal: 'Global',
       scopeSession: 'This session only',
       currentSessionTitle: 'This session',
@@ -495,13 +484,10 @@ window.__ModuleLoader__.load({
       sessionFollowPausedNote: 'Automatic switching is paused globally, so this session will not auto-switch. You can still pin this session on its own.',
       sessionFollowOffNote: 'Automatic switching is off globally. You can still pin this session’s model on its own.',
       pinAction: 'Pin current model',
-      unpinSuccess: 'Unpinned this session',
-      sessionPinSuccess: 'Pinned the model currently in use to this session',
       sessionPinUnavailable: 'This session has no model in use to pin.',
       popupOffNote: 'Automation is off. Enable it in Settings → Model shift.',
       pauseSuccess: 'Automation paused',
       resumeSuccess: 'Automation resumed',
-      refreshed: 'Status refreshed',
       refreshFailed: 'Refresh failed',
       working: 'Working…',
     }
@@ -1126,8 +1112,6 @@ window.__ModuleLoader__.load({
 .ms-pop-section-title { margin:0; font-size:12px; line-height:18px; font-weight:500; color:var(--dsw-alias-label-primary); }
 .ms-pop-form { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
 .ms-pop-form .ms-select { height:32px; font-size:12px; border-radius:var(--dsw-radius-sm); }
-.ms-pop-footer { padding-top:2px; font-size:11px; line-height:17px; color:var(--dsw-alias-label-secondary); }
-.ms-pop-message { display:flex; align-items:center; gap:6px; font-size:12px; line-height:18px; color:var(--ms-success-ink); }
 .ms-pop-error { display:flex; align-items:flex-start; gap:6px; font-size:12px; line-height:18px; color:var(--dsw-alias-state-error-primary); overflow-wrap:anywhere; }
 @container ms-page (max-width: 520px) {
   .ms-field-grid, .ms-adv-grid { grid-template-columns:minmax(0, 1fr); }
@@ -2206,7 +2190,6 @@ window.__ModuleLoader__.load({
         : undefined
       const [open, setOpen] = useState(false)
       const [busy, setBusy] = useState(null)
-      const [message, setMessage] = useState(null)
       const [failure, setFailure] = useState(null)
       const [pos, setPos] = useState(null)
       const btnRef = useRef(null)
@@ -2256,7 +2239,6 @@ window.__ModuleLoader__.load({
       }, [])
 
       const openPanel = () => {
-        setMessage(null)
         setFailure(null)
         setOpen(true)
         refresh()
@@ -2313,14 +2295,12 @@ window.__ModuleLoader__.load({
       const pinCurrent = async () => {
         setBusy('session')
         setFailure(null)
-        setMessage(null)
         try {
           if (!props || !props.sessionId) throw new Error(t('missingSession'))
           if (!actualSelection) throw new Error(t('sessionPinUnavailable'))
           const data = await call('POST', 'pin', { sessionId: String(props.sessionId) }, t)
           if (data && data.schedule) setStatus(data)
           else await refresh()
-          setMessage(t('sessionPinSuccess'))
         } catch (error_) {
           setFailure(error_.message || String(error_))
         } finally {
@@ -2332,11 +2312,9 @@ window.__ModuleLoader__.load({
         if (busy || !status) return
         setBusy('restore')
         setFailure(null)
-        setMessage(null)
         try {
           if (!sessionId) throw new Error(t('missingSession'))
           let data
-          let notice
           if (status.enabled && !status.paused) {
             const target = sessionInfo && sessionInfo.target
               ? sessionInfo.target
@@ -2347,17 +2325,14 @@ window.__ModuleLoader__.load({
               provider: target.provider,
               model: target.model,
             }, t)
-            notice = t('restoreScheduleSuccess')
           } else {
             // While automation is paused or off, leaving the pin must not move
             // the session to the scheduled target. Just forget the pin so the
             // session follows the schedule again once automation resumes.
             data = await call('POST', 'unpin', { sessionId }, t)
-            notice = t('unpinSuccess')
           }
           if (data && data.schedule) setStatus(data)
           else await refresh()
-          setMessage(notice)
         } catch (error_) {
           setFailure(error_.message || String(error_))
         } finally {
@@ -2369,12 +2344,10 @@ window.__ModuleLoader__.load({
         if (busy || !status) return
         setBusy('pause')
         setFailure(null)
-        setMessage(null)
         try {
           const data = await call('POST', 'pause', { paused: !status.paused, sessionId }, t)
           if (data && data.schedule) setStatus(data)
           else await refresh()
-          setMessage(data && data.paused ? t('pauseSuccess') : t('resumeSuccess'))
         } catch (error_) {
           setFailure(error_.message || String(error_))
         } finally {
@@ -2386,7 +2359,6 @@ window.__ModuleLoader__.load({
         if (busy || !status || !status.schedule) return
         setBusy('fallback')
         setFailure(null)
-        setMessage(null)
         try {
           const data = await call('POST', 'config', {
             schedule: { ...status.schedule, officialFallback: checked === true },
@@ -2394,7 +2366,6 @@ window.__ModuleLoader__.load({
           }, t)
           if (data && data.schedule) setStatus(data)
           else await refresh()
-          setMessage(checked ? t('officialFallbackOn') : t('officialFallbackOff'))
         } catch (error_) {
           setFailure(error_.message || String(error_))
         } finally {
@@ -2406,11 +2377,9 @@ window.__ModuleLoader__.load({
         if (busy) return
         setBusy('refresh')
         setFailure(null)
-        setMessage(null)
         try {
           const data = await refresh({ refreshCatalog: true })
-          if (data) setMessage(t('refreshed'))
-          else setFailure(t('refreshFailed'))
+          if (!data) setFailure(t('refreshFailed'))
         } finally {
           setBusy(null)
         }
@@ -2523,9 +2492,7 @@ window.__ModuleLoader__.load({
                 label: t('officialFallback'),
                 onChange: setOfficialFallback,
               })),
-            message ? h('div', { className: 'ms-pop-message', role: 'status' }, h(Icon, { name: 'check', size: 14 }), message) : null,
-            failure ? h('div', { className: 'ms-pop-error', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', null, failure)) : null,
-            h('div', { className: 'ms-pop-footer' }, t('popupFullRules')))
+            failure ? h('div', { className: 'ms-pop-error', role: 'alert' }, h(Icon, { name: 'alert', size: 14 }), h('span', null, failure)) : null)
 
       const panel = open ? h('div', {
         className: 'ms-pop',
